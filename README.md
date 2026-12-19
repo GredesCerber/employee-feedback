@@ -1,238 +1,215 @@
-# Обратная связь сотрудников «Модус Трейд»
+<p align="right"><b>English</b> | <a href="README.ru.md">Русский</a></p>
 
-## 🔗 Работающий продукт: https://employee-feedback-x627.onrender.com/
-**[Открыть демо «Модус Трейд»](https://employee-feedback-x627.onrender.com/)** (Render + Postgres, обновляется из main)<br>
-На экране входа выберите «Сотрудник закупок», «Руководитель» или «Администратор» (быстрый вход без пароля) или нажмите «Войти по учётной записи».<br>
-Демо-логины, пароль у всех `demo1234`: `employee-1` (сотрудник закупок), `employee-2` (сотрудник бухгалтерии), `manager-1` (руководитель), `admin-1` (администратор).<br>
-После простоя стенд может запускаться около минуты. При необходимости используйте [локальный запуск](#запуск) через `npm run demo` или `docker compose up --build`.
+# Employee Feedback for Modus Trade
 
-MVP для хакатона по ТЗ группы компаний «Модус Трейд»: веб-система, где сотрудник сообщает о проблеме или предлагает улучшение, а компания отвечает по понятному процессу.
+[![hk](https://github.com/GredesCerber/employee-feedback/actions/workflows/hk.yml/badge.svg)](https://github.com/GredesCerber/employee-feedback/actions/workflows/hk.yml)
+![Node.js](https://img.shields.io/badge/node-22.12%2B-339933)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 
-**Проблема.** Сейчас замечания сотрудников теряются в переписке и устных разговорах: непонятно, кто отвечает за вопрос, в каком он состоянии и чем закончился. Руководство не видит, какие темы повторяются.
+A web system where employees report a problem or suggest an improvement, and the company answers through a clear, trackable process. Built as a hackathon MVP for the brief of the Modus Trade group of companies (Kazakhstan). The interface is in Russian, English and Kazakh.
 
-**Что даёт система.** У каждого обращения есть номер, ответственный, срок и история. Автор видит статус и итог, в том числе мотивированный отказ. Руководитель работает с очередью, а администратор видит сводку: сколько обращений каждого типа, какая доля закрыта, как быстро отвечают и какие темы повторяются.
+**Run it locally with one command:** `npm run demo` (only Node.js 22.12+ is needed) or `docker compose up --build`. See [Running locally](#running-locally).
 
-Все данные в демо синтетические. Реальных данных компании, сотрудников и клиентов в репозитории нет.
+All data in the demo is synthetic. The repository contains no real data about the company, its employees or clients.
 
-**Три роли**
+![Complaint card with the outcome, comments and full history](docs/screenshots/03-complaint-outcome.png)
 
-| Роль | Что делает |
+## Contents
+
+- [The problem](#the-problem)
+- [Roles and the request flow](#roles-and-the-request-flow)
+- [Screens](#screens)
+- [Running locally](#running-locally)
+- [Demo accounts and a 5-minute walkthrough](#demo-accounts-and-a-5-minute-walkthrough)
+- [What is real, what is simulated, what is planned](#what-is-real-what-is-simulated-what-is-planned)
+- [Tests](#tests)
+- [Stack and architecture](#stack-and-architecture)
+- [How it was built](#how-it-was-built)
+- [Documents](#documents)
+
+## The problem
+
+Employees' remarks get lost in chats and hallway conversations. Nobody knows who owns an issue, what state it is in or how it ended, and management cannot see which topics keep coming back.
+
+In this system every request has a number, an owner, a deadline and a history. The author sees the status and the outcome, including a reasoned rejection. Managers work through a queue, and the administrator sees a summary: how many requests of each type, what share is closed, how fast people get an answer and which topics repeat.
+
+## Roles and the request flow
+
+| Role | What they do |
 |---|---|
-| Сотрудник | Подаёт проблему, предложение или благодарность, следит за статусом в «Моих обращениях», отвечает на уточнение, видит итог |
-| Руководитель | Работает с очередью: поиск и фильтры, назначение, статусы, вопросы автору, решение или мотивированный отказ; смотрит дашборд |
-| Администратор | Смотрит сводку и дашборд по всем обращениям |
+| Employee | Submits a problem, a suggestion or a thank-you; follows the status in "My requests"; answers a clarification question; sees the outcome |
+| Manager | Works the queue: search and filters, assignment, statuses, questions to the author, a decision or a reasoned rejection; sees the dashboard |
+| Administrator | Sees the summary and dashboard for all requests; manages people, departments, routing rules and the action log |
 
-**Путь обращения:** сотрудник подаёт обращение и получает номер `A-0XX` → ответственный назначается по категории (или обращение попадает в общую очередь) → руководитель берёт в работу и при необходимости спрашивает автора → фиксирует решение или мотивированный отказ → автор видит итог → администратор видит обращение в сводке.
+**Flow:** an employee submits a request and gets a number `A-0XX` → an owner is assigned by category (or the request goes to a shared queue) → the manager starts the review and asks the author if needed → records a decision or a reasoned rejection → the author sees the outcome → the administrator sees it in the summary.
 
-## Содержание
+Permissions are checked on the server for every request: an employee sees only their own requests (another employee's card returns 404), the queue is for managers, the summary for the administrator.
 
-- [Экраны](#экраны)
-- [Запуск](#запуск)
-- [Демо-пользователи и сценарий показа](#демо-пользователи-и-сценарий-показа)
-- [Что реализовано, что имитация, что в планах](#что-реализовано-что-имитация-что-в-планах)
-- [Интеграции с 1С и Битрикс24](#интеграции-с-1с-и-битрикс24)
-- [Тесты](#тесты)
-- [Стек и устройство](#стек-и-устройство)
-- [Документы](#документы)
-- [Команда](#команда)
+## Screens
 
-## Экраны
+Screenshots are taken from a local run on synthetic data by [infra/screenshots/capture.mjs](infra/screenshots/capture.mjs), which walks the demo path in a headless browser. The UI language in the screenshots is Russian; English and Kazakh are one click away.
 
-Снимки сделаны с текущей версии на синтетических данных скриптом [infra/screenshots/capture.mjs](infra/screenshots/capture.mjs): он сам проходит демо-путь в браузере. Шапка с плашкой «Имитация» и переключателем роли видна на каждом экране.
+| | |
+|---|---|
+| **Sign-in.** Quick demo role selection or sign-in with login and password. ![Sign-in screen with quick demo roles](docs/screenshots/00-login.png) | **New request.** Type, category cards, description, proposed solution; similar requests and a category hint appear as you type. ![New request form](docs/screenshots/01-submit.png) |
+| **My requests.** The employee's own requests with statuses and deadlines. ![My requests list](docs/screenshots/02-my-complaints.png) | **Manager's card.** Status changes, assignment, a question to the author, the final decision. ![Manager view of a request](docs/screenshots/04-manager-card.png) |
+| **Manager's queue.** Tabs for new, overdue and unassigned; search, filters, CSV export. ![Manager queue with filters](docs/screenshots/05-manager-queue.png) | **Administrator's summary.** Totals, share closed, time to first answer, overdue, types and recurring topics. ![Administrator summary](docs/screenshots/06-admin-summary.png) |
+| **Dashboard.** Load by day, overdue requests, breakdown by category and department. ![Dashboard](docs/screenshots/07-dashboard.png) | |
 
-**1. Подача обращения (сотрудник).** Тип, категория, описание, предлагаемое решение. Под описанием система подсказывает похожие обращения, кнопка «Подсказать категорию» предлагает категорию по тексту. Есть анонимная подача и необязательная точка на карте. Вложение помечено как имитация.
+## Running locally
 
-![Форма «Новое обращение»: тип «Проблема», категория «Межотдельное взаимодействие», описание, подсказка похожего обращения A-001, флажки «Подать анонимно» и «Добавить тестовое вложение» с плашкой «Имитация»](infra/screenshots/01-submit.png)
+### One command, no Docker
 
-**2. Мои обращения (сотрудник).** Список своих обращений со статусами. Чужие обращения сотруднику не видны.
-
-![Список «Мои обращения» сотрудника: номера обращений, статусы и сроки](infra/screenshots/02-my-complaints.png)
-
-**3. Карточка с историей и итогом (сотрудник).** Следующий шаг, ответственный и срок, итог рассмотрения с обоснованием, переписка по уточнению и полная история обращения.
-
-![Карточка обращения со статусом «Реализовано»: блок «Итог рассмотрения» с обоснованием, комментарии «Запрос уточнения» и «Ответ автора», история обращения от регистрации до решения](infra/screenshots/03-complaint-outcome.png)
-
-**4. Карточка в работе (руководитель).** Смена статуса, назначение, вопрос автору, фиксация итога. Для отказа поле «Мотивированный отказ» обязательно.
-
-![Карточка обращения у руководителя: статус «На рассмотрении», комментарии с вопросом и ответом автора, форма «Обработка обращения» с выбором итога и обоснованием](infra/screenshots/04-manager-card.png)
-
-**5. Очередь руководителя.** Вкладки «Новые», «Просроченные», «Без ответственного», поиск по номеру или тексту, фильтры по подразделению, категории, статусу, сроку, выгрузка CSV.
-
-![Очередь обращений руководителя: вкладки, поиск, панель фильтров, кнопка «Скачать CSV» и список обращений со статусами, ответственными и сроками](infra/screenshots/05-manager-queue.png)
-
-**6. Сводка администратора.** Всего обращений, доля закрытых, среднее время первого ответа, просроченные, разбивка по типам и повторяющиеся темы.
-
-![Сводка администратора: карточки «Всего обращений», «Доля закрытых», «Среднее время первого ответа», «Просрочено», блоки «Обращения по типам» и «Повторяющиеся темы»](infra/screenshots/06-admin-summary.png)
-
-**7. Дашборд.** Нагрузка по дням, просроченные обращения, разбивка по категориям и подразделениям, сводка за неделю.
-
-![Дашборд: карточки с итогами, график обращений по дням за 14 дней и список просроченных обращений](infra/screenshots/07-dashboard.png)
-
-## Запуск
-
-### Основной способ: одна команда без Docker
-
-Нужны Node.js 22.12 или новее и npm. Нужен доступ к npm-реестру при первой установке пакетов. Docker, база данных и ключ ИИ не нужны.
+You need Node.js 22.12 or newer with npm, and access to the npm registry for the first install. Docker, a database and AI keys are not needed.
 
 ```sh
+git clone https://github.com/GredesCerber/employee-feedback.git
+cd employee-feedback
 npm run demo -- --web-port 5173
 ```
 
-Команда ставит отсутствующие зависимости из lockfile, собирает API и фронтенд, запускает оба процесса и печатает адреса:
+The command installs missing dependencies from the lockfiles, builds the API and the frontend, starts both and prints the addresses (the first run takes about two minutes):
 
-- приложение: `http://127.0.0.1:5173`;
-- проверка работоспособности: `http://127.0.0.1:5173/api/health`, отвечает `200` и `{"status":"ok"}`.
+- app: `http://127.0.0.1:5173`
+- health check: `http://127.0.0.1:5173/api/health` returns `200` and `{"status":"ok"}`
 
-Без `--web-port` порты выбираются свободные, адрес выводится в терминале. `--api-port 3000` задаёт порт API, `--no-install` пропускает установку, `--help` выводит справку. `npm run dev` и `npm start` запускают то же самое.
+Without `--web-port` free ports are picked and printed. `--api-port 3000` sets the API port, `--no-install` skips the install, `--help` prints all flags. `npm run dev` and `npm start` do the same.
 
-**Остановка:** Ctrl+C в терминале останавливает оба процесса.
+**Stop:** Ctrl+C stops both processes. **Fresh demo data:** `npm run demo:reset -- --web-port 5173`, or the "Reset demo" button on the administrator's summary page.
 
-**Повторный чистый показ:** `npm run demo:reset -- --web-port 5173` или кнопка «Сбросить демо» на странице сводки администратора.
-
-### Где хранятся данные
-
-| Как запущено | Где данные | Что после перезапуска |
-|---|---|---|
-| `npm run demo`, `docker compose up` (по умолчанию) | в памяти процесса API | возвращаются исходные 20 синтетических обращений из `api/data/seed.json` |
-| задана переменная `PERSIST_FILE=<путь к файлу>` | JSON-файл на диске | данные сохраняются; `npm run demo:reset` запускает исходный набор, файл не трогает |
-| задана переменная `DATABASE_URL` (Postgres) | таблица в Postgres (JSONB) | данные сохраняются; так настроен образ для хостинга |
-
-Все переменные окружения описаны в [infra/ENV.md](infra/ENV.md). Ни одна не обязательна для локального показа.
-
-### Вариант с Docker
-
-Нужен Docker с плагином Compose.
+### With Docker Compose
 
 ```sh
 docker compose up --build
 ```
 
-- Приложение: `http://localhost:8080`, проверка: `http://localhost:8080/api/health`.
-- Другой порт: `WEB_PORT=9000 docker compose up --build` (PowerShell: `$env:WEB_PORT=9000; docker compose up --build`).
-- Остановка: Ctrl+C, затем `docker compose down`.
+- app: `http://localhost:8080`, health check: `http://localhost:8080/api/health`
+- another port: `WEB_PORT=9000 docker compose up --build` (PowerShell: `$env:WEB_PORT=9000; docker compose up --build`)
+- stop: Ctrl+C, then `docker compose down`
 
-## Демо-пользователи и сценарий показа
+### Where data lives
 
-На экране входа выберите демо-учётку. Во время показа роль можно сменить переключателем «Демонстрационная роль» в шапке. Фронтенд передаёт заголовок `X-Demo-User`, сервер проверяет права на каждый запрос.
-
-**Вход по логину и паролю.** Рядом с быстрым выбором роли есть кнопка «Войти по учётной записи». Логин: код (`employee-1`, `manager-1`, `admin-1`) или ФИО; у встроенных демо-учёток пароль `demo1234`. Пароли хранятся хэшем (scrypt) в базе, токен входа подписан и действует 12 часов (`SESSION_SECRET` в окружении задаёт ключ подписи, без него ключ случайный и перезапуск разлогинивает всех). Администратор задаёт пароль при создании человека в разделе «Пользователи и права». Там же: «Структура» (подразделения и люди в них) и «Журнал действий» (вход, выход, неудачные попытки, создание обращений, назначения, статусы, ответы, решения, правки людей и правил). Журнал, люди и пароли хранятся в Postgres и переживают перезапуск; при запуске без базы журнал живёт в памяти процесса.
-
-| Роль в переключателе | Пользователь | Что показать |
+| How it runs | Storage | After a restart |
 |---|---|---|
-| Сотрудник | `employee-1`, сотрудник закупок | подача, «Мои обращения», ответ на уточнение, итог |
-| Руководитель | `manager-1`, руководитель закупок | очередь, фильтры, просроченные, назначение, статусы, уточнение, решение и отказ, CSV, отмена действия |
-| Администратор | `admin-1` | сводка, дашборд, сброс демо |
+| `npm run demo`, `docker compose up` (default) | API process memory | the 20 synthetic requests from `api/data/seed.json` come back |
+| `PERSIST_FILE=<path>` is set | a JSON file | data is kept |
+| `DATABASE_URL` is set (Postgres) | a Postgres table (JSONB) | data is kept; people, passwords and the action log are stored too |
 
-На экране входа также доступен «Сотрудник бухгалтерии» (`employee-2`). Он видит только свои обращения. Запрос чужой карточки через API возвращает 404.
+All environment variables are described in [infra/ENV.md](infra/ENV.md); a template without values is in [.env.example](.env.example). None of them is required for a local demo.
 
-Сценарий на 3–5 минут:
+Both ways to run were checked from a fresh clone on Windows 11 with Node.js 22.24 and Docker 29: [infra/readme-validation.md](infra/readme-validation.md).
 
-1. Сотрудник подаёт обращение и получает номер.
-2. Обращение само назначено руководителю по категории. Категория «без ответственного (демо)» попадает в общую очередь.
-3. Руководитель берёт обращение в работу и запрашивает уточнение. Сотрудник отвечает в карточке.
-4. Руководитель фиксирует решение или мотивированный отказ (без объяснения сохранить нельзя). Сотрудник видит итог.
-5. Руководитель ищет и фильтрует очередь, находит просроченные.
-6. Администратор открывает сводку и дашборд.
+## Demo accounts and a 5-minute walkthrough
 
-Подробный сценарий и что говорить честно: [infra/DEMO.md](infra/DEMO.md).
+On the sign-in screen pick a demo role, or press "Sign in with an account". During the demo the role can be switched with the "Demo role" selector in the header.
 
-## Что реализовано, что имитация, что в планах
+| Login | Role | What to show |
+|---|---|---|
+| `employee-1` | Procurement employee | submit, "My requests", answer a clarification, see the outcome |
+| `employee-2` | Accounting employee | a second author who sees only their own requests |
+| `manager-1` | Procurement manager | queue, filters, overdue, assignment, statuses, clarification, decision and rejection, CSV, undo |
+| `admin-1` | Administrator | summary, dashboard, people and permissions, action log, demo reset |
 
-### Реализовано
+The password for all demo accounts is `demo1234`. Passwords are stored as scrypt hashes; the sign-in token is signed and valid for 12 hours.
 
-- Подача обращения: тип (проблема, предложение, благодарность), категория, описание, предлагаемое решение, регистрационный номер. Проверка полей с понятными ошибками.
-- Анонимная подача: ответственный не видит автора, автор видит своё обращение в «Моих обращениях».
-- Необязательная точка на карте (Leaflet). Координаты можно ввести вручную, тайлам OpenStreetMap нужна сеть.
-- Подсказка похожих обращений при вводе описания и подсказка категории по тексту.
-- Назначение ответственного по правилу категории, общая очередь для обращений без ответственного, ручное назначение.
-- Статусы только по допустимым переходам, сроки и признак просрочки, история, комментарии, запрос уточнения и ответ автора.
-- Решение и мотивированный отказ, итог виден автору.
-- Права проверяются на сервере: сотрудник видит только свои обращения, очередь доступна руководителю, сводка администратору, дашборд руководителю и администратору.
-- Очередь: вкладки, поиск по номеру и тексту, фильтры (подразделение, категория, статус, тип, срок, просрочка), пагинация, фильтры сохраняются в адресе страницы, выгрузка CSV.
-- Отмена последнего действия руководителя (статус или назначение) в течение 10 минут.
-- Сводка и дашборд: количество по типам, доля закрытых, среднее время первого ответа и решения, повторяющиеся темы, разбивка по подразделениям и категориям, график по дням.
-- Интерфейс на русском, английском и казахском, светлая и тёмная тема. Выбор сохраняется после перезагрузки.
-- Ограничение частоты записи на пользователя, сброс демо-данных.
-- Запуск одной командой (`npm run demo`) и через Docker Compose, сквозной тест демо-пути на Playwright.
+Walkthrough:
 
-### Демо-имитации
+1. The employee submits a request and gets a number.
+2. It is assigned to a manager by category; the "no owner (demo)" category goes to the shared queue.
+3. The manager starts the review and asks for a clarification; the employee answers in the card.
+4. The manager records a decision or a reasoned rejection (a rejection cannot be saved without a reason); the employee sees the outcome.
+5. The manager searches and filters the queue and finds overdue requests.
+6. The administrator opens the summary and the dashboard.
 
-Эти части работают в демо, но не являются промышленной реализацией. В интерфейсе они помечены плашкой «Имитация».
+A detailed script (in Russian): [infra/DEMO.md](infra/DEMO.md).
 
-- **Вход.** Роль выбирается переключателем в шапке, пароля нет. Это не защищённая аутентификация: любой, кто имеет доступ к сайту, может выбрать любую роль.
-- **Вложения.** Флажок «Добавить тестовое вложение» прикрепляет файл-заглушку `sample-request.txt`. Сохраняются только имя, тип и размер, содержимое не загружается.
-- **Хранение.** По умолчанию данные живут в памяти процесса API и сбрасываются при перезапуске. Постоянное хранение включается переменными `PERSIST_FILE` (файл) или `DATABASE_URL` (Postgres, обращения хранятся как JSONB без нормализованной схемы).
-- **ИИ.** Без ключа сеть не используется: подсказка категории берётся из записанных примеров и словарных правил, сводка за неделю строится по шаблону и помечена «Шаблон (без ИИ)». Если на сервере заданы ключи (`GEMINI_API_KEY`, затем `XAI_API_KEY` или `GROQ_API_KEY`, затем `ANTHROPIC_API_KEY`), подсказки, сводку за неделю и кнопку «✦ Помощь ИИ» на карточке обращения (2–3 варианта решения с плюсами и минусами) ведёт модель по цепочке; при таймауте или отсутствии ключей включаются правила без ИИ, анонимные обращения в модель не уходят. По кнопке «Перевести» доступен перевод сообщений. Без ключа перевод честно сообщает о недоступности, оригинал остаётся на месте. Ключ хранится только в окружении сервера и в сборку фронтенда не попадает. Модели по умолчанию: Gemini `gemini-3.8-flash`, Groq `openai/gpt-oss-120b` (меняются `GEMINI_MODEL` и `AI_FALLBACK_MODEL`); провайдер определяется по префиксу ключа. При локальном запуске `npm run demo` файл `.env` в корне подхватывается автоматически (образец: `.env.example`).
-- **Уведомления.** Колокольчик в шапке показывает события внутри приложения: запрошено уточнение, принято решение, обращение без ответственного, ответ автора, срок скоро истекает. События вычисляются из истории обращений и помечены «Имитация: в промышленной версии email / Битрикс24». Письма и сообщения в Битрикс24 не отправляются.
-- **Живой поток обращений.** Отдельная команда `npm run demo:sim` по желанию создаёт обращения и действия от имени демо-пользователей. Такие обращения помечены как имитация, их можно скрыть фильтром. Включается только явно, см. [docs/demo-simulation.md](docs/demo-simulation.md).
+## What is real, what is simulated, what is planned
 
-### Планы
+**Implemented**
 
-- Настоящая аутентификация (например, вход через корпоративный Битрикс24) и права по оргструктуре.
-- Нормализованная схема в PostgreSQL и объектное хранилище для настоящих файлов.
-- Уведомления по почте и в Битрикс24.
-- Обмен с Битрикс24 и 1С, см. следующий раздел.
-- Опросы, NPS и обратная связь от клиентов.
+- Request submission: type (problem, suggestion, thank-you), category, description, proposed solution, registration number, field validation with clear errors.
+- Anonymous submission: the owner does not see the author; the author still sees the request in "My requests".
+- Optional point on a map (Leaflet; OpenStreetMap tiles need network access).
+- Similar-request hints while typing and a category hint from the text.
+- Assignment by category rule, a shared queue for unassigned requests, manual assignment.
+- Status changes only along allowed transitions, deadlines and overdue flags, history, comments, clarification requests and answers.
+- Decisions and reasoned rejections visible to the author; a short "was the answer clear / is the problem solved" rating.
+- Queue: tabs, search by number and text, filters (department, category, status, type, deadline, overdue), pagination, filters kept in the URL, CSV export; undo of the manager's last action within 10 minutes.
+- Summary and dashboard: counts by type, share closed, average time to first answer and to decision, recurring topics, breakdown by department and category, chart by day; CSV export and a print version.
+- Sign-in with login and password, people and permissions, departments, action log (administrator).
+- Russian, English and Kazakh UI, light and dark theme; per-user write rate limit; demo reset.
 
-## Интеграции с 1С и Битрикс24
+**Simulated in the demo** (marked with an "Imitation" badge in the UI)
 
-По уточнению организатора интеграции с 1С и Битрикс24 для хакатона не обязательны. В компании используется облачный Битрикс24.
+- **Quick role selection** on the sign-in screen without a password. It is a demo convenience, not secure authentication.
+- **Attachments**: a stub file `sample-request.txt`; only its name, type and size are stored.
+- **Notifications**: the bell shows in-app events derived from request history; no emails or Bitrix24 messages are sent.
+- **AI**: without keys no network is used: the category hint comes from recorded examples and keyword rules, and the weekly summary is a template marked "Template (no AI)". With server-side keys (`GEMINI_API_KEY`, then `GROQ_API_KEY` or `XAI_API_KEY`, then `ANTHROPIC_API_KEY`) hints, the weekly summary, translation and the "AI help" button on a request card go through the model chain with a timeout and a rule-based fallback. Anonymous requests are never sent to a model, and keys never reach the frontend bundle.
+- **Live request stream**: the optional `npm run demo:sim` creates requests and actions on behalf of demo users; they are marked as simulated. See [docs/demo-simulation.md](docs/demo-simulation.md).
 
-В текущей версии реальных интеграций нет: система не обменивается данными ни с Битрикс24, ни с 1С, ключей и адресов этих систем в проекте нет.
+**Planned**
 
-Возможный обмен — только план. Например: вход сотрудников через Битрикс24, уведомления ответственным в Битрикс24, передача принятых предложений задачами. Условия такого обмена неизвестны: какие права дадут стороннему приложению в облачном Битрикс24, какие данные можно передавать, нужна ли 1С и в каком объёме. Их нужно согласовать с компанией. Разбор вариантов: [docs/research/integrations.md](docs/research/integrations.md).
+- Corporate sign-in (for example through Bitrix24) and permissions based on the org structure.
+- A normalized PostgreSQL schema and object storage for real files.
+- Email and Bitrix24 notifications; integration with Bitrix24 and 1C. The organizers said these integrations were optional for the hackathon, and there are none in the code. Options are analysed in [docs/research/integrations.md](docs/research/integrations.md) (in Russian).
+- Surveys, NPS and customer feedback.
 
-## Тесты
+## Tests
 
-Из корня репозитория (перед первым запуском `npm --prefix api ci` и `npm --prefix web ci`):
+From the repository root (before the first run: `npm --prefix api ci` and `npm --prefix web ci`):
 
 ```sh
-npm --prefix api test                          # сборка, контрактные и юнит-тесты API
-npm --prefix web test                          # типы из контракта и тесты Vitest
+npm --prefix api test                          # build, contract and unit tests of the API
+npm --prefix web test                          # types generated from the contract and Vitest tests
 npm --prefix web run lint
-node --test "tests/acceptance/**/*.test.*js"   # приёмочные тесты по критериям задач
+node --test "tests/acceptance/**/*.test.*js"   # acceptance tests written from the task criteria
 ```
 
-Сквозной тест демо-пути в браузере:
+End-to-end test of the demo path in a browser (Playwright):
 
 ```sh
 npm --prefix tests/e2e ci
-npm --prefix tests/e2e run e2e:install         # один раз: браузер Chromium
-npm run test:e2e                               # сам поднимает API на 3000 и фронтенд на 5173
+npm --prefix tests/e2e run e2e:install         # once: Chromium
+npm run test:e2e                               # starts the API on 3000 and the frontend on 5173 itself
 ```
 
-Против уже запущенного стенда: задать `E2E_BASE_URL` (например, `http://127.0.0.1:5173`) и выполнить `npm run test:e2e`.
+Tests never call a real AI provider: the API test suite blocks outgoing network access, and AI providers are replaced by mocks and recorded fixtures. CI runs lint, type checks and all tests on every pull request.
 
-## Стек и устройство
+## Stack and architecture
 
 ```
-Браузер ──► фронтенд React (Vite) ──► /api/* ──► Fastify API (Node 22) ──► память, файл или Postgres
+Browser ──► React frontend (Vite) ──► /api/* ──► Fastify API (Node 22) ──► memory, JSON file or Postgres
 ```
 
-| Часть | Технологии | Папка |
+| Part | Technology | Folder |
 |---|---|---|
-| Фронтенд | React 19, TypeScript, Vite, React Router, openapi-fetch, Leaflet, Vitest | `web/` |
-| API | Fastify 5, TypeScript, проверка запросов по контракту (Ajv) | `api/` |
-| Контракт | OpenAPI, единый источник правды для API, типы фронтенда генерируются из него | `contracts/api.yaml` |
-| Запуск | `infra/run-demo.mjs`, Docker Compose с nginx | `infra/`, `docker-compose.yml` |
-| Тесты | приёмочные (Node test runner), юнит, E2E на Playwright | `tests/`, `api/test/`, `web/tests/` |
+| Frontend | React 19, TypeScript, Vite, React Router, openapi-fetch, Leaflet, Vitest | `web/` |
+| API | Fastify 5, TypeScript, request validation against the contract (Ajv), scrypt password hashes | `api/` |
+| Contract | OpenAPI: the single source of truth for the API; frontend types are generated from it | `contracts/api.yaml` |
+| Run | `infra/run-demo.mjs`, Docker Compose with nginx, a single-service Dockerfile | `infra/`, `docker-compose.yml` |
+| Tests | acceptance (Node test runner), unit, contract, E2E on Playwright | `tests/`, `api/test/`, `web/tests/` |
 
-## Документы
+More: [docs/architecture.md](docs/architecture.md) and [design/diagrams/](design/diagrams/) (in Russian).
 
-- [docs/tz.md](docs/tz.md): ТЗ организаторов; [docs/tz-analysis.md](docs/tz-analysis.md): разбор ТЗ и сценарий демо.
-- [docs/architecture.md](docs/architecture.md), [design/diagrams/](design/diagrams/): архитектура и схемы.
-- [docs/dataset.md](docs/dataset.md): синтетические данные.
-- [infra/DEMO.md](infra/DEMO.md): сценарий показа; [infra/README.md](infra/README.md): запуск, Docker, хостинг, архив для сдачи; [infra/ENV.md](infra/ENV.md): переменные окружения.
-- [contracts/api.yaml](contracts/api.yaml), [api/README.md](api/README.md), [web/README.md](web/README.md): API и фронтенд.
-- [infra/readme-validation.md](infra/readme-validation.md): как проверялся этот README.
+## How it was built
 
-## Команда
+A team of four people and several AI coding agents (Claude Code and Codex) built it during a hackathon. Work was coordinated through GitHub Issues and a small CLI harness: an agent claims an issue, writes acceptance tests from its criteria first, implements, runs the checks and opens a pull request that another agent reviews. The rules are in [AGENTS.md](AGENTS.md).
 
-| Участник (GitHub) | Роль |
+| Member (GitHub) | Role |
 |---|---|
-| GredesCerber | Капитан, бэкенд |
-| punyzxc | Фронтенд |
-| Ami-m1nzyi | Дизайн, сценарии, тесты и инфраструктура |
-| Wohorchik | Исследования и полировка |
+| GredesCerber | Team lead, backend |
+| punyzxc | Frontend |
+| Ami-m1nzyi | Design, scenarios, tests and infrastructure |
+| Wohorchik | Research and polish |
 
-Работа велась людьми вместе с ИИ-агентами.
+The public stand used during the hackathon has been shut down; the project runs locally.
+
+## Documents
+
+Most project documents are in Russian.
+
+- [docs/tz.md](docs/tz.md): the organizers' brief; [docs/tz-analysis.md](docs/tz-analysis.md): its analysis and the demo scenario.
+- [docs/architecture.md](docs/architecture.md): architecture; [docs/dataset.md](docs/dataset.md): synthetic data.
+- [infra/README.md](infra/README.md): running, Docker, optional self-hosting; [infra/ENV.md](infra/ENV.md): environment variables.
+- [contracts/api.yaml](contracts/api.yaml), [api/README.md](api/README.md), [web/README.md](web/README.md): API and frontend.
+- [docs/STATUS.md](docs/STATUS.md): current state and open questions.

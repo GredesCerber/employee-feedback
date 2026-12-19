@@ -1,4 +1,5 @@
-// #299: корневой README для жюри — описание, экраны, запуск, честные ограничения, интеграции, проверка ссылок.
+// #299: README проекта — описание, экраны, запуск, честные ограничения, интеграции, проверка ссылок.
+// Русская версия — README.ru.md (проверяется по разделам), английская — README.md (ссылки, переключатель языка).
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
@@ -6,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const readme = readFileSync(join(root, 'README.md'), 'utf8');
+const readme = readFileSync(join(root, 'README.ru.md'), 'utf8');
+const readmeEn = readFileSync(join(root, 'README.md'), 'utf8');
 const sections = readme.split(/^## /m);
 const section = title => {
   const found = sections.find(part => part.startsWith(title));
@@ -28,13 +30,13 @@ test('#299 начало README: проблема, ценность, три ро�
   assert.doesNotMatch(readme, /hk task|hk commit|HK_AGENT|next_actions/, 'нет внутренних инструкций агентам');
 });
 
-test('#299 экраны: минимум пять реальных скриншотов из infra/screenshots с подписями и alt', () => {
+test('#299 экраны: минимум пять реальных скриншотов из docs/screenshots с подписями и alt', () => {
   const screens = section('Экраны');
   const images = [...screens.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)];
   assert.ok(images.length >= 5, `скриншотов: ${images.length}`);
   for (const [, alt, path] of images) {
     assert.ok(alt.trim().length >= 10, `alt-текст у ${path}`);
-    assert.match(path, /^infra\/screenshots\/[\w-]+\.png$/, `относительный путь ${path}`);
+    assert.match(path, /^docs\/screenshots\/[\w-]+\.png$/, `относительный путь ${path}`);
     const file = join(root, path);
     assert.ok(existsSync(file) && statSync(file).size > 10_000, `файл ${path} существует`);
     assert.equal(readFileSync(file).subarray(1, 4).toString('latin1'), 'PNG', `${path} — PNG`);
@@ -81,8 +83,10 @@ test('#299 ссылки и безопасность: нет битых лока�
     assert.ok(existsSync(path), `локальная ссылка ${target} существует`);
   }
   assert.doesNotMatch(readme, /\]\(https?:\/\/(localhost|127\.0\.0\.1)/, 'localhost не подаётся как публичная ссылка');
-  const demo = readme.split(/\r?\n\r?\n/)[1] ?? '';
-  assert.match(demo, /\]\(https:\/\/employee-feedback-x627\.onrender\.com\/\)/, 'публичное демо в первом блоке');
+  const demo = readme.slice(0, readme.indexOf('MVP для хакатона'));
+  assert.match(demo, /npm run demo/, 'локальный запуск в первом блоке');
+  assert.match(demo, /docker compose up --build/, 'запуск через Docker в первом блоке');
+  assert.doesNotMatch(readme + readmeEn, /onrender\.com/, 'нет ссылок на отключённый стенд');
   for (const role of ['Сотрудник закупок', 'Руководитель', 'Администратор']) {
     assert.ok(demo.includes(role), `в первом блоке есть демо-учётка ${role}`);
   }
@@ -94,4 +98,16 @@ test('#299 ссылки и безопасность: нет битых лока�
   assert.match(log, /npm run demo/);
   assert.match(log, /200/);
   assert.ok(existsSync(join(dirname(validation), 'screenshots/capture.mjs')), 'скрипт снятия скриншотов в репозитории');
+});
+
+test('#299 английский README: переключатель языка, запуск, демо-логины, живые локальные ссылки и картинки', () => {
+  assert.match(readmeEn, /\]\(README\.ru\.md\)|href="README\.ru\.md"/, 'ссылка на русскую версию');
+  assert.match(readme, /href="README\.md"/, 'ссылка на английскую версию');
+  for (const needle of ['npm run demo', 'docker compose up --build', '/api/health', 'demo1234', 'employee-1', 'manager-1', 'admin-1', 'synthetic']) {
+    assert.ok(readmeEn.includes(needle), `README.md: ${needle}`);
+  }
+  for (const [, target] of readmeEn.matchAll(/\]\(([^)]+)\)/g)) {
+    if (/^(https?:|mailto:|#)/.test(target)) continue;
+    assert.ok(existsSync(normalize(join(root, target.split('#')[0]))), `README.md: локальная ссылка ${target} существует`);
+  }
 });
