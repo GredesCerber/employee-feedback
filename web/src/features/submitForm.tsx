@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { referenceLabel, useI18n } from '../i18n';
 import './submitForm.css';
 
@@ -48,6 +49,8 @@ export const CATEGORY_EXAMPLES: Record<string, string> = {
 };
 
 type Category = { id: string; name: string };
+/** Сколько карточек видно, пока список свёрнут. Выбранная и подсказанная видны всегда. */
+export const CATEGORY_CARDS_COLLAPSED = 6;
 
 /**
  * Карточки категорий — радиогруппа (стрелки переключают выбор). Значение общее со списком «Категория»,
@@ -57,16 +60,19 @@ export function CategoryCards({ categories, value, suggestedId, onChange }: {
   categories: readonly Category[]; value: string; suggestedId?: string; onChange: (id: string) => void;
 }) {
   const { t, locale } = useI18n();
+  const [expanded, setExpanded] = useState(false);
   const cards = categories.filter(category => CATEGORY_EXAMPLES[category.id]);
   if (!cards.length) return null;
+  const collapsible = cards.length > CATEGORY_CARDS_COLLAPSED;
   return <fieldset className="category-cards" aria-describedby="category-cards-hint">
     <legend>{t('На что похожа ситуация?')}</legend>
     <p className="field-hint" id="category-cards-hint">{t('Выберите карточку или категорию из полного списка ниже.')}</p>
-    <div className="category-cards-grid">
-      {cards.map(category => {
+    <div className="category-cards-grid" id="category-cards-grid">
+      {cards.map((category, index) => {
         const selected = value === category.id;
         const suggested = suggestedId === category.id;
-        return <label key={category.id} className={`category-card${selected ? ' is-selected' : ''}${suggested ? ' is-suggested' : ''}`} data-category={category.id}>
+        const hidden = collapsible && !expanded && index >= CATEGORY_CARDS_COLLAPSED && !selected && !suggested;
+        return <label key={category.id} className={`category-card${selected ? ' is-selected' : ''}${suggested ? ' is-suggested' : ''}`} data-category={category.id} hidden={hidden}>
           <input type="radio" name="category-card" value={category.id} checked={selected} onChange={() => onChange(category.id)} />
           <span className="category-card-body">
             <span className="category-card-name">{referenceLabel(locale, 'category', category.id, category.name)}</span>
@@ -76,5 +82,8 @@ export function CategoryCards({ categories, value, suggestedId, onChange }: {
         </label>;
       })}
     </div>
+    {collapsible && <button type="button" className="category-cards-toggle" aria-expanded={expanded} aria-controls="category-cards-grid" onClick={() => setExpanded(value => !value)}>
+      {expanded ? t('Свернуть') : t('Показать все категории ({n})', { n: cards.length })}
+    </button>}
   </fieldset>;
 }

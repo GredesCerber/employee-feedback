@@ -1,2 +1,5 @@
-.translation-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.translation-controls { display: flex; align-items: center; flex-wrap: nowrap; gap: var(--space-2); margin-top: 2px; font-size: 13px; color: var(--color-text-muted); }
+.translation-controls select { width: auto; min-width: 0; min-height: 28px; padding: 2px 6px; font-size: 13px; }
+.translation-controls button { width: auto; min-height: 28px; padding: 2px 6px; border: 0; background: transparent; color: var(--color-primary); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.translation-controls button:disabled { color: var(--color-text-muted); cursor: default; text-decoration: none; }
 .translation-result { margin-top: var(--space-3); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-muted); }
