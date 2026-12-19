@@ -153,3 +153,31 @@ body:has(.login-page)::before { opacity: calc(var(--shell-terrain-opacity) * .5)
 .login-password { display: grid; gap: 10px; max-width: 360px; margin: 0 0 16px; }
 .login-password label { display: grid; gap: 4px; }
 .login-password input { min-height: 44px; }
+
+h1, h2 { text-wrap: balance; }
+.metric-value, .summary-metrics strong, .dashboard-tiles strong { font-variant-numeric: tabular-nums; }
+
+/* #444: компактная шапка на телефоне (<=640px): шапка, демо-управление и меню вместе не выше 200px */
+@media (max-width: 640px) {
+  .app-header { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 6px 8px; padding: 8px 16px; min-height: 0; }
+  .app-header > .imitation-badge { grid-column: auto; justify-self: end; white-space: nowrap; }
+  .role-selector { grid-template-rows: auto; align-self: center; }
+  .role-selector > span { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .app-header select { min-height: 40px; padding-block: 4px; max-width: 100%; }
+  .app-header .language-select, .app-header label:has(select) { min-width: 0; }
+  .app-shell:has(.notification-bell) .app-header { padding-inline-end: 16px; }
+  .notification-bell { top: 8px; }
+  .demo-notice { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .workspace-sidebar { display: flex; align-items: center; gap: 8px; padding: 4px 16px; }
+  .workspace-sidebar-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .workspace-sidebar nav { flex: 1 1 auto; min-width: 0; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .workspace-sidebar nav::-webkit-scrollbar { display: none; }
+  /* icons cost ~25px per link; the fade on the right shows that the row scrolls */
+  .workspace-sidebar nav .navigation-icon { display: none; }
+  .workspace-sidebar nav { mask-image: linear-gradient(to right, var(--color-text) calc(100% - 24px), transparent); }
+  .workspace-sidebar nav a, .workspace-sidebar nav button { flex: none; min-height: 40px; padding-block: 4px; white-space: nowrap; }
+  .session-box { flex: none; flex-wrap: nowrap; margin: 0; gap: 6px; }
+  /* #444: the name is in the role select already; hiding it leaves the navigation room for two links */
+  .session-user { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .session-box .logout-button { min-height: 40px; padding-block: 4px; white-space: nowrap; }
+}

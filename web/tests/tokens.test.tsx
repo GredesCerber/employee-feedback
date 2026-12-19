@@ -129,3 +129,14 @@ describe('#106 theme switcher', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 });
+
+describe('#444 status hues', () => {
+  for (const [theme, values] of [['light', light], ['dark', dark], ['system dark', systemDark]] as const) {
+    it(`in_review and in_progress differ from new and from each other (${theme})`, () => {
+      const bg = (s: string) => values[`--status-${s}-bg`];
+      expect(bg('in_review')).not.toBe(bg('new'));
+      expect(bg('in_progress')).not.toBe(bg('new'));
+      expect(bg('in_review')).not.toBe(bg('in_progress'));
+    });
+  }
+});

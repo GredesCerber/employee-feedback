@@ -58,10 +58,10 @@
   /* Статусы обращений: фон и текст бейджа (7 статусов контракта) */
   --status-new-bg: #e4e4e4;
   --status-new-fg: #2b2b2b;
-  --status-in_review-bg: #e4e4e4;
-  --status-in_review-fg: #2b2b2b;
-  --status-in_progress-bg: #e4e4e4;
-  --status-in_progress-fg: #2b2b2b;
+  --status-in_review-bg: #dbe8fb;
+  --status-in_review-fg: #123f7a;
+  --status-in_progress-bg: #d3efec;
+  --status-in_progress-fg: #0a4f49;
   --status-awaiting_clarification-bg: #fff0d8;
   --status-awaiting_clarification-fg: #754b08;
   --status-implemented-bg: #e6f1e8;
@@ -155,10 +155,10 @@
   --shell-terrain-opacity: .45;
   --status-new-bg: #343434;
   --status-new-fg: #dedede;
-  --status-in_review-bg: #343434;
-  --status-in_review-fg: #dedede;
-  --status-in_progress-bg: #343434;
-  --status-in_progress-fg: #dedede;
+  --status-in_review-bg: #172b4a;
+  --status-in_review-fg: #a9cbf6;
+  --status-in_progress-bg: #0f3430;
+  --status-in_progress-fg: #8fded6;
   --status-awaiting_clarification-bg: #3a2a0c;
   --status-awaiting_clarification-fg: #ffd28a;
   --status-implemented-bg: #173322;
@@ -214,10 +214,10 @@
     --shell-terrain-opacity: .45;
     --status-new-bg: #343434;
     --status-new-fg: #dedede;
-    --status-in_review-bg: #343434;
-    --status-in_review-fg: #dedede;
-    --status-in_progress-bg: #343434;
-    --status-in_progress-fg: #dedede;
+    --status-in_review-bg: #172b4a;
+    --status-in_review-fg: #a9cbf6;
+    --status-in_progress-bg: #0f3430;
+    --status-in_progress-fg: #8fded6;
     --status-awaiting_clarification-bg: #3a2a0c;
     --status-awaiting_clarification-fg: #ffd28a;
     --status-implemented-bg: #173322;
