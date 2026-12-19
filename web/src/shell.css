@@ -174,7 +174,7 @@ h1, h2 { text-wrap: balance; }
   .workspace-sidebar nav::-webkit-scrollbar { display: none; }
   /* icons cost ~25px per link; the fade on the right shows that the row scrolls */
   .workspace-sidebar nav .navigation-icon { display: none; }
-  .workspace-sidebar nav { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  .workspace-sidebar nav { mask-image: linear-gradient(to right, var(--color-text) calc(100% - 24px), transparent); }
   .workspace-sidebar nav a, .workspace-sidebar nav button { flex: none; min-height: 40px; padding-block: 4px; white-space: nowrap; }
   .session-box { flex: none; flex-wrap: nowrap; margin: 0; gap: 6px; }
   /* #444: the name is in the role select already; hiding it leaves the navigation room for two links */
