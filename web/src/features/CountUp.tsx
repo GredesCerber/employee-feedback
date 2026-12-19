@@ -25,8 +25,16 @@ function useCountUp<T extends Element>({ value, format }: CountUpProps, observeP
       setFrame({ target: value, value: value * (1 - (1 - progress) ** 2) });
       request = requestAnimationFrame(tick);
     };
+    // #443: only counters on screen at mount animate. One that is off-screen on the first observation shows its
+    // final value at once, so the print version and full-page screenshots never show a stale 0.
+    let first = true;
     const observer = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) return;
+      const initial = first;
+      first = false;
+      if (!entry?.isIntersecting) {
+        if (initial) { observer.disconnect(); setFrame(undefined); }
+        return;
+      }
       observer.disconnect();
       request = requestAnimationFrame(tick);
     }, { threshold: 0.12 });
@@ -34,6 +42,8 @@ function useCountUp<T extends Element>({ value, format }: CountUpProps, observeP
       observer.disconnect();
       if (request !== undefined) cancelAnimationFrame(request);
     };
+    const onBeforePrint = () => { cancel(); setFrame(undefined); };
+    window.addEventListener('beforeprint', onBeforePrint);
     const onPreferenceChange = () => {
       if (!reducedMotion.matches) return;
       cancel();
@@ -44,6 +54,7 @@ function useCountUp<T extends Element>({ value, format }: CountUpProps, observeP
     reducedMotion.addEventListener('change', onPreferenceChange);
     return () => {
       cancel();
+      window.removeEventListener('beforeprint', onBeforePrint);
       reducedMotion.removeEventListener('change', onPreferenceChange);
     };
   }, [value, observeParent]);
