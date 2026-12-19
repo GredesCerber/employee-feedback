@@ -55,8 +55,8 @@ test('#109 план Б: 5 сбоев и действие на каждый', () 
   assert.match(section('План Б'), /--seed-reset/, 'нужна команда сброса демо');
 });
 
-test('#109 «Что говорим честно» соответствует docs/tz-analysis.md', () => {
-  const analysis = tableRows(read('docs/tz-analysis.md').split('## 2. Требования')[1].split(/\n## /)[0]);
+test('#109 «Что говорим честно» соответствует docs/brief-analysis.md', () => {
+  const analysis = tableRows(read('docs/brief-analysis.md').split('## 2. Требования')[1].split(/\n## /)[0]);
   const statusFor = (inDemo) => (/имитац/i.test(inDemo) ? 'имитация' : /^нет/i.test(inDemo) ? 'план' : 'реализовано');
   const rows = tableRows(section('Что говорим честно'));
   for (const cells of rows) assert.ok(['реализовано', 'имитация', 'план'].includes(cells[1]), `неизвестный статус «${cells[1]}»`);

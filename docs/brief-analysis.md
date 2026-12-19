@@ -1,6 +1,6 @@
 # Разбор ТЗ
 
-> Источник: [docs/tz.md](tz.md), данные: [docs/dataset.md](dataset.md), рамки: [docs/manifest.md](manifest.md). Черновик, утверждает капитан.
+> Источник: [docs/brief.md](brief.md), данные: [docs/dataset.md](dataset.md), рамки: [docs/manifest.md](manifest.md). Черновик, утверждает капитан.
 
 ## 1. Сценарий демо (3 минуты)
 

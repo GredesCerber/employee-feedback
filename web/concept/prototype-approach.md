@@ -10,7 +10,7 @@
 
 ## Библиотеки
 
-Опираемся на стек репозитория `web-node` (`hk.config.json → scaffold`): `npm create vite@latest web -- --template react-ts`.
+Опираемся на стек репозитория `web-node` (`crew.config.json → scaffold`): `npm create vite@latest web -- --template react-ts`.
 
 | Что | Библиотека | Почему |
 |---|---|---|
