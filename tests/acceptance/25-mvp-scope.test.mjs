@@ -75,7 +75,7 @@ test('#25 каждый спорный вопрос обсуждений полу
 
 test('#25 граница MVP покрывает все must-требования R1–R5 и R9–R12', () => {
   const coverage = rows(section('Покрытие must-требований'));
-  const analysis = readFileSync(new URL('docs/tz-analysis.md', root), 'utf8');
+  const analysis = readFileSync(new URL('docs/brief-analysis.md', root), 'utf8');
   for (const id of ['R1', 'R2', 'R3', 'R4', 'R5', 'R9', 'R10', 'R11', 'R12']) {
     assert.match(analysis, new RegExp(`\\| ${id} \\|[^\\n]*\\| must \\|`), `${id} не must в разборе ТЗ`);
     const row = coverage.find((entry) => entry['Требование'].startsWith(`${id} `) || entry['Требование'] === id);

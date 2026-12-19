@@ -1,22 +1,22 @@
-name: Эпик
-description: Крупный пользовательский сценарий, который режется на задачи.
+name: Epic
+description: A large user scenario that is sliced into tasks.
 labels: ["epic"]
 body:
   - type: textarea
     id: scenario
     attributes:
-      label: Сценарий пользователя
-      description: Что пользователь может сделать, когда эпик готов.
+      label: User scenario
+      description: What the user can do once the epic is done.
     validations:
       required: true
   - type: textarea
     id: tasks
     attributes:
-      label: Задачи
-      description: Ссылки на задачи (#N). Вертикальные срезы, а не слои.
+      label: Tasks
+      description: Links to tasks (#N). Vertical slices, not layers.
       value: |
         - [ ] #
   - type: textarea
     id: demo
     attributes:
-      label: Как показать на демо
+      label: How to demo

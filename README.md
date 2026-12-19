@@ -2,7 +2,7 @@
 
 # Employee Feedback for Modus Trade
 
-[![hk](https://github.com/GredesCerber/employee-feedback/actions/workflows/hk.yml/badge.svg)](https://github.com/GredesCerber/employee-feedback/actions/workflows/hk.yml)
+[![CI](https://github.com/GredesCerber/employee-feedback/actions/workflows/crew.yml/badge.svg)](https://github.com/GredesCerber/employee-feedback/actions/workflows/crew.yml)
 ![Node.js](https://img.shields.io/badge/node-22.12%2B-339933)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 
@@ -193,7 +193,7 @@ More: [docs/architecture.md](docs/architecture.md) and [design/diagrams/](design
 
 ## How it was built
 
-A team of four people and several AI coding agents (Claude Code and Codex) built it during a hackathon. Work was coordinated through GitHub Issues and a small CLI harness: an agent claims an issue, writes acceptance tests from its criteria first, implements, runs the checks and opens a pull request that another agent reviews. The rules are in [AGENTS.md](AGENTS.md).
+A team of four people and several AI coding agents (Claude Code and Codex) built it during a hackathon. Work was coordinated through GitHub Issues and a small CLI harness, now [agent-crew](https://github.com/GredesCerber/agent-crew): an agent claims an issue, writes acceptance tests from its criteria first, implements, runs the checks and opens a pull request that another agent reviews. The rules are in [AGENTS.md](AGENTS.md).
 
 | Member (GitHub) | Role |
 |---|---|
@@ -208,7 +208,7 @@ The public stand used during the hackathon has been shut down; the project runs 
 
 Most project documents are in Russian.
 
-- [docs/tz.md](docs/tz.md): the organizers' brief; [docs/tz-analysis.md](docs/tz-analysis.md): its analysis and the demo scenario.
+- [docs/brief.md](docs/brief.md): the organizers' brief; [docs/brief-analysis.md](docs/brief-analysis.md): its analysis and the demo scenario.
 - [docs/architecture.md](docs/architecture.md): architecture; [docs/dataset.md](docs/dataset.md): synthetic data.
 - [infra/README.md](infra/README.md): running, Docker, optional self-hosting; [infra/ENV.md](infra/ENV.md): environment variables.
 - [contracts/api.yaml](contracts/api.yaml), [api/README.md](api/README.md), [web/README.md](web/README.md): API and frontend.

@@ -2,7 +2,7 @@
 
 # Обратная связь сотрудников «Модус Трейд»
 
-[![hk](https://github.com/GredesCerber/employee-feedback/actions/workflows/hk.yml/badge.svg)](https://github.com/GredesCerber/employee-feedback/actions/workflows/hk.yml)
+[![CI](https://github.com/GredesCerber/employee-feedback/actions/workflows/crew.yml/badge.svg)](https://github.com/GredesCerber/employee-feedback/actions/workflows/crew.yml)
 ![Node.js](https://img.shields.io/badge/node-22.12%2B-339933)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 
@@ -227,7 +227,7 @@ npm run test:e2e                               # сам поднимает API �
 
 ## Документы
 
-- [docs/tz.md](docs/tz.md): ТЗ организаторов; [docs/tz-analysis.md](docs/tz-analysis.md): разбор ТЗ и сценарий демо.
+- [docs/brief.md](docs/brief.md): ТЗ организаторов; [docs/brief-analysis.md](docs/brief-analysis.md): разбор ТЗ и сценарий демо.
 - [docs/architecture.md](docs/architecture.md), [design/diagrams/](design/diagrams/): архитектура и схемы.
 - [docs/dataset.md](docs/dataset.md): синтетические данные.
 - [infra/DEMO.md](infra/DEMO.md): сценарий показа; [infra/README.md](infra/README.md): запуск, Docker, развёртывание на своём сервере (по желанию), архив для сдачи; [infra/ENV.md](infra/ENV.md): переменные окружения.

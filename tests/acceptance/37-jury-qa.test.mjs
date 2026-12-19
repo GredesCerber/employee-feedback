@@ -11,14 +11,14 @@ const anchor = (heading) => heading.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu,
 test('#37 ровно 30 вопросов с содержательными ответами и рабочими ссылками на пункты ТЗ', () => {
   const questions = sections();
   assert.equal(questions.length, 30);
-  const specification = read('docs/tz.md');
+  const specification = read('docs/brief.md');
   const anchors = new Set([...specification.matchAll(/^#{1,6} (.+)$/gm)].map((match) => anchor(match[1].trim())));
   for (const [index, question] of questions.entries()) {
     assert.equal(Number(question.slice(0, 2)), index + 1);
     assert.match(question.split('\n')[0], /\?\s*$/);
     const answer = question.match(/\*\*Ответ:\*\*\s*([^\n]+)/);
     assert.ok(answer && answer[1].trim().length >= 100, `Вопрос ${index + 1}: ответ слишком короток`);
-    const references = [...question.matchAll(/\[ТЗ п\. ([\d.]+)\]\(\.\.\/\.\.\/docs\/tz\.md#([^)]*)\)/g)];
+    const references = [...question.matchAll(/\[ТЗ п\. ([\d.]+)\]\(\.\.\/\.\.\/docs\/brief\.md#([^)]*)\)/g)];
     assert.ok(references.length > 0, `Вопрос ${index + 1}: нет ссылки на пункт ТЗ`);
     for (const [, number, target] of references) {
       assert.ok(anchors.has(target), `Вопрос ${index + 1}: не существует якорь ${target}`);

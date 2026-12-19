@@ -50,8 +50,8 @@ describe('#116 «Имитация» badges', () => {
 });
 
 describe('#116 demo step hints', () => {
-  it('follows the demo scenario in docs/tz-analysis.md word for word', () => {
-    const table = read('docs/tz-analysis.md').split('## 2.')[0]!;
+  it('follows the demo scenario in docs/brief-analysis.md word for word', () => {
+    const table = read('docs/brief-analysis.md').split('## 2.')[0]!;
     const rows = table.split('\n').filter(line => /^\| [1-6] \|/.test(line)).map(line => line.split('|')[2]!.trim());
     expect(rows).toHaveLength(6);
     expect(DEMO_STEPS.map(step => step.action)).toEqual(rows);

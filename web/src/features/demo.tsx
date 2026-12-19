@@ -5,7 +5,7 @@ import { useRevealOnView } from './designMotion';
 
 /**
  * Честная демонстрация (R12, задача #116, идея #82).
- * Тексты шагов совпадают со сценарием в docs/tz-analysis.md, строки таблицы — с web/concept/prototype-approach.md
+ * Тексты шагов совпадают со сценарием в docs/brief-analysis.md, строки таблицы — с web/concept/prototype-approach.md
  * и api/concept/access.md. Расхождение с документами ловит тест web/tests/demo-honesty.test.tsx.
  */
 

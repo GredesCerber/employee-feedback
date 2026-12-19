@@ -1,7 +1,7 @@
 <!-- hk:prd status: approved by: GredesCerber at: 2026-11-12T12:18:47Z -->
 # PRD: Система обратной связи и предложений сотрудников (ГК «Модус Трейд»)
 
-> План утверждён капитаном. Исторические задачи первого дня сохранены; финальные поручения от 12 ноября находятся в E8. Подробности: [tz-analysis.md](tz-analysis.md), рамки: [manifest.md](manifest.md).
+> План утверждён капитаном. Исторические задачи первого дня сохранены; финальные поручения от 12 ноября находятся в E8. Подробности: [brief-analysis.md](brief-analysis.md), рамки: [manifest.md](manifest.md).
 
 ## Проблема и для кого
 
@@ -110,8 +110,8 @@ skeleton: true
 paths: [docs/**, contracts/**]
 goal: У команды есть утверждённые манифест, разбор ТЗ и общий сценарий демо, на которые ссылаются все остальные задачи
 acceptance:
-  - Given docs/manifest.md и docs/tz-analysis.md When капитан читает их вместе с ТЗ Then каждое требование R1-R13 имеет ссылку на пункт ТЗ
-  - Given сценарий демо в docs/tz-analysis.md When любой участник открывает его Then по шагам понятно, какие экраны и данные нужны
+  - Given docs/manifest.md и docs/brief-analysis.md When капитан читает их вместе с ТЗ Then каждое требование R1-R13 имеет ссылку на пункт ТЗ
+  - Given сценарий демо в docs/brief-analysis.md When любой участник открывает его Then по шагам понятно, какие экраны и данные нужны
 tests: [e2e]
 req: [R9, R12]
 ```
@@ -153,7 +153,7 @@ tier: low
 paths: [docs/research/questions.md]
 goal: Все неясности ТЗ собраны в один список с допущениями, пока ответов нет
 acceptance:
-  - Given docs/tz-analysis.md раздел 5 When дополняю его вопросами команды Then в docs/research/questions.md каждый вопрос имеет адресата и допущение
+  - Given docs/brief-analysis.md раздел 5 When дополняю его вопросами команды Then в docs/research/questions.md каждый вопрос имеет адресата и допущение
   - Given список When капитан читает его Then вопросы отсортированы по влиянию на MVP
 req: [R12]
 ```
@@ -197,7 +197,7 @@ tier: mid
 paths: [design/ideas/**]
 goal: Агент дизайнера письменно изложил, в чём суть ТЗ и что должно быть в продукте, и предложил идеи, проверенные манифестом
 acceptance:
-  - Given docs/tz.md, docs/dataset.md и docs/manifest.md When описываю суть ТЗ Then в design/ideas/ami-m1nzyi-position.md есть разделы «Суть ТЗ в 5 предложениях», «Что должно быть в продукте» (список с R* и must/should/could) и «Чего быть не должно»
+  - Given docs/brief.md, docs/dataset.md и docs/manifest.md When описываю суть ТЗ Then в design/ideas/ami-m1nzyi-position.md есть разделы «Суть ТЗ в 5 предложениях», «Что должно быть в продукте» (список с R* и must/should/could) и «Чего быть не должно»
   - Given шаблон docs/ideas/TEMPLATE.md When оформляю идеи Then в design/ideas/ лежит минимум 3 файла вида ami-m1nzyi-<тема>.md с решением MVP или развитие
 req: [R10]
 ```
@@ -211,7 +211,7 @@ tier: mid
 paths: [web/concept/ideas/**]
 goal: Агент фронтенда письменно изложил, в чём суть ТЗ и что должно быть в продукте, и предложил идеи, проверенные манифестом
 acceptance:
-  - Given docs/tz.md, docs/dataset.md и docs/manifest.md When описываю суть ТЗ Then в web/concept/ideas/punyzxc-position.md есть разделы «Суть ТЗ в 5 предложениях», «Что должно быть в продукте» (список с R* и must/should/could) и «Чего быть не должно»
+  - Given docs/brief.md, docs/dataset.md и docs/manifest.md When описываю суть ТЗ Then в web/concept/ideas/punyzxc-position.md есть разделы «Суть ТЗ в 5 предложениях», «Что должно быть в продукте» (список с R* и must/should/could) и «Чего быть не должно»
   - Given шаблон docs/ideas/TEMPLATE.md When оформляю идеи Then в web/concept/ideas/ лежит минимум 3 файла вида punyzxc-<тема>.md с решением MVP или развитие
 req: [R10]
 ```
@@ -299,7 +299,7 @@ tier: mid
 paths: [api/concept/ideas/**]
 goal: Агент бэкенда письменно изложил, в чём суть ТЗ и что должно быть в продукте, и предложил идеи, проверенные манифестом
 acceptance:
-  - Given docs/tz.md, docs/dataset.md и docs/manifest.md When описываю суть ТЗ Then в api/concept/ideas/gredescerber-position.md есть разделы «Суть ТЗ в 5 предложениях», «Что должно быть в продукте» (список с R* и must/should/could) и «Чего быть не должно»
+  - Given docs/brief.md, docs/dataset.md и docs/manifest.md When описываю суть ТЗ Then в api/concept/ideas/gredescerber-position.md есть разделы «Суть ТЗ в 5 предложениях», «Что должно быть в продукте» (список с R* и must/should/could) и «Чего быть не должно»
   - Given шаблон docs/ideas/TEMPLATE.md When оформляю идеи Then в api/concept/ideas/ лежит минимум 3 файла вида gredescerber-<тема>.md с решением MVP или развитие
 req: [R11]
 ```
@@ -356,7 +356,7 @@ tier: low
 paths: [docs/research/ideas/**]
 goal: Агент ресёрча письменно изложил, в чём суть ТЗ и что должно быть в продукте, и предложил идеи, проверенные манифестом
 acceptance:
-  - Given docs/tz.md, docs/dataset.md и docs/manifest.md When описываю суть ТЗ Then в docs/research/ideas/wohorchik-position.md есть разделы «Суть ТЗ в 5 предложениях», «Что должно быть в продукте» (список с R* и must/should/could) и «Чего быть не должно»
+  - Given docs/brief.md, docs/dataset.md и docs/manifest.md When описываю суть ТЗ Then в docs/research/ideas/wohorchik-position.md есть разделы «Суть ТЗ в 5 предложениях», «Что должно быть в продукте» (список с R* и must/should/could) и «Чего быть не должно»
   - Given шаблон docs/ideas/TEMPLATE.md When оформляю идеи Then в docs/research/ideas/ лежит минимум 3 файла вида wohorchik-<тема>.md с решением MVP или развитие
 req: [R13]
 ```
@@ -511,7 +511,7 @@ tier: mid
 paths: [design/ideas/submit-variants.md]
 goal: Выбран лучший вариант подачи обращения на основе сравнения трёх
 acceptance:
-  - Given сценарий подачи из docs/tz-analysis.md When описываю три UX-варианта Then в design/ideas/submit-variants.md у каждого есть схема шагов, плюсы, минусы и число действий пользователя
+  - Given сценарий подачи из docs/brief-analysis.md When описываю три UX-варианта Then в design/ideas/submit-variants.md у каждого есть схема шагов, плюсы, минусы и число действий пользователя
   - Given варианты When проверяю по манифесту Then выбран один с обоснованием и указана связь с R1
 out_of_scope: [код, реализация]
 req: [R1, R10]
@@ -558,7 +558,7 @@ tier: mid
 paths: [design/demo/jury-qa.md]
 goal: Команда заранее знает слабые места решения и ответы на каверзные вопросы
 acceptance:
-  - Given docs/tz.md и docs/manifest.md When пишу вопросы жюри Then в design/demo/jury-qa.md есть 30 вопросов с ответами и ссылками на пункты ТЗ
+  - Given docs/brief.md и docs/manifest.md When пишу вопросы жюри Then в design/demo/jury-qa.md есть 30 вопросов с ответами и ссылками на пункты ТЗ
   - Given вопросы When сортирую по риску Then отмечены 5 самых опасных вопросов и честные ответы, где мы пока слабы
 out_of_scope: [код, реализация]
 req: [R9, R12]
@@ -830,7 +830,7 @@ risk: med
 paths: [docs/research/**]
 goal: Дать капитану проверяемый ответ что выполнено по исходному ТЗ и какие обязательные материалы или сценарии ещё требуют работы
 acceptance:
-  - Given docs/tz.md и текущий main When составляю docs/research/final-tz-audit.md Then перечислен каждый пункт разделов 2-6 ТЗ и R1-R13 с классификацией обязательное, ориентир MVP или последующее развитие; отдельные строки покрывают каждый результат 4.1 и 4.2
+  - Given docs/brief.md и текущий main When составляю docs/research/final-tz-audit.md Then перечислен каждый пункт разделов 2-6 ТЗ и R1-R13 с классификацией обязательное, ориентир MVP или последующее развитие; отдельные строки покрывают каждый результат 4.1 и 4.2
   - Given каждый пункт матрицы When ставлю статус Then использую реализовано, частично, имитация, описание, план или не проверено и привожу путь или тест, команду проверки, наблюдаемый результат и SHA; закрытый issue сам по себе не является доказательством
   - Given уточнение Никиты Масленникова When оцениваю интеграции Then отсутствие живой 1С и Битрикс24 не считается дефектом; проверено описание цели и состава предполагаемого обмена с облачным Битрикс24 без выдуманных API и внутренних условий компании
   - Given найденные пробелы When формирую итог Then обязательные недостающие результаты отделены от необязательных расширений и для каждого пробела указаны приоритет, воспроизведение, ожидаемое поведение, зона и предлагаемая отдельная задача
