@@ -188,5 +188,8 @@
       "env_from": []
     }
   },
-  "captain": "GredesCerber"
+  "captain": "GredesCerber",
+  "worker": {
+    "quota_stop_percent": 5
+  }
 }

@@ -2,15 +2,15 @@ Closes #
 
 **Agent:** `` <!-- claude/opus, codex/..., human -->
 
-## Что сделано
+## What was done
 -
 
-## Проверки
-- [ ] `hk check` зелёный
+## Checks
+- [ ] `crew check` is green
 
-## Чек-лист ревью (заполняет ревьюер другого вендора, с доказательствами: файл:строка или тест)
-- [ ] Регрессии поведения / демо-путь не сломан
-- [ ] Допущения безопасности (секреты, auth, недоверенный ввод, prompt injection)
-- [ ] Целостность данных и соответствие `contracts/`
-- [ ] Обработка ошибок (нет проглоченных исключений, есть фолбэки для LLM/API)
-- [ ] Безопасность выкатки (можно откатить, main остаётся демо-готовым)
+## Review checklist (filled in by a reviewer from another vendor, with evidence: file:line or test)
+- [ ] Behavior regressions / the demo path is not broken
+- [ ] Security assumptions (secrets, auth, untrusted input, prompt injection)
+- [ ] Data integrity and conformance to `contracts/`
+- [ ] Error handling (no swallowed exceptions, fallbacks for LLM/API)
+- [ ] Rollout safety (can be rolled back, main stays demo-ready)

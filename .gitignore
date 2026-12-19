@@ -1,5 +1,5 @@
-# hk: локальные файлы
-.hk/
+# crew: local files
+.crew/
 .mcp.json
 .claude/skills/
 .claude/agents/analyst.md

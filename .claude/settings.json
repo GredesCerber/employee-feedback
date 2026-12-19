@@ -1,13 +1,15 @@
 {
   "env": {
-    "HK_AGENT": "claude"
+    "CREW_AGENT": "claude",
+    "ECC_HOOK_PROFILE": "minimal"
   },
   "permissions": {
     "allow": [
-      "Bash(hk:*)",
+      "Bash(crew:*)",
+      "Bash(crew.cmd:*)",
       "Bash(gh issue view:*)",
       "Bash(gh pr view:*)",
-      "mcp__hk"
+      "mcp__crew"
     ]
   },
   "extraKnownMarketplaces": {
@@ -20,5 +22,29 @@
   },
   "enabledPlugins": {
     "ecc@ecc": true
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/crew-cloud-setup.mjs\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/crew-drift-hook.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }

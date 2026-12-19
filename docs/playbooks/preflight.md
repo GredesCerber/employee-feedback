@@ -1,27 +1,28 @@
-# Preflight — за 1–3 дня до хакатона
+# Preflight — before the project starts
 
-## Правила
-- [ ] Прочитаны правила события: ИИ разрешён? нужно раскрытие? можно ли заранее готовый код?
-- [ ] Заполнен `events/event.json`: время старта/конца, `team_members` (GitHub-логины только участников команды)
+Items marked (event mode) apply only when the project is run as an event such as a hackathon.
 
-## Аккаунты и доступы (делают люди, не агенты)
-- [ ] Хостинг фронта и бэка, БД, auth-сервис — аккаунты созданы, кто-то из команды имеет доступ
-- [ ] Ключи API (LLM, спонсоры) — в общем менеджере паролей, **не в репо**
-- [ ] GitHub-организация, у всех участников есть права, Actions включены
-- [ ] Репо настроено: `hk github setup` (посмотреть план) → `hk github setup --apply` — защита `main`, переменная `HK_HARNESS`, метки
-- [ ] CI может поставить harness: в настройках пакета `@gredescerber/hackathon-harness` (GitHub → Packages → Package settings → Manage Actions access) добавлен репо продукта с доступом Read. Репо не у владельца пакета → секрет `HK_PACKAGES_TOKEN` (PAT с `read:packages`)
-- [ ] На тестовом PR появляется статус `hk-guard`: `pending` без ревью, `success` после `hk pr review <n> --verdict approve` от другого агента
+## Rules
+- [ ] (event mode) The event's rules are read: is AI allowed? is disclosure required? is prebuilt code allowed in advance?
+- [ ] (event mode) `events/event.json` is filled in: start/end time, `team_members` (GitHub logins of team members only)
 
-## Машины
-- [ ] У каждого: `hk doctor` зелёный (node, git, gh авторизован, claude/codex установлены)
-- [ ] Windows: `git config --global core.longpaths true` (иначе git падает на длинных путях worktree и `node_modules`)
-- [ ] Codex: проект помечен как trusted (иначе он не прочитает `.codex/config.toml`)
-- [ ] Claude Code: плагин ECC установлен
-- [ ] Проверены лимиты подписок и есть запасные API-ключи
+## Accounts and access (done by humans, not agents)
+- [ ] Frontend and backend hosting, DB, auth service — accounts are created, someone on the team has access
+- [ ] API keys (LLM, partners/sponsors) — in a shared password manager, **not in the repo**
+- [ ] The GitHub organization, everyone on the team has permissions, Actions are enabled
+- [ ] The repo is set up: `crew github setup` (see the plan) → `crew github setup --apply` — protection of `main`, the variable `CREW_HARNESS`, labels
+- [ ] On a test PR the `crew-guard` status appears: `pending` without a review, `success` after `crew pr review <n> --verdict approve` from another agent
 
-## Сеть и фолбэки
-- [ ] У 2+ человек мобильный интернет для раздачи
-- [ ] План «что показываем, если всё упало»: записанное видео демо
+## Machines
+- [ ] Everyone: `crew doctor` is green (node, git, gh authorized, claude/codex installed)
+- [ ] Windows: `git config --global core.longpaths true` (otherwise git fails on long worktree and `node_modules` paths)
+- [ ] Codex: the project is marked as trusted (otherwise it will not read `.codex/config.toml`)
+- [ ] Claude Code: the ECC plugin is installed
+- [ ] Subscription limits are checked and there are spare API keys
 
-## Роли людей
-- [ ] Product lead (критерии приёмки, скоуп), Architect (контракты), Fleet operator (воркеры, разблокировка, `hk:pause`), Demo owner (демо, E2E, питч)
+## Network and fallbacks
+- [ ] 2+ people have mobile internet to share
+- [ ] A plan for "what we show if everything is down": a recorded demo video
+
+## Human roles
+- [ ] Product lead (acceptance criteria, scope), Architect (contracts), Fleet operator (workers, unblocking, `crew:pause`), Demo owner (demo, E2E, pitch)

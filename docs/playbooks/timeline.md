@@ -1,50 +1,52 @@
-# Таймлайн хакатона
+# Project timeline
 
-Код пишут агенты. Люди решают, утверждают, тестируют и выступают. У каждой фазы есть **лимит времени и действие по его истечении** — пайплайн не стоит, если кто-то задумался или уснул.
+Agents write the code. Humans decide, approve, test, and present. Every phase has a **time limit and an action when it runs out** — the pipeline does not stall if someone gets stuck or falls asleep.
 
-## Фазы
+In a normal project the limits are guidelines; scale the absolute numbers to the project. In event mode (hackathon) `T` is the delivery deadline from `events/event.json` and the `T−n` phases are enforced by deadlines.
 
-| # | Фаза | Кто | Лимит | Готово, когда | Не уложились → |
+## Phases
+
+| # | Phase | Who | Limit | Done when | Ran out of time → |
 |---|---|---|---|---|---|
-| 0 | **ТЗ** | человек | 10 мин | ТЗ как есть в `docs/tz.md` | — |
-| 1 | **Разбор ТЗ** | агент-аналитик (`hk-tz-analysis`) | 30 мин | `docs/tz-analysis.md`: **сценарий демо**, `R*`, критерии жюри, допущения | сдаём с допущениями |
-| 2 | **План** | planner (`hk-kickoff`) | 30 мин | `docs/prd.md` + `architecture.md`, `hk task lint` зелёный | режем скоуп до демо-пути |
-| 3 | **Утверждение** | product lead | 15 мин | в PRD `status: approved` | **через 20 мин без ответа** planner ставит `approved by: auto-timeout` |
-| 4 | **Задачи** | planner: `hk kickoff --apply` | 5 мин | issues созданы | — |
-| 5 | **Каркас + контракты** | 1–2 агента, `risk:high` | 90 мин | web → api → БД задеплоено, E2E hello-world зелёный, `contracts/api.yaml` | человек смотрит, что блокирует (часто — доступы) |
-| 6 | **Build** | все воркеры | до T−6 | задачи идут, main зелёный | — |
-| 7 | **Freeze** | product lead объявляет | T−6 | дальше только фиксы и полировка | — |
-| 8 | **Демо** | demo owner + агенты | T−3 | E2E демо-пути зелёный, **видео-фолбэк записано** | показываем видео |
-| 9 | **Питч** | люди | T−2 | слайды, ответы на «как устроено» (`architecture.md`) | — |
-| 10 | **Сдача** | человек | T−1 | `hk compliance check`, `hk compliance disclosure`, отправка | — |
+| 0 | **Brief** | human | 10 min | the brief as is in `docs/brief.md` | — |
+| 1 | **Brief analysis** | the analyst agent (`crew-brief-analysis`) | 30 min | `docs/brief-analysis.md`: **demo scenario**, `R*`, stakeholder criteria, assumptions | hand in with assumptions |
+| 2 | **Plan** | planner (`crew-kickoff`) | 30 min | `docs/prd.md` + `architecture.md`, `crew task lint` is green | cut the scope to the demo path |
+| 3 | **Approval** | captain | 15 min | the captain pressed **Approve the plan** on `crew board` (Discovery) | after 20 min without an answer the planner reminds the captain again; it never approves itself |
+| 4 | **Tasks** | planner: `crew kickoff --apply` | 5 min | issues are created | — |
+| 5 | **Skeleton + contracts** | 1–2 agents, `risk:high` | 90 min | web → api → DB is deployed, the E2E hello-world is green, `contracts/api.yaml` | a human looks at what blocks (often — access) |
+| 6 | **Build** | all workers | until T−6 | tasks are moving, main is green | — |
+| 7 | **Freeze** | the product lead announces | T−6 | from here only fixes and polish | — |
+| 8 | **Demo** | demo owner + agents | T−3 | the demo-path E2E is green, **a fallback video is recorded** | show the video |
+| 9 | **Pitch** | humans | T−2 | slides, answers to "how is it built" (`architecture.md`) | — |
+| 10 | **Delivery** | human | T−1 | (event mode) `crew compliance check`, `crew compliance disclosure`, submission | — |
 
-**От ТЗ до первой задачи в работе — не больше 75 минут.** Это главный ориентир фаз 0–4.
+**From the brief to the first task in progress — no more than 75 minutes.** This is the main guide for phases 0–4.
 
-## Мерж — непрерывный
-- **Кнопки approve у людей нет.** `risk:low` / `risk:med` сливаются сами (авто-мерж GitHub), когда зелёные `check` и `hk-guard`: ревью сделал другой агент (`hk pr review`), правила и чужие приёмочные тесты не тронуты.
-- Люди не одобряют, а **замечают**: тестируют стенд, пишут фидбек (issue «Фидбек»), planner превращает его в задачи. Пошло совсем не так — `hk:pause`.
-- `risk:high` (каркас, auth, данные, контракты, демо-путь) мержит integrator вручную и **первым** — на них стоит всё остальное.
-- Задачи со статусом `waiting` переходят в `ready` сразу, как закрылись их зависимости.
-- **Main красный** → все воркеры чинят main, новые задачи не берутся. Красный дольше 30 минут → issue `hk:pause`, зовём людей.
+## Merging is continuous
+- **Humans have no approve button.** `risk:low` / `risk:med` merge themselves (GitHub auto-merge) when `check` and `crew-guard` are green: the review was done by another agent (`crew pr review`), the rules and other people's acceptance tests are untouched.
+- Humans do not approve, they **notice**: they test the running app, write feedback (the "Feedback" issue), and the planner turns it into tasks. Went completely wrong — `crew:pause`.
+- `risk:high` (skeleton, auth, data, contracts, demo path) is merged by the integrator manually and **first** — everything else stands on it.
+- Tasks with status `waiting` move to `ready` as soon as their dependencies are closed.
+- **Main is red** → all workers fix main, no new tasks are taken. Red for more than 30 minutes → an issue `crew:pause`, call the humans.
 
-## Люди: роли и смены
+## Humans: roles and shifts
 
-| Роль | Делает |
+| Role | Does |
 |---|---|
-| **Product lead** | утверждает план, держит скоуп, раз в час разбирает фидбек, объявляет freeze |
-| **Architect** | смотрит контракты и каркас, решает спорные технические вопросы |
-| **Fleet operator** | следит за воркерами (`hk status`, `hk metrics`), разблокирует `blocked`, лимиты подписок, `hk:pause` |
-| **Demo owner** | сценарий демо, E2E демо-пути, видео, слайды, питч |
+| **Product lead** | approves the plan, holds the scope, triages feedback every hour, announces the freeze |
+| **Architect** | looks at the contracts and the skeleton, decides contested technical questions |
+| **Fleet operator** | watches the workers (`crew status`, `crew metrics`), unblocks `blocked`, subscription limits, `crew:pause` |
+| **Demo owner** | the demo scenario, the demo-path E2E, video, slides, pitch |
 
-Все четверо **тестируют стенд и пишут фидбек** (шаблон «Фидбек» в Issues): что делал, что ожидал, что увидел. Product lead раз в час превращает фидбек в задачи или изменения PRD.
+All four **test the running app and write feedback** (the "Feedback" template in Issues): what they did, what they expected, what they saw. Every hour the product lead turns feedback into tasks or PRD changes.
 
-**Смены:** ночью минимум один человек на связи (fleet operator). Воркеры ночью берут только `risk:low`/`risk:med`; `risk:high` ждут утра, если некому смотреть.
+**Shifts:** at night at least one person (the fleet operator) is reachable. At night workers take only `risk:low`/`risk:med`; `risk:high` waits until morning if nobody can watch.
 
-## Изменилось ТЗ по ходу
-1. Человек дописывает изменения в `docs/tz.md` (раздел «Что сказали организаторы»).
-2. Аналитик обновляет `tz-analysis.md`: **старые `R*` не перенумеровывать**, новые — новыми номерами, снятые — «снято».
-3. Planner правит PRD, product lead утверждает, новые задачи — `hk kickoff --apply` (уже созданные пропускаются).
-4. Задачи, которые стали не нужны, product lead закрывает руками как «not planned».
+## The brief changed along the way
+1. A human adds the changes to `docs/brief.md` (the "What was said verbally / in chat" section).
+2. The analyst updates `brief-analysis.md`: **do not renumber old `R*`**, new ones get new numbers, dropped ones are marked "dropped".
+3. The planner edits the PRD, the product lead approves, new tasks — `crew kickoff --apply` (already created ones are skipped).
+4. Tasks that are no longer needed are closed by the product lead by hand as "not planned".
 
-## Правило скоупа
-1–2 сценария из демо, доведённые до конца, лучше 10 недоделанных. Всё, чего нет в сценарии демо, режется первым.
+## Scope rule
+1–2 scenarios from the demo, taken to the end, beat 10 half-done. Everything that is not in the demo scenario is cut first.

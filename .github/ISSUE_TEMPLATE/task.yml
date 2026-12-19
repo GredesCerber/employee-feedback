@@ -1,19 +1,19 @@
-name: Задача
-description: Одна задача для одного агента. Без критериев приёмки агент её не возьмёт.
+name: Task
+description: One task for one agent. Without acceptance criteria an agent will not take it.
 labels: ["status:needs-spec"]
 body:
   - type: textarea
     id: goal
     attributes:
-      label: Цель
-      description: Одно предложение — зачем эта задача.
+      label: Goal
+      description: One sentence - why this task exists.
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
-      label: Критерии приёмки
-      description: Given / When / Then. Каждый пункт должен проверяться тестом.
+      label: Acceptance criteria
+      description: Given / When / Then. Every item must be verifiable by a test.
       value: |
         - [ ] Given ... When ... Then ...
     validations:
@@ -21,42 +21,42 @@ body:
   - type: input
     id: contract
     attributes:
-      label: Контракт
-      description: Ссылка на часть контракта, например contracts/api.yaml#/paths/~1auth
+      label: Contract
+      description: A link to a part of the contract, e.g. contracts/api.yaml#/paths/~1auth
   - type: input
     id: paths
     attributes:
-      label: Разрешённые пути
-      description: Например web/src/features/auth/**
+      label: Allowed paths
+      description: For example web/src/features/auth/**
   - type: input
     id: after
     attributes:
-      label: Зависимости
-      description: "После #N, #M — пока они не закрыты, задача в status:waiting (в ready переведёт hk task promote)"
+      label: Dependencies
+      description: "After #N, #M - until they are closed the task stays in status:waiting (crew task promote moves it to ready)"
   - type: input
     id: req
     attributes:
-      label: Требования ТЗ
-      description: ID требований из docs/tz-analysis.md, например R1, R3
+      label: Brief requirements
+      description: Requirement IDs from docs/brief-analysis.md, e.g. R1, R3
   - type: textarea
     id: changes_acceptance
     attributes:
-      label: Меняет приёмку
-      description: "Только если задача меняет УЖЕ существующие приёмочные тесты (например, по фидбеку). По одному пути на строку: tests/acceptance/test_12_login.py. Остальные существующие тесты PR задачи менять не сможет (hk-guard)."
+      label: Changes acceptance
+      description: "Only if the task changes EXISTING acceptance tests (e.g. because of feedback). One path per line: tests/acceptance/test_12_login.py. The task's PR cannot change any other existing tests (crew-guard)."
   - type: textarea
     id: out_of_scope
     attributes:
-      label: Вне скоупа
+      label: Out of scope
   - type: dropdown
     id: risk
     attributes:
-      label: Риск
+      label: Risk
       options: ["low", "med", "high"]
   - type: textarea
     id: tests
     attributes:
-      label: Требуемые тесты
+      label: Required tests
       value: |
         - [ ] unit
         - [ ] contract
-        - [ ] e2e (если трогает демо-путь)
+        - [ ] e2e (if it touches the demo path)
