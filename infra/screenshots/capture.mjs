@@ -1,8 +1,8 @@
-// Снимает скриншоты для корневого README.md (#299) с уже запущенного демо.
+// Снимает скриншоты для README.md / README.ru.md с уже запущенного демо.
 // Запуск (демо поднято командой `npm run demo -- --web-port 5173`):
 //   node infra/screenshots/capture.mjs --base-url http://127.0.0.1:5173
 // Нужен Playwright из tests/e2e: `npm --prefix tests/e2e ci && npm --prefix tests/e2e run e2e:install`.
-// Скрипт проходит демо-путь на синтетических данных и сохраняет PNG рядом с собой.
+// Скрипт проходит демо-путь на синтетических данных и сохраняет PNG в docs/screenshots/.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -11,7 +11,7 @@ const { chromium } = require('@playwright/test');
 
 const index = process.argv.indexOf('--base-url');
 const base = (index > 0 ? process.argv[index + 1] : '') || 'http://127.0.0.1:5173';
-const out = name => fileURLToPath(new URL(`./${name}.png`, import.meta.url));
+const out = name => fileURLToPath(new URL(`../../docs/screenshots/${name}.png`, import.meta.url));
 
 const browser = await chromium.launch();
 const context = await browser.newContext({
@@ -22,7 +22,8 @@ const page = await context.newPage();
 const menu = () => page.getByRole('navigation', { name: 'Основное меню' });
 const role = value => page.getByLabel('Демонстрационная роль').selectOption(value);
 const shot = async (name, options = {}) => {
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(700);
   await page.mouse.move(0, 0);
   await page.screenshot({ path: out(name), ...options });
   console.log(`saved ${name}.png`);
@@ -34,6 +35,10 @@ const answer = 'Пример: заявка на насосное оборудо�
 const decision = 'Добавили обязательные поля «назначение» и «параметры» в шаблон заявки.';
 
 await page.goto('/');
+// 0. Экран входа: быстрый выбор демо-роли или вход по учётной записи.
+await page.getByRole('heading', { name: 'Вход в систему' }).waitFor();
+await shot('00-login');
+await page.getByRole('button', { name: /Сотрудник закупок/ }).click();
 await page.getByRole('heading', { name: 'Мои обращения' }).waitFor();
 
 // 1. Подача обращения (форма заполнена, до отправки).
