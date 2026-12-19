@@ -31,11 +31,10 @@
 .category-card[hidden] { display: none; }
 .category-cards-toggle { margin-top: 8px; padding: 4px 10px; min-height: 32px; border: 0; background: transparent; color: var(--color-primary); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
 
+/* #445: on a phone one compact column; two columns split long Russian category names mid-word */
 @media (max-width: 640px) {
-  .category-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .category-cards-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .category-card { padding: 8px 10px; }
   .category-card-example { display: none; }
-}
-@media (max-width: 360px) {
-  .category-cards-grid { grid-template-columns: minmax(0, 1fr); }
+  .category-cards-toggle { min-height: 40px; }
 }
