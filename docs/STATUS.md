@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-20, Claude
+Updated: 2026-12-20, Claude (after the design pass)
 
 ## Goal
 The hackathon is over. The repository is kept as a portfolio piece: it must look finished and run locally with one command. There is no hosting, and none is planned.
@@ -9,6 +9,7 @@ The hackathon is over. The repository is kept as a portfolio piece: it must look
 - Nothing in progress.
 
 ## Done recently
+- 2026-12-20 Design pass with the ECC frontend skills (PRs #446-#448): counters off-screen show real values (print, screenshots); compact mobile header and navigation (~130px instead of ~300px at 375px); blue `in_review` and teal `in_progress` badges; category picker shows 6 cards plus "show all"; one quiet translation line per text block; "My requests" list before the idea form. README screenshots refreshed (#449).
 - 2026-12-20 Moved from `hk` to agent-crew 0.25 in solo mode (PR #440); `crew github setup --apply`: required checks `check` + `crew-guard`, variable `CREW_HARNESS`, crew labels, merge commits only, branches deleted after merge. `hk-guard` and `HK_HARNESS` removed.
 - 2026-12-20 Portfolio README (en + ru), screenshots, local run verified: PR #439 merged. `docs/tz*.md` renamed to `docs/brief*.md` by the crew migration.
 - 2026-12-19 Checked both ways to run from a fresh clone: `npm run demo` (Node 22.24) and `docker compose up --build` (Docker 29); `/api/health` returns 200. Protocol: `infra/readme-validation.md`.
@@ -24,6 +25,7 @@ The hackathon is over. The repository is kept as a portfolio piece: it must look
 ## Next steps
 1. Optionally add a LICENSE (a team project: agree with the other members first).
 2. Pick from the open issues below if the project gets more work.
+3. Small known UI issue: on the dashboard "По категориям" chart the long label "Информационная прозрачность" is clipped on the left.
 
 ## Open questions
 - License: none yet. The code was written by four people; adding one needs their agreement.
@@ -41,6 +43,7 @@ The hackathon is over. The repository is kept as a portfolio piece: it must look
 - `после-хакатона` ideas: #378 real notification delivery, #379 Bitrix24 tasks, #380 1C context, #381 customer feedback.
 
 ## Gotchas
+- `crew pr open` refuses on this Windows machine because the full local `crew check` fails only in the two `187-production-build` tests; PRs are opened with `gh pr create` and CI (Linux) runs the full check. Run full checks one at a time: parallel Vitest runs time out at 5s.
 - One API test failed once on CI after the PR #440 merge and passed on rerun (375/375 locally); a flaky test somewhere in `api/test`, not identified yet.
 - Two acceptance tests `187-production-build` fail on Windows only (npm ENOENT in a temp folder); they pass on Linux CI.
 - The project runs on agent-crew 0.25 in solo mode (`crew.config.json`: `solo: true`, `review.approvals: 0`); the hackathon harness `hk` was removed on 2026-12-20. CI: workflow `crew` (job `check`) and `crew-guard`; both are required on `main`. CI installs crew from public npm, pinned by the repo variable `CREW_HARNESS`.
