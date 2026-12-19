@@ -115,7 +115,6 @@ export default function MyComplaintsPage() {
       <Link className="quick-action" to="/about"><strong>{t("Как всё устроено")}</strong><span>{t("Что реально, что имитация")}</span></Link>
     </nav>}
     {lastId && <p className="feedback-return"><Link to={lastComplaintPath(role, lastId)}>{t("Вернуться к последнему обращению")}</Link></p>}
-    <IdeaQuick onCreated={result.reload} />
     {showTools && <form className="my-filters" role="search" aria-label={t("Поиск и фильтр обращений")} onSubmit={submitSearch}>
       <label className="my-filter-search">{t("Поиск по номеру или тексту")}<input type="search" value={search} maxLength={MY_SEARCH_MAX} onChange={event => setSearch(event.target.value)} /></label>
       <label className="my-filter-status">{t("Статус")}<select value={applied.status} onChange={event => update({ status: event.target.value as MyFilters['status'], q: search })}>
@@ -127,7 +126,6 @@ export default function MyComplaintsPage() {
       </select></label>
       {active && <button type="button" className="my-filter-reset" onClick={reset}>{t("Сбросить")}</button>}
     </form>}
-    <ImprovementsTeaser />
     {result.loading && <Loading label={t("Загрузка обращений…")} />}
     {result.error && <LoadError message={result.error} retry={result.reload} retryAfter={result.retryAfter} />}
     {result.data && <>
@@ -152,5 +150,7 @@ export default function MyComplaintsPage() {
         {result.data.total > MY_PAGE_SIZE && <div className="pagination"><button disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - MY_PAGE_SIZE))}>{t("Назад")}</button><span>{t("Страница")} {Math.floor(offset / MY_PAGE_SIZE) + 1} {t("из")} {Math.max(1, Math.ceil(result.data.total / MY_PAGE_SIZE))}</span><button disabled={offset + visible.length >= result.data.total} onClick={() => setOffset(value => value + MY_PAGE_SIZE)}>{t("Далее")}</button></div>}
       </>}
     </>}
+    <IdeaQuick onCreated={result.reload} />
+    <ImprovementsTeaser />
   </section>;
 }
