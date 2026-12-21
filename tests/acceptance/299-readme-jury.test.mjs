@@ -36,7 +36,7 @@ test('#299 экраны: минимум пять реальных скриншо
   assert.ok(images.length >= 5, `скриншотов: ${images.length}`);
   for (const [, alt, path] of images) {
     assert.ok(alt.trim().length >= 10, `alt-текст у ${path}`);
-    assert.match(path, /^docs\/screenshots\/[\w-]+\.png$/, `относительный путь ${path}`);
+    assert.match(path, /^docs\/screenshots\/(?:(?:en|ru)\/)?[\w-]+\.png$/, `относительный путь ${path}`);
     const file = join(root, path);
     assert.ok(existsSync(file) && statSync(file).size > 10_000, `файл ${path} существует`);
     assert.equal(readFileSync(file).subarray(1, 4).toString('latin1'), 'PNG', `${path} — PNG`);

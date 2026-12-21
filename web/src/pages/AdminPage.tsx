@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useI18n, referenceLabel } from '../i18n';
+import { useI18n, referenceLabel, localizeError, auditText } from '../i18n';
 import { useSession } from '../app/session';
 import type { Role } from '../app/session';
 import { errorMessage, requireData, useResource } from '../features/data';
@@ -27,7 +27,7 @@ export default function AdminPage() {
   async function run(action: () => Promise<unknown>, done: string) {
     setError(null); setNotice(null);
     try { await action(); setNotice(done); setVersion(value => value + 1); }
-    catch (failure) { setError(errorMessage(failure)); }
+    catch (failure) { setError(localizeError(locale, errorMessage(failure))); }
   }
   const departments = data?.reference.departments ?? [];
   const departmentName = (id: string) => referenceLabel(locale, 'department', id, departments.find(item => item.id === id)?.name ?? id);
@@ -91,11 +91,11 @@ export default function AdminPage() {
           <thead><tr><th scope="col">{t('Категория')}</th><th scope="col">{t('Ответственный')}</th><th scope="col">{t('Срок ответа, дней')}</th></tr></thead>
           <tbody>{data.reference.categories.map(category => <tr key={`${category.id}-${category.assigneeId}-${category.dueInDays}-${version}`}>
             <th scope="row">{referenceLabel(locale, 'category', category.id, category.name)}</th>
-            <td><select aria-label={`${t('Ответственный')}: ${category.name}`} defaultValue={category.assigneeId ?? ''}
+            <td><select aria-label={`${t('Ответственный')}: ${referenceLabel(locale, 'category', category.id, category.name)}`} defaultValue={category.assigneeId ?? ''}
               onChange={event => void run(async () => { await api.PATCH('/admin/categories/{categoryId}', { params: { path: { categoryId: category.id } }, body: { assigneeId: event.target.value || null } }); }, 'Правило сохранено.')}>
               <option value="">{t('Запасная очередь руководителя')}</option>
               {managers.map(manager => <option key={manager.id} value={manager.id}>{manager.name}</option>)}</select></td>
-            <td><input type="number" min={1} max={90} aria-label={`${t('Срок ответа, дней')}: ${category.name}`} defaultValue={category.dueInDays} className="admin-days"
+            <td><input type="number" min={1} max={90} aria-label={`${t('Срок ответа, дней')}: ${referenceLabel(locale, 'category', category.id, category.name)}`} defaultValue={category.dueInDays} className="admin-days"
               onBlur={event => { const days = Number(event.target.value); if (Number.isInteger(days) && days >= 1 && days <= 90 && days !== category.dueInDays) void run(async () => { await api.PATCH('/admin/categories/{categoryId}', { params: { path: { categoryId: category.id } }, body: { dueInDays: days } }); }, 'Правило сохранено.'); }} /></td>
           </tr>)}</tbody>
         </table></div>
@@ -120,7 +120,7 @@ export default function AdminPage() {
         <div className="admin-table-wrap"><table aria-label={t('Журнал действий')}>
           <thead><tr><th scope="col">{t('Время')}</th><th scope="col">{t('Кто')}</th><th scope="col">{t('Действие')}</th><th scope="col">{t('Объект')}</th></tr></thead>
           <tbody>{data.audit.map(entry => <tr key={entry.id}>
-            <td>{new Date(entry.at).toLocaleString(locale)}</td><td>{entry.actorName ?? '—'}</td><td>{entry.action}</td><td>{entry.target ?? ''}</td>
+            <td>{new Date(entry.at).toLocaleString(locale)}</td><td>{entry.actorName ? auditText(locale, entry.actorName) : '—'}</td><td>{auditText(locale, entry.action)}</td><td>{entry.target ?? ''}</td>
           </tr>)}
           {data.audit.length === 0 && <tr><td colSpan={4} className="muted">{t('Записей пока нет')}</td></tr>}</tbody>
         </table></div>

@@ -96,7 +96,7 @@ export default function ComplaintPage() {
             {!item.assignee && <p className="fallback-queue-hint">{t(fallbackQueueHint)}</p>}
             <h2>{t("Описание")}</h2><TranslatableText complaintId={item.id} field="description" text={item.description} />
       {item.location && <details className="optional-map" open={mapOpen} onToggle={event => setMapOpen(event.currentTarget.open)}>
-        <summary>{locale === 'en' ? 'Location on the map' : locale === 'kk' ? t("Картадағы орын") : t("Место на карте")} · {item.location.latitude}, {item.location.longitude}</summary>
+        <summary>{t("Место на карте")} · {item.location.latitude}, {item.location.longitude}</summary>
         {mapOpen && <MapPicker value={item.location} readOnly />}
       </details>}
 

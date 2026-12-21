@@ -8,7 +8,7 @@ import './lastComplaint.css';
 
 const copy = {
   ru: { button: 'Вернуться к обращению', busy: 'Проверяем доступ…', unavailable: 'Обращение недоступно. Откройте список обращений.', network: 'Не удалось проверить обращение. Проверьте соединение и попробуйте снова.' },
-  en: { button: 'Return to complaint', busy: 'Checking access…', unavailable: 'This complaint is unavailable. Open the complaints list.', network: 'Could not check the complaint. Check your connection and try again.' },
+  en: { button: 'Back to request', busy: 'Checking access…', unavailable: 'This request is unavailable. Open the request list.', network: 'Could not check the request. Check your connection and try again.' },
   kk: { button: 'Өтінішке оралу', busy: 'Қолжетімділік тексерілуде…', unavailable: 'Өтініш қолжетімсіз. Өтініштер тізімін ашыңыз.', network: 'Өтінішті тексеру мүмкін болмады. Байланысты тексеріп, қайталап көріңіз.' },
 };
 

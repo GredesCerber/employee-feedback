@@ -168,7 +168,9 @@ describe('клавиатура и смысл без цвета', () => {
     await user.tab();
     expect(document.activeElement).toBe(screen.getByLabelText('Демонстрационная роль'));
     await user.tab();
-    expect(document.activeElement).toBe(screen.getByLabelText('Language / Язык / Тіл'));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'English' }));
+    await user.tab(); await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Қазақша' }));
     await user.tab();
     expect(document.activeElement).toBe(within(screen.getByRole('navigation', { name: 'Основное меню' })).getAllByRole('link')[0]);
     expect(document.getElementById('main')?.tagName).toBe('MAIN');

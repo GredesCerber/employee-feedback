@@ -32,12 +32,32 @@ describe('UX-08 locale foundation', () => {
     expect(keysOf(catalogs.kk).sort()).toEqual(ru);
   });
 
-  it('defaults to Russian and survives invalid or unavailable storage', () => {
+  it('without a saved choice follows the browser language and survives invalid or unavailable storage', () => {
+    // tests/setup.ts pins the browser to ru-RU
     expect(readStoredLocale()).toBe('ru');
     localStorage.setItem(LOCALE_STORAGE_KEY, 'fr');
     expect(readStoredLocale()).toBe('ru');
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
     expect(readStoredLocale()).toBe('ru');
+  });
+
+  it('#451 picks the first supported browser language, else English; a saved choice wins', () => {
+    const languages = (value: string[]) => Object.defineProperty(window.navigator, 'languages', { value, configurable: true });
+    try {
+      languages(['de-DE', 'en-US']);
+      expect(readStoredLocale()).toBe('en');
+      languages(['fr-FR']);
+      expect(readStoredLocale()).toBe('en');
+      languages(['de-DE', 'ru']);
+      expect(readStoredLocale()).toBe('ru');
+      languages(['kk-KZ']);
+      expect(readStoredLocale()).toBe('kk');
+      languages(['en-GB']);
+      localStorage.setItem(LOCALE_STORAGE_KEY, 'ru');
+      expect(readStoredLocale()).toBe('ru');
+    } finally {
+      languages(['ru-RU', 'ru']);
+    }
   });
 
   it('switches language, sets html lang, saves the choice and restores it after reload', () => {
@@ -75,6 +95,6 @@ describe('UX-08 locale foundation', () => {
     render(<LocaleProvider><Probe /></LocaleProvider>);
     expect(screen.getByTestId('count').textContent).toBe('21 обращение');
     fireEvent.click(screen.getByRole('button', { name: 'en' }));
-    expect(screen.getByTestId('count').textContent).toBe('21 complaints');
+    expect(screen.getByTestId('count').textContent).toBe('21 requests');
   });
 });

@@ -15,6 +15,7 @@ Node >=22.12.0; Docker не нужен.
 --web-port N   Порт веба (по умолчанию свободный)
 --no-install   Не устанавливать отсутствующие зависимости
 --seed-reset   Запустить с исходным seed в памяти; PERSIST_FILE игнорируется, файл не удаляется
+--seed-lang L  Язык демо-данных: ru (по умолчанию) или en; en запускает seed в памяти без PERSIST_FILE и DATABASE_URL
 --dry-run      Показать JSON-план без установки, сборки и запуска
 --help         Эта справка
 Ctrl+C останавливает оба сервера.`;
@@ -27,6 +28,10 @@ try {
       const value = args[++i];
       if (!/^\d+$/.test(value ?? '') || Number(value) < 1 || Number(value) > 65535) throw new Error(`Некорректный порт: ${value}`);
       options[flag] = Number(value);
+    } else if (flag === '--seed-lang') {
+      const value = args[++i];
+      if (!['ru', 'en'].includes(value)) throw new Error(`Некорректный язык seed: ${value} (ru или en)`);
+      options[flag] = value;
     } else if (['--no-install', '--seed-reset', '--dry-run', '--help'].includes(flag)) options[flag] = true;
     else throw new Error(`Неизвестный флаг: ${flag}`);
   }
@@ -57,9 +62,11 @@ async function main() {
   while (webPort === apiPort && !options['--web-port']) webPort = options['--dry-run'] ? apiPort + 1 : await freePort();
   if (webPort === apiPort) throw new Error('API и веб требуют разных портов.');
   // SEED_RELATIVE_DATES=1: даты демо-данных считаются от «сегодня», чтобы на показе не всё было просрочено (#215).
-  const apiEnv = { HOST: '127.0.0.1', PORT: String(apiPort), SEED_RELATIVE_DATES: '1' };
+  const seedLang = options['--seed-lang'] ?? 'ru';
+  const apiEnv = { HOST: '127.0.0.1', PORT: String(apiPort), SEED_RELATIVE_DATES: '1', ...(seedLang === 'en' ? { SEED_LANG: 'en' } : {}) };
   // --seed-reset: PERSIST_FILE исключается из окружения API целиком (не пустая строка), файл не трогается.
-  const apiEnvUnset = seedResetUnset(Boolean(options['--seed-reset']));
+  // --seed-lang en: английский seed только в памяти, иначе он смешается с сохранёнными русскими данными (#451).
+  const apiEnvUnset = seedLang === 'en' ? ['PERSIST_FILE', 'DATABASE_URL'] : seedResetUnset(Boolean(options['--seed-reset']));
   const webEnv = { DEMO_API_PORT: String(apiPort), DEMO_WEB_PORT: String(webPort) };
   const webBuildEnv = { VITE_API_BASE_URL: '/api' };
   const npm = npmCli();

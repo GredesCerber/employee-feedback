@@ -26,9 +26,9 @@ export type Messages = typeof ru;
 
 const en: Messages = {
   nav: {
-    myComplaints: 'My complaints',
-    newComplaint: 'New complaint',
-    queue: 'Complaint queue',
+    myComplaints: 'My requests',
+    newComplaint: 'New request',
+    queue: 'Request queue',
     dashboard: 'Dashboard',
     summary: 'Summary',
   },
@@ -39,7 +39,7 @@ const en: Messages = {
     kk: 'Қазақша',
   },
   complaints: {
-    count: { one: '{count} complaint', few: '{count} complaints', many: '{count} complaints', other: '{count} complaints' },
+    count: { one: '{count} request', few: '{count} requests', many: '{count} requests', other: '{count} requests' },
   },
 };
 

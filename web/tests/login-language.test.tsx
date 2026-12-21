@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Root from '../src/app/Root';
 import { LOCALE_STORAGE_KEY } from '../src/i18n/locale';
 import { SESSION_STORAGE_KEY } from '../src/app/session';
+import { chooseLanguage, currentLanguage, LANGUAGE_GROUP } from './language';
 
 const open = () => render(<MemoryRouter><Root /></MemoryRouter>);
 
@@ -20,10 +21,10 @@ describe('#345 выбор языка на экране входа', () => {
     const user = userEvent.setup();
     open();
     expect(screen.getByRole('heading', { level: 1, name: 'Вход в систему' })).toBeTruthy();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Language / Язык / Тіл' }), 'en');
+    await chooseLanguage(user, 'en');
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy();
     expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('en');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Language / Язык / Тіл' }), 'kk');
+    await chooseLanguage(user, 'kk');
     expect(screen.getByRole('heading', { level: 1, name: 'Жүйеге кіру' })).toBeTruthy();
     expect(document.documentElement.lang).toBe('kk');
   });
@@ -31,14 +32,14 @@ describe('#345 выбор языка на экране входа', () => {
   it('выбранный язык остаётся после входа и после перезагрузки', async () => {
     const user = userEvent.setup();
     open();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Language / Язык / Тіл' }), 'en');
+    await chooseLanguage(user, 'en');
     await user.click(screen.getAllByRole('button', { name: /Sign in as/ })[0]!);
-    const selector = await screen.findByRole('combobox', { name: 'Language / Язык / Тіл' }) as HTMLSelectElement;
-    expect(selector.value).toBe('en');
+    await screen.findByRole('group', { name: LANGUAGE_GROUP });
+    expect(currentLanguage()).toBe('en');
     cleanup();
     localStorage.removeItem(SESSION_STORAGE_KEY);
     open();
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy();
-    expect((screen.getByRole('combobox', { name: 'Language / Язык / Тіл' }) as HTMLSelectElement).value).toBe('en');
+    expect(currentLanguage()).toBe('en');
   });
 });

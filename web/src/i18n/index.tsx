@@ -85,3 +85,15 @@ export function digestTemplate(locale: Locale, text: string): string {
   if (m) return [translate(locale, 'За период поступило обращений: {count}.', { count: m[1]! }), m[2] ? translate(locale, 'Топ-категория — {name}: {count}.', { name: m[2], count: m[3]! }) : '', translate(locale, 'Просрочено обращений из этого периода: {count}.', { count: m[4]! })].filter(Boolean).join(' ');
   return text;
 }
+/** Audit-log actions and actor names come from the server in Russian: translate known labels and the AI-status templates, keep the rest. */
+export function auditText(locale: Locale, text: string): string {
+  if (locale === 'ru') return text;
+  if (catalog[locale][text]) return catalog[locale][text]!;
+  const anonymous = /^(.+) \(анонимное обращение\)$/.exec(text);
+  if (anonymous) return translate(locale, '{action} (анонимное обращение)', { action: auditText(locale, anonymous[1]!) });
+  const enabled = /^ИИ включён: (.+) \(модель (.+)\)$/.exec(text);
+  if (enabled) return translate(locale, 'ИИ включён: {providers} (модель {model})', { providers: enabled[1]!, model: enabled[2]! });
+  const failed = /^Сбой ИИ \((.+?), (.+?)\): (.*)$/.exec(text);
+  if (failed) return translate(locale, 'Сбой ИИ ({provider}, {model}): {reason}', { provider: failed[1]!, model: failed[2]!, reason: failed[3]! });
+  return text;
+}

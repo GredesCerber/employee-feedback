@@ -6,13 +6,13 @@
 ![Node.js](https://img.shields.io/badge/node-22.12%2B-339933)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 
-A web system where employees report a problem or suggest an improvement, and the company answers through a clear, trackable process. Built as a hackathon MVP for the brief of the Modus Trade group of companies (Kazakhstan). The interface is in Russian, English and Kazakh.
+A web system where employees report a problem or suggest an improvement, and the company answers through a clear, trackable process. Built as a hackathon MVP for the brief of the Modus Trade group of companies (Kazakhstan). The interface is bilingual: English and Russian (plus Kazakh), switched with one click in the header.
 
 **Run it locally with one command:** `npm run demo` (only Node.js 22.12+ is needed) or `docker compose up --build`. See [Running locally](#running-locally).
 
 All data in the demo is synthetic. The repository contains no real data about the company, its employees or clients.
 
-![Complaint card with the outcome, comments and full history](docs/screenshots/03-complaint-outcome.png)
+![Request card with the outcome, comments and full history](docs/screenshots/en/03-complaint-outcome.png)
 
 ## Contents
 
@@ -47,14 +47,14 @@ Permissions are checked on the server for every request: an employee sees only t
 
 ## Screens
 
-Screenshots are taken from a local run on synthetic data by [infra/screenshots/capture.mjs](infra/screenshots/capture.mjs), which walks the demo path in a headless browser. The UI language in the screenshots is Russian; English and Kazakh are one click away.
+Screenshots are taken from a local run on synthetic data by [infra/screenshots/capture.mjs](infra/screenshots/capture.mjs), which walks the demo path in a headless browser. These screenshots show the English interface on the English demo data (`npm run demo -- --seed-lang en`); the Russian README shows the same screens in Russian.
 
 | | |
 |---|---|
-| **Sign-in.** Quick demo role selection or sign-in with login and password. ![Sign-in screen with quick demo roles](docs/screenshots/00-login.png) | **New request.** Type, category cards, description, proposed solution; similar requests and a category hint appear as you type. ![New request form](docs/screenshots/01-submit.png) |
-| **My requests.** The employee's own requests with statuses and deadlines. ![My requests list](docs/screenshots/02-my-complaints.png) | **Manager's card.** Status changes, assignment, a question to the author, the final decision. ![Manager view of a request](docs/screenshots/04-manager-card.png) |
-| **Manager's queue.** Tabs for new, overdue and unassigned; search, filters, CSV export. ![Manager queue with filters](docs/screenshots/05-manager-queue.png) | **Administrator's summary.** Totals, share closed, time to first answer, overdue, types and recurring topics. ![Administrator summary](docs/screenshots/06-admin-summary.png) |
-| **Dashboard.** Load by day, overdue requests, breakdown by category and department. ![Dashboard](docs/screenshots/07-dashboard.png) | |
+| **Sign-in.** Quick demo role selection or sign-in with login and password. ![Sign-in screen with quick demo roles](docs/screenshots/en/00-login.png) | **New request.** Type, category cards, description, proposed solution; similar requests and a category hint appear as you type. ![New request form](docs/screenshots/en/01-submit.png) |
+| **My requests.** The employee's own requests with statuses and deadlines. ![My requests list](docs/screenshots/en/02-my-complaints.png) | **Manager's card.** Status changes, assignment, a question to the author, the final decision. ![Manager view of a request](docs/screenshots/en/04-manager-card.png) |
+| **Manager's queue.** Tabs for new, overdue and unassigned; search, filters, CSV export. ![Manager queue with filters](docs/screenshots/en/05-manager-queue.png) | **Administrator's summary.** Totals, share closed, time to first answer, overdue, types and recurring topics. ![Administrator summary](docs/screenshots/en/06-admin-summary.png) |
+| **Dashboard.** Load by day, overdue requests, breakdown by category and department. ![Dashboard](docs/screenshots/en/07-dashboard.png) | |
 
 ## Running locally
 
@@ -137,7 +137,7 @@ A detailed script (in Russian): [infra/DEMO.md](infra/DEMO.md).
 - Queue: tabs, search by number and text, filters (department, category, status, type, deadline, overdue), pagination, filters kept in the URL, CSV export; undo of the manager's last action within 10 minutes.
 - Summary and dashboard: counts by type, share closed, average time to first answer and to decision, recurring topics, breakdown by department and category, chart by day; CSV export and a print version.
 - Sign-in with login and password, people and permissions, departments, action log (administrator).
-- Russian, English and Kazakh UI, light and dark theme; per-user write rate limit; demo reset.
+- English and Russian UI (plus Kazakh): the browser language is picked on the first visit, the EN | RU | KK switch in the header remembers the choice; light and dark theme; per-user write rate limit; demo reset.
 
 **Simulated in the demo** (marked with an "Imitation" badge in the UI)
 

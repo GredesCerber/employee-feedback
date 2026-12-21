@@ -1,26 +1,38 @@
-// Снимает скриншоты для README.md / README.ru.md с уже запущенного демо.
-// Запуск (демо поднято командой `npm run demo -- --web-port 5173`):
-//   node infra/screenshots/capture.mjs --base-url http://127.0.0.1:5173
+// Снимает скриншоты для README.md (английский интерфейс) и README.ru.md (русский) с уже запущенного демо.
+// Запуск: демо с данными нужного языка, затем съёмка в том же языке:
+//   npm run demo -- --web-port 5173 --seed-lang en   →  node infra/screenshots/capture.mjs --lang en --base-url http://127.0.0.1:5173
+//   npm run demo -- --web-port 5173 --seed-reset     →  node infra/screenshots/capture.mjs --lang ru --base-url http://127.0.0.1:5173
 // Нужен Playwright из tests/e2e: `npm --prefix tests/e2e ci && npm --prefix tests/e2e run e2e:install`.
-// Скрипт проходит демо-путь на синтетических данных и сохраняет PNG в docs/screenshots/.
+// Скрипт проходит демо-путь на синтетических данных и сохраняет PNG в docs/screenshots/<lang>/.
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(new URL('../../tests/e2e/package.json', import.meta.url));
 const { chromium } = require('@playwright/test');
 
-const index = process.argv.indexOf('--base-url');
-const base = (index > 0 ? process.argv[index + 1] : '') || 'http://127.0.0.1:5173';
-const out = name => fileURLToPath(new URL(`../../docs/screenshots/${name}.png`, import.meta.url));
+const arg = (name, fallback) => { const index = process.argv.indexOf(name); return (index > 0 ? process.argv[index + 1] : '') || fallback; };
+const base = arg('--base-url', 'http://127.0.0.1:5173');
+const lang = arg('--lang', 'ru');
+if (!['ru', 'en'].includes(lang)) throw new Error(`--lang must be ru or en, got ${lang}`);
+const out = name => fileURLToPath(new URL(`../../docs/screenshots/${lang}/${name}.png`, import.meta.url));
+// Подписи интерфейса берём из того же каталога, что и приложение: русская строка — ключ.
+const catalog = JSON.parse(readFileSync(new URL('../../web/src/i18n/translations.json', import.meta.url), 'utf8'));
+const L = (key, values = {}) => {
+  const template = lang === 'ru' ? key : catalog[lang][key];
+  if (template === undefined) throw new Error(`No ${lang} translation for "${key}"`);
+  return template.replace(/\{(\w+)\}/g, (match, name) => String(values[name] ?? match));
+};
 
 const browser = await chromium.launch();
 const context = await browser.newContext({
   baseURL: base, viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2,
-  locale: 'ru-RU', timezoneId: 'Asia/Omsk', colorScheme: 'light',
+  locale: lang === 'en' ? 'en-US' : 'ru-RU', timezoneId: 'Asia/Omsk', colorScheme: 'light',
 });
+await context.addInitScript(value => localStorage.setItem('employee-feedback.locale', value), lang);
 const page = await context.newPage();
-const menu = () => page.getByRole('navigation', { name: 'Основное меню' });
-const role = value => page.getByLabel('Демонстрационная роль').selectOption(value);
+const menu = () => page.getByRole('navigation', { name: L('Основное меню') });
+const role = value => page.getByLabel(L('Демонстрационная роль')).selectOption(value);
 const shot = async (name, options = {}) => {
   await page.waitForLoadState('load');
   await page.waitForTimeout(700);
@@ -29,66 +41,78 @@ const shot = async (name, options = {}) => {
   console.log(`saved ${name}.png`);
 };
 
-const description = 'В заявках на оборудование не хватает поля «назначение изделия», из-за этого снабжение уточняет детали по телефону.';
-const question = 'Пришлите, пожалуйста, пример заявки, где не хватило данных.';
-const answer = 'Пример: заявка на насосное оборудование, не указан объект и режим работы.';
-const decision = 'Добавили обязательные поля «назначение» и «параметры» в шаблон заявки.';
+const texts = {
+  ru: {
+    description: 'В заявках на оборудование не хватает поля «назначение изделия», из-за этого снабжение уточняет детали по телефону.',
+    solution: 'Сделать поля «назначение» и «параметры» обязательными.',
+    question: 'Пришлите, пожалуйста, пример заявки, где не хватило данных.',
+    answer: 'Пример: заявка на насосное оборудование, не указан объект и режим работы.',
+    decision: 'Добавили обязательные поля «назначение» и «параметры» в шаблон заявки.',
+  },
+  en: {
+    description: 'Equipment purchase requests often lack the "intended use" field, so procurement has to call the requester to clarify the details.',
+    solution: 'Make the "intended use" and "parameters" fields required.',
+    question: 'Could you send an example of a request where the data was missing?',
+    answer: 'Example: a request for pumping equipment with no site and no operating mode given.',
+    decision: 'Added required "intended use" and "parameters" fields to the request template.',
+  },
+}[lang];
 
 await page.goto('/');
 // 0. Экран входа: быстрый выбор демо-роли или вход по учётной записи.
-await page.getByRole('heading', { name: 'Вход в систему' }).waitFor();
+await page.getByRole('heading', { name: L('Вход в систему') }).waitFor();
 await shot('00-login');
-await page.getByRole('button', { name: /Сотрудник закупок/ }).click();
-await page.getByRole('heading', { name: 'Мои обращения' }).waitFor();
+await page.getByRole('button', { name: new RegExp(L('Сотрудник закупок')) }).click();
+await page.getByRole('heading', { name: L('Мои обращения') }).waitFor();
 
 // 1. Подача обращения (форма заполнена, до отправки).
-await menu().getByRole('link', { name: 'Новое обращение' }).click();
-await page.getByLabel('Тип обращения').selectOption('problem');
-await page.getByLabel('Категория').selectOption('cross_department');
-await page.getByLabel('Описание').fill(description);
-await page.getByLabel(/Предлагаемое решение/).fill('Сделать поля «назначение» и «параметры» обязательными.');
-await page.getByLabel('Добавить тестовое вложение').check();
+await menu().getByRole('link', { name: L('Новое обращение') }).click();
+await page.getByLabel(L('Тип обращения')).selectOption('problem');
+await page.getByLabel(L('Категория')).selectOption('cross_department');
+await page.getByLabel(L('Описание')).fill(texts.description);
+await page.getByLabel(new RegExp(L('Предлагаемое решение'))).fill(texts.solution);
+await page.getByLabel(L('Добавить тестовое вложение')).check();
 await shot('01-submit', { fullPage: true });
-await page.getByRole('button', { name: 'Отправить обращение' }).click();
-await page.getByRole('heading', { name: 'Обращение зарегистрировано' }).waitFor();
+await page.getByRole('button', { name: L('Отправить обращение') }).click();
+await page.getByRole('heading', { name: L('Обращение зарегистрировано') }).waitFor();
 const number = (await page.locator('.registration-number').textContent()).trim();
 
 // 2. Руководитель берёт в работу и запрашивает уточнение, автор отвечает, руководитель фиксирует итог.
 const openInQueue = async () => {
-  await menu().getByRole('link', { name: 'Очередь обращений' }).click();
-  await page.getByRole('button', { name: 'Сбросить' }).click();
-  await page.getByLabel('Поиск по номеру или тексту').fill(number);
-  await page.getByRole('button', { name: 'Применить фильтры' }).click();
+  await menu().getByRole('link', { name: L('Очередь обращений') }).click();
+  await page.getByRole('button', { name: L('Сбросить') }).click();
+  await page.getByLabel(L('Поиск по номеру или тексту')).fill(number);
+  await page.getByRole('button', { name: L('Применить фильтры') }).click();
   await page.locator('.complaint-list').getByRole('link', { name: number, exact: true }).click();
-  await page.getByRole('heading', { name: `Обращение ${number}` }).waitFor();
+  await page.getByRole('heading', { name: `${L('Обращение')} ${number}` }).waitFor();
 };
 const openMine = async () => {
-  await menu().getByRole('link', { name: 'Мои обращения' }).click();
+  await menu().getByRole('link', { name: L('Мои обращения') }).click();
   await page.locator('.complaint-list').getByRole('link', { name: number, exact: true }).click();
-  await page.getByRole('heading', { name: `Обращение ${number}` }).waitFor();
+  await page.getByRole('heading', { name: `${L('Обращение')} ${number}` }).waitFor();
 };
 await role('manager');
 await openInQueue();
-await page.getByRole('button', { name: 'Начать рассмотрение' }).click();
-await page.getByLabel('Комментарий или вопрос').fill(question);
-await page.getByRole('button', { name: 'Запросить уточнение' }).click();
-await page.locator('.detail-header .status-badge', { hasText: 'Ожидает уточнения' }).waitFor();
+await page.getByRole('button', { name: L('Начать рассмотрение') }).click();
+await page.getByLabel(L('Комментарий или вопрос')).fill(texts.question);
+await page.getByRole('button', { name: L('Запросить уточнение') }).click();
+await page.locator('.detail-header .status-badge', { hasText: L('Ожидает уточнения') }).waitFor();
 await role('employee');
 await openMine();
-await page.getByLabel('Ваш ответ на уточнение').fill(answer);
-await page.getByRole('button', { name: 'Отправить ответ' }).click();
-await page.locator('.detail-header .status-badge', { hasText: 'На рассмотрении' }).waitFor();
+await page.getByLabel(L('Ваш ответ на уточнение')).fill(texts.answer);
+await page.getByRole('button', { name: L('Отправить ответ') }).click();
+await page.locator('.detail-header .status-badge', { hasText: L('На рассмотрении') }).waitFor();
 await role('manager');
 await openInQueue();
 await shot('04-manager-card', { fullPage: true });
-await page.getByLabel('Итог рассмотрения').selectOption('implemented');
-await page.getByLabel('Обоснование решения').fill(decision);
-await page.getByRole('button', { name: 'Зафиксировать итог' }).click();
-await page.locator('.detail-header .status-badge', { hasText: 'Реализовано' }).waitFor();
+await page.getByLabel(L('Итог рассмотрения')).selectOption('implemented');
+await page.getByLabel(L('Обоснование решения')).fill(texts.decision);
+await page.getByRole('button', { name: L('Зафиксировать итог') }).click();
+await page.locator('.detail-header .status-badge', { hasText: L('Реализовано') }).waitFor();
 
 // 3. Автор: список «Мои обращения» и карточка с историей и итогом.
 await role('employee');
-await menu().getByRole('link', { name: 'Мои обращения' }).click();
+await menu().getByRole('link', { name: L('Мои обращения') }).click();
 await page.locator('.complaint-list').getByRole('link', { name: number, exact: true }).waitFor();
 await shot('02-my-complaints');
 await openMine();
@@ -96,21 +120,21 @@ await shot('03-complaint-outcome', { fullPage: true });
 
 // 4. Очередь руководителя.
 await role('manager');
-await menu().getByRole('link', { name: 'Очередь обращений' }).click();
-await page.getByRole('button', { name: 'Сбросить' }).click();
+await menu().getByRole('link', { name: L('Очередь обращений') }).click();
+await page.getByRole('button', { name: L('Сбросить') }).click();
 await page.locator('.complaint-item').first().waitFor();
 await shot('05-manager-queue');
 
 // 5. Сводка администратора и дашборд.
 await role('admin');
-await page.getByRole('heading', { name: 'Сводка', exact: true }).waitFor();
+await page.getByRole('heading', { name: L('Сводка'), exact: true }).waitFor();
 // Переход по меню убирает подсказку о смене роли, оставшуюся после редиректа с очереди.
-await menu().getByRole('link', { name: 'Дашборд' }).click();
-await menu().getByRole('link', { name: 'Сводка' }).click();
-await page.getByRole('heading', { name: 'Сводка', exact: true }).waitFor();
+await menu().getByRole('link', { name: L('Дашборд') }).click();
+await menu().getByRole('link', { name: L('Сводка') }).click();
+await page.getByRole('heading', { name: L('Сводка'), exact: true }).waitFor();
 await page.locator('section[aria-labelledby="summary-total"] .metric-value').waitFor();
 await shot('06-admin-summary');
-await menu().getByRole('link', { name: 'Дашборд' }).click();
+await menu().getByRole('link', { name: L('Дашборд') }).click();
 await page.waitForTimeout(800);
 await shot('07-dashboard');
 
