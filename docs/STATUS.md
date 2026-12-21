@@ -1,14 +1,15 @@
 # Status
 
-Updated: 2026-12-20, Claude (after the design pass)
+Updated: 2026-12-21, Claude (bilingual UI, #451)
 
 ## Goal
 The hackathon is over. The repository is kept as a portfolio piece: it must look finished and run locally with one command. There is no hosting, and none is planned.
 
 ## In progress
-- Nothing in progress.
+- #451 (branch `crew/451-feat-full-english-russian-ui-english-dem`): full English/Russian UI, English demo seed, per-language README screenshots. PR waits for the owner's "да" to merge.
 
 ## Done recently
+- 2026-12-21 Bilingual UI (#451): language from the browser on the first visit (ru → Russian, kk → Kazakh, anything else → English), EN | RU | KK switch in the header and on sign-in; missing keys, the About table, audit-log actions and known server errors translated; English catalog proofread; `SEED_LANG=en` / `npm run demo -- --seed-lang en` gives English demo data (in memory only); screenshots in `docs/screenshots/en/` (README.md) and `docs/screenshots/ru/` (README.ru.md), `capture.mjs --lang en|ru`.
 - 2026-12-20 Design pass with the ECC frontend skills (PRs #446-#448): counters off-screen show real values (print, screenshots); compact mobile header and navigation (~130px instead of ~300px at 375px); blue `in_review` and teal `in_progress` badges; category picker shows 6 cards plus "show all"; one quiet translation line per text block; "My requests" list before the idea form. README screenshots refreshed (#449).
 - 2026-12-20 Moved from `hk` to agent-crew 0.25 in solo mode (PR #440); `crew github setup --apply`: required checks `check` + `crew-guard`, variable `CREW_HARNESS`, crew labels, merge commits only, branches deleted after merge. `hk-guard` and `HK_HARNESS` removed.
 - 2026-12-20 Portfolio README (en + ru), screenshots, local run verified: PR #439 merged. `docs/tz*.md` renamed to `docs/brief*.md` by the crew migration.
@@ -17,6 +18,8 @@ The hackathon is over. The repository is kept as a portfolio piece: it must look
 - 2026-12 AI layer (Gemini → Groq/xAI → Anthropic → rules), sign-in with login and password, action log, departments (PRs up to #438).
 
 ## Decisions
+- 2026-12-21 - Server texts (errors, audit log, notifications) stay Russian in the API and are translated on the client by exact match; tests check that every plain API error and audit label has en/kk keys. API error codes would be cleaner but change the contract. Kazakh stays as the third language.
+- 2026-12-21 - The English seed is a parallel file `api/data/seed.en.json` (same order and numbers); ids are still derived from the Russian rows. `--seed-lang en` runs without `PERSIST_FILE` and `DATABASE_URL` so languages never mix in stored data.
 - 2026-12-19 - The Render demo stays suspended; README promises only a local run. `infra/render.yaml`, `infra/hosted.Dockerfile` and `infra/deploy/` stay as an optional self-hosting guide - they work and are covered by acceptance tests.
 - 2026-12-19 - `README.md` is English, `README.ru.md` is Russian. Acceptance test `299-readme-jury` checks the Russian file section by section and the English file for links, run commands and demo logins.
 - 2026-12-20 - Replace the hackathon harness `hk` with agent-crew in solo mode - one owner now; a second-agent review is no longer required.
@@ -45,10 +48,13 @@ The hackathon is over. The repository is kept as a portfolio piece: it must look
 ## Gotchas
 - `crew pr open` refuses on this Windows machine because the full local `crew check` fails only in the two `187-production-build` tests; PRs are opened with `gh pr create` and CI (Linux) runs the full check. Run full checks one at a time: parallel Vitest runs time out at 5s.
 - One API test failed once on CI after the PR #440 merge and passed on rerun (375/375 locally); a flaky test somewhere in `api/test`, not identified yet.
+- Local Playwright e2e (not run in CI): 3 tests fail on main as well as on #451 - `final-regression` R6 (`ol.timeline` not found) and console/network (`/api/health` aborted), and `responsive` 360px ("AI help" and "Translate" controls below 40px on the request card). Worth an issue.
 - Two acceptance tests `187-production-build` fail on Windows only (npm ENOENT in a temp folder); they pass on Linux CI.
 - The project runs on agent-crew 0.25 in solo mode (`crew.config.json`: `solo: true`, `review.approvals: 0`); the hackathon harness `hk` was removed on 2026-12-20. CI: workflow `crew` (job `check`) and `crew-guard`; both are required on `main`. CI installs crew from public npm, pinned by the repo variable `CREW_HARNESS`.
 - `crew-guard` fails any PR that changes `.github/`, `AGENTS.md`, `CLAUDE.md`, `agents/` or `crew.config.json`; such PRs are merged by the owner as admin.
 - The `crew` workflow has a 15-minute cron that returns expired task leases. The repository is public, so it costs no minutes.
 - `crew adapters build` regenerates the local agent configs (`.claude/`, `.codex/`, `.agents/`, `.mcp.json`); most of them are local to the machine and not committed.
+- Web unit tests pin the browser language to Russian in `web/tests/setup.ts` (jsdom reports en-US); tests of detection override it.
+- Screenshots: English with `npm run demo -- --seed-lang en` + `capture.mjs --lang en`, Russian with `--seed-reset` + `--lang ru` (see `infra/readme-validation.md`).
 - `npm run demo` keeps data in memory; restart or "Reset demo" returns the 20 seed requests.
 - AGENTS.md describes the crew process (crew task next / claim / check / commit / pr open). Agents that pick up issues follow it.

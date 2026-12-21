@@ -42,13 +42,18 @@ docker compose down
 ```sh
 npm --prefix tests/e2e ci
 npm --prefix tests/e2e run e2e:install
-npm run demo -- --api-port 3000 --web-port 5173 --no-install
-node infra/screenshots/capture.mjs --base-url http://127.0.0.1:5173
+# английские снимки для README.md: английские демо-данные и английский интерфейс
+npm run demo -- --api-port 3000 --web-port 5173 --no-install --seed-lang en
+node infra/screenshots/capture.mjs --lang en --base-url http://127.0.0.1:5173
+# русские снимки для README.ru.md: перезапустить демо на исходном seed
+npm run demo -- --api-port 3000 --web-port 5173 --no-install --seed-reset
+node infra/screenshots/capture.mjs --lang ru --base-url http://127.0.0.1:5173
 ```
 
-Скрипт в Chromium (viewport 1280×860, deviceScaleFactor 2, локаль ru-RU, светлая тема) снимает экран
+Скрипт в Chromium (viewport 1280×860, deviceScaleFactor 2, локаль en-US или ru-RU, светлая тема) снимает экран
 входа, входит как сотрудник закупок и проходит демо-путь на синтетических данных: подача → уточнение →
-ответ автора → решение. Восемь экранов сохраняются в `docs/screenshots/` (`00-login` … `07-dashboard`).
+ответ автора → решение. Подписи элементов скрипт берёт из каталога интерфейса `web/src/i18n/translations.json`.
+Восемь экранов сохраняются в `docs/screenshots/<lang>/` (`00-login` … `07-dashboard`).
 Перед повторным снятием перезапустите демо или нажмите «Сбросить демо». Снимки просмотрены вручную:
 на экранах только синтетические данные и демо-пользователи.
 
@@ -56,7 +61,7 @@ node infra/screenshots/capture.mjs --base-url http://127.0.0.1:5173
 
 | Проверка | Как | Результат |
 |---|---|---|
-| локальные ссылки и картинки обоих README открываются | тест `299-readme-jury`: каждый относительный путь существует, картинки — PNG в `docs/screenshots/` | нет битых ссылок |
+| локальные ссылки и картинки обоих README открываются | тест `299-readme-jury`: каждый относительный путь существует, картинки — PNG в `docs/screenshots/en/` и `docs/screenshots/ru/` | нет битых ссылок |
 | якоря оглавления (README.ru.md) | тест сверяет якоря с заголовками | все ведут на заголовки |
 | localhost как публичное демо | тест: нет ссылок `](http://localhost…)` / `127.0.0.1`; адреса даны только в блоках кода | нет |
 | обещания недоступного хостинга | тест: нет `onrender.com` ни в одной версии README | нет |

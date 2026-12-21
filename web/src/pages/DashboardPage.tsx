@@ -1,4 +1,4 @@
-import { useI18n, localeNames, referenceLabel } from '../i18n';
+import { useI18n, localeNames, referenceLabel, type Locale } from '../i18n';
 import { useCallback, useId, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSession } from '../app/session';
@@ -18,8 +18,8 @@ import './dashboard.css';
 
 type DayCount = components['schemas']['DayCount'];
 
-/** «2026-11-10» → «10.11» без перевода часового пояса: даты в ответе уже в UTC. */
-const shortDate = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+/** «2026-11-10» → «10.11» (ru) or «11/10» (en) in UTC: the dates in the response are already UTC days. */
+const shortDate = (iso: string, locale: Locale) => new Intl.DateTimeFormat(localeNames[locale], { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 
 const LINE = { height: 188, left: 44, right: 20, top: 14, bottom: 45 };
 
@@ -42,14 +42,14 @@ function LineChart({ title, days }: { title: string; days: DayCount[] }) {
   const labelEvery = Math.max(1, Math.ceil((days.length - 1) / labelCount));
   return <div ref={reveal} className="chart-motion"><div ref={ref}>
     <svg className="line-chart" role="img" aria-labelledby={titleId} viewBox={`0 0 ${width} ${LINE.height}`} preserveAspectRatio="xMinYMin meet">
-    <title id={titleId}>{`${title}: ${days.map(day => `${shortDate(day.date)} — ${number.format(day.count)}`).join(', ')}`}</title>
+    <title id={titleId}>{`${title}: ${days.map(day => `${shortDate(day.date, locale)} — ${number.format(day.count)}`).join(', ')}`}</title>
     {ticks.map(tick => <g key={tick}>
       <line className="chart-grid" x1={LINE.left} x2={end} y1={y(tick)} y2={y(tick)} />
       <text className="chart-tick" x={LINE.left - 8} y={y(tick)} textAnchor="end" dominantBaseline="middle">{number.format(tick)}</text>
     </g>)}
     <line className="chart-axis" x1={LINE.left} x2={end} y1={baseline} y2={baseline} />
     {days.map((day, index) => index !== days.length - 1 && (index % labelEvery !== 0 || days.length - 1 - index < labelEvery) ? null
-      : <text key={day.date} className="chart-tick" x={x(index)} y={baseline + 18} textAnchor="middle">{shortDate(day.date)}</text>)}
+      : <text key={day.date} className="chart-tick" x={x(index)} y={baseline + 18} textAnchor="middle">{shortDate(day.date, locale)}</text>)}
     <g className="line-series">
       {days.length > 1 && <polygon className="line-area" points={`${x(0)},${baseline} ${points} ${x(days.length - 1)},${baseline}`} />}
       <polyline className="line-path" points={points} />
@@ -138,7 +138,7 @@ export default function DashboardPage() {
         {trends && !empty && <CollapsiblePanel id="dashboard-days" panelRef={revealPanel} className="dashboard-panel reveal-panel" title={t("Обращения по дням")}>
           <p className="muted">{t("Последние 14 дней, UTC.")}</p>
           <figure className="dashboard-chart"><LineChart title={t("Обращения по дням")} days={trends.byDay} /></figure>
-          <div className="visually-hidden"><CountTable label={t("Обращения по дням")} head={t("Дата")} rows={trends.byDay.map(day => ({ key: day.date, name: shortDate(day.date), count: day.count }))} /></div>
+          <div className="visually-hidden"><CountTable label={t("Обращения по дням")} head={t("Дата")} rows={trends.byDay.map(day => ({ key: day.date, name: shortDate(day.date, locale), count: day.count }))} /></div>
         </CollapsiblePanel>}
         {trends && !empty && <CollapsiblePanel id="dashboard-categories" panelRef={revealPanel} className="dashboard-panel reveal-panel" title={t("По категориям")}>
           <label className="dashboard-category-sort">{t("Сортировка категорий")}<select value={categorySort} onChange={event => updateParam('categorySort', event.target.value)}>

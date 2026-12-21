@@ -5,19 +5,31 @@ import type { Messages, Plural } from './messages';
 
 export type Locale = 'ru' | 'en' | 'kk';
 export const LOCALES: Locale[] = ['ru', 'en', 'kk'];
-export const DEFAULT_LOCALE: Locale = 'ru';
+/** Fallback when neither a saved choice nor a supported browser language exists. */
+export const DEFAULT_LOCALE: Locale = 'en';
 export const LOCALE_STORAGE_KEY = 'employee-feedback.locale';
 
 const intlTags: Record<Locale, string> = { ru: 'ru-RU', en: 'en-US', kk: 'kk-KZ' };
 
-/** Сохранённый язык или русский, если выбор испорчен или хранилище недоступно. */
+/** First supported browser language (ru-RU → ru, kk → kk), else English. */
+export function browserLocale(): Locale {
+  try {
+    const preferred = navigator.languages?.length ? navigator.languages : [navigator.language];
+    for (const tag of preferred) {
+      const base = String(tag ?? '').toLowerCase().split('-')[0] as Locale;
+      if (LOCALES.includes(base)) return base;
+    }
+  } catch { /* no navigator: fall back */ }
+  return DEFAULT_LOCALE;
+}
+
+/** Saved choice first; otherwise the browser language; English when nothing matches. */
 export function readStoredLocale(): Locale {
   try {
     const value = localStorage.getItem(LOCALE_STORAGE_KEY);
-    return LOCALES.includes(value as Locale) ? value as Locale : DEFAULT_LOCALE;
-  } catch {
-    return DEFAULT_LOCALE;
-  }
+    if (LOCALES.includes(value as Locale)) return value as Locale;
+  } catch { /* storage unavailable: use the browser language */ }
+  return browserLocale();
 }
 
 function writeStoredLocale(value: Locale) {
@@ -52,8 +64,8 @@ function makeValue(locale: Locale, setLocale: (next: Locale) => void): Value {
   };
 }
 
-// Без провайдера интерфейс остаётся русским (не падает), смена языка работает только внутри провайдера.
-const LocaleContext = createContext<Value>(makeValue(DEFAULT_LOCALE, () => undefined));
+// Without a provider the UI keeps Russian (the source language of the catalog) and does not crash; switching needs the provider.
+const LocaleContext = createContext<Value>(makeValue('ru', () => undefined));
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(readStoredLocale);

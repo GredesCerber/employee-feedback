@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import App from '../src/App';
 import { catalog } from '../src/i18n';
+import { chooseLanguage } from './language';
 
 const reference = { categories: [{ id: 'cross_department', name: 'Межотдельное взаимодействие', dueInDays: 7, assigneeId: 'manager-1' }], departments: [{ id: 'procurement', name: 'Закупки' }], assignees: [] };
 const item = (n: number, owner: string | null) => ({
@@ -87,7 +88,7 @@ it('does not show the manager selector to an administrator on a direct queue URL
 
 it.each(['en', 'kk'] as const)('localizes the selector in %s', async locale => {
   const user = await open();
-  await user.selectOptions(screen.getByLabelText('Language / Язык / Тіл'), locale);
+  await chooseLanguage(user, locale);
   for (const key of ['Назначение', 'Мои']) {
     expect(catalog[locale][key]).toBeTruthy();
     expect(catalog[locale][key]).not.toBe(key);

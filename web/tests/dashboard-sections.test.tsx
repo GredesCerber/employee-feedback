@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import App from '../src/App';
 import { catalog } from '../src/i18n';
+import { chooseLanguage } from './language';
 
 const categories = [
   ['z', 'Zulu', 9], ['b', 'Bravo', 4], ['a', 'Alpha', 4], ['c', 'Charlie', 3],
@@ -102,7 +103,7 @@ it('restores alphabetical sorting from the initial URL', async () => {
 
 it.each(['en', 'kk'] as const)('translates the new category controls in %s', async locale => {
   const user = await open();
-  await user.selectOptions(screen.getByLabelText('Language / Язык / Тіл'), locale);
+  await chooseLanguage(user, locale);
   const sortLabel = catalog[locale]['Сортировка категорий'];
   const showAll = catalog[locale]['Показать все'];
   expect(sortLabel).toBeTruthy();

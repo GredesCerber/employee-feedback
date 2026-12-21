@@ -82,7 +82,7 @@ describe('#283 access redirect notice', () => {
     expect(location()).toBe('/queue/complaint-1'); expect(notice()).toBeNull();
   });
   it.each([
-    ['en', 'Access restriction', 'This page is available to managers.', 'Go to my requests'],
+    ['en', 'Access restriction', 'This page is for managers.', 'Go to my requests'],
     ['kk', 'Қолжетімділікті шектеу', 'Бұл бет басшыға қолжетімді.', 'Менің өтініштеріме өту'],
   ])('translates the explanation and action for %s', async (locale, label, message, button) => {
     localStorage.setItem('employee-feedback.locale', locale); open('/queue');

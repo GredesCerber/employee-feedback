@@ -8,33 +8,43 @@ interface SeedRow {
   description: string; assignee: string; nextAction: string;
 }
 
-const rows = JSON.parse(readFileSync(new URL('../data/seed.json', import.meta.url), 'utf8')) as SeedRow[];
-const authorNames = [...new Set(rows.map((row) => row.author))];
-const assigneeNames = [...new Set(rows.map((row) => row.assignee))];
+const readRows = (file: string) => JSON.parse(readFileSync(new URL(`../data/${file}`, import.meta.url), 'utf8')) as SeedRow[];
+/** The Russian rows define ids and order; `SEED_LANG=en` swaps in the parallel English texts (data/seed.en.json). */
+const sourceRows = readRows('seed.json');
+export const seedLanguage: 'ru' | 'en' = process.env.SEED_LANG === 'en' ? 'en' : 'ru';
+const english = seedLanguage === 'en';
+const rows = english ? readRows('seed.en.json') : sourceRows;
+if (rows.length !== sourceRows.length || rows.some((row, index) => row.number !== sourceRows[index]!.number)) throw new Error('seed.en.json must match seed.json row by row');
+/** Localized name of a seed person, looked up by the Russian name at the same row. */
+const personName = (source: string, field: 'author' | 'assignee') => rows[sourceRows.findIndex((row) => row[field] === source)]![field];
+const authorNames = [...new Set(sourceRows.map((row) => row.author))];
+const assigneeNames = [...new Set(sourceRows.map((row) => row.assignee))];
 
 export const seedUsers: User[] = [
   ...authorNames.map((name, index): User => ({
     id: name === 'Сотрудник закупок' ? 'employee-1' : name === 'Сотрудник бухгалтерии' ? 'employee-2' : `employee-${index + 3}`,
-    name, role: 'employee', departmentId: rows.find((row) => row.author === name)!.departmentId,
+    name: personName(name, 'author'), role: 'employee', departmentId: sourceRows.find((row) => row.author === name)!.departmentId,
   })),
   ...assigneeNames.map((name, index): User => ({
-    id: `manager-${index + 1}`, name, role: 'manager',
-    departmentId: rows.find((row) => row.assignee === name)!.departmentId,
+    id: `manager-${index + 1}`, name: personName(name, 'assignee'), role: 'manager',
+    departmentId: sourceRows.find((row) => row.assignee === name)!.departmentId,
   })),
-  { id: 'admin-1', name: 'Администратор демо', role: 'admin', departmentId: 'administration' },
+  { id: 'admin-1', name: english ? 'Demo administrator' : 'Администратор демо', role: 'admin', departmentId: 'administration' },
 ];
 
+const departmentNames: Record<string, [string, string]> = {
+  procurement: ['Закупки', 'Procurement'], accounting: ['Бухгалтерия', 'Accounting'],
+  engineering: ['Проектирование', 'Engineering'], sales: ['Продажи', 'Sales'],
+  projects: ['Проекты', 'Projects'], administration: ['Администрация', 'Administration'],
+};
+
 export const seedReferenceData: ReferenceData = {
-  departments: [
-    { id: 'procurement', name: 'Закупки' }, { id: 'accounting', name: 'Бухгалтерия' },
-    { id: 'engineering', name: 'Проектирование' }, { id: 'sales', name: 'Продажи' },
-    { id: 'projects', name: 'Проекты' }, { id: 'administration', name: 'Администрация' },
-  ],
+  departments: Object.entries(departmentNames).map(([id, [ru, en]]) => ({ id, name: english ? en : ru })),
   categories: [...new Set(rows.map((row) => row.categoryId))].map((id): Category => {
     const row = rows.find((entry) => entry.categoryId === id)!;
     return { id, name: row.category, dueInDays: 7,
       assigneeId: seedUsers.find((user) => user.name === row.assignee && user.role === 'manager')!.id };
-  }).concat([{ id: 'no_rule_demo', name: 'Категория без ответственного (демо)', dueInDays: 7, assigneeId: null }]),
+  }).concat([{ id: 'no_rule_demo', name: english ? 'Unassigned category (demo)' : 'Категория без ответственного (демо)', dueInDays: 7, assigneeId: null }]),
   assignees: seedUsers.filter((user) => user.role === 'manager'),
 };
 
@@ -59,7 +69,7 @@ function seedCreatedAt(index: number, relative: boolean, now: Date): number {
 }
 
 const seedFeedback: Record<string, { understood: boolean; solved: boolean; comment?: string }> = {
-  'A-008': { understood: true, solved: true, comment: 'Наставник назначен, всё понятно.' },
+  'A-008': { understood: true, solved: true, comment: english ? 'A mentor was assigned, all clear.' : 'Наставник назначен, всё понятно.' },
   'A-017': { understood: true, solved: false },
 };
 

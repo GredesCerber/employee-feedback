@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useI18n } from '../i18n';
+import { useI18n, localizeError } from '../i18n';
 import { createApiClient } from '../api/client';
 import LanguageSelect from '../i18n/LanguageSelect';
 import { demoAccounts } from './session';
@@ -12,7 +12,7 @@ const roleTitle: Record<Role, string> = { employee: 'Сотрудник', manage
 /** Экран условного входа: выбор роли без пароля (имитация входа для демо). */
 export default function LoginPage({ onLogin, accounts = demoAccounts }: { onLogin: (userId: string, token?: string) => void; accounts?: Account[] }) {
   useTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [passwordMode, setPasswordMode] = useState(false);
   const [credentials, setCredentials] = useState({ login: '', password: '' });
   const [failure, setFailure] = useState('');
@@ -24,14 +24,14 @@ export default function LoginPage({ onLogin, accounts = demoAccounts }: { onLogi
       const { data } = await createApiClient({ userId: 'anonymous' }).POST('/auth/login', { body: { login: credentials.login.trim(), password: credentials.password } });
       if (data) onLogin(data.user.id, data.token);
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : 'Не удалось войти.');
+      setFailure(error instanceof Error ? localizeError(locale, error.message) : t('Не удалось войти.'));
     } finally { setBusy(false); }
   }
   return <main className="login-page" id="main">
     <section className="login-card" aria-labelledby="login-title">
       <div className="login-top">
         <p className="login-brand">{t('Модус Трейд')}</p>
-        <LanguageSelect className="role-selector login-language" />
+        <LanguageSelect className="login-language" />
       </div>
       <h1 id="login-title">{t('Вход в систему')}</h1>
       <p className="login-lead">{t('Выберите, под кем войти. Пароль не нужен: это демонстрация на синтетических данных.')}</p>

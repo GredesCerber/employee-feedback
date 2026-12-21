@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import App from '../src/App';
 import { catalog } from '../src/i18n';
+import { chooseLanguage } from './language';
 
 const reference = { categories: [{ id: 'cross_department', name: 'Межотдельное взаимодействие', dueInDays: 7, assigneeId: 'manager-1' }], departments: [{ id: 'procurement', name: 'Закупки' }], assignees: [] };
 const statuses = ['new', 'in_review', 'in_progress', 'awaiting_clarification', 'closed'];
@@ -98,7 +99,7 @@ it('restores open filter and preserves it through apply, search, pagination and 
 it.each(['en', 'kk'] as const)('localizes the open filter in %s', async locale => {
   const user = await open('/queue?status_group=open');
   await screen.findByLabelText('Только открытые');
-  await user.selectOptions(screen.getByLabelText('Language / Язык / Тіл'), locale);
+  await chooseLanguage(user, locale);
   const label = catalog[locale]['Только открытые'];
   expect(label).toBeTruthy(); expect(label).not.toBe('Только открытые');
   expect((screen.getByLabelText(label!) as HTMLInputElement).checked).toBe(true);

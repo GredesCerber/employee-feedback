@@ -6,8 +6,12 @@ export type { Locale } from './locale';
 export const localeNames: Record<Locale, string> = { ru: 'ru-RU', en: 'en-US', kk: 'kk-KZ' };
 import translations from './translations.json';
 export const catalog: Record<Locale, Record<string, string>> = { ru: Object.fromEntries(Object.keys(translations.en).map(key => [key, key])), ...translations };
+/** Own catalog entry only: a key like «constructor» must not hit Object.prototype. */
+function own(entries: Record<string, string>, key: string): string | undefined {
+  return Object.hasOwn(entries, key) ? entries[key] : undefined;
+}
 export function translate(locale: Locale, key: string, values?: Record<string, string | number>): string {
-  const template = catalog[locale][key] ?? key;
+  const template = own(catalog[locale], key) ?? key;
   return template.replace(/\{(\w+)\}/g, (match, name: string) => String(values?.[name] ?? match));
 }
 /** The complete UI catalog shares the reviewed locale foundation and storage. */
@@ -19,7 +23,7 @@ export function useI18n() {
 /** Known UI errors are translated; unrecognized server text gets a safe localized fallback. */
 export function localizeError(locale: Locale, message: string): string {
   if (locale === 'ru') return message;
-  return catalog[locale][message] ?? (locale === 'en' ? 'The request could not be completed. Please try again.' : 'Сұрауды орындау мүмкін болмады. Қайталап көріңіз.');
+  return own(catalog[locale], message) ?? (locale === 'en' ? 'The request could not be completed. Please try again.' : 'Сұрауды орындау мүмкін болмады. Қайталап көріңіз.');
 }
 export function referenceLabel(locale: Locale, kind: 'category' | 'department', id: string, fallback: string): string {
   if (locale === 'ru') return fallback;
@@ -83,5 +87,18 @@ export function digestTemplate(locale: Locale, text: string): string {
   if (m) return translate(locale, 'Просрочено: {count}.', { count: m[1]! });
   m = /^За период поступило обращений: (\d+)\. (?:Топ-категория — (.+?): (\d+)\. )?Просрочено обращений из этого периода: (\d+)\.$/.exec(text);
   if (m) return [translate(locale, 'За период поступило обращений: {count}.', { count: m[1]! }), m[2] ? translate(locale, 'Топ-категория — {name}: {count}.', { name: m[2], count: m[3]! }) : '', translate(locale, 'Просрочено обращений из этого периода: {count}.', { count: m[4]! })].filter(Boolean).join(' ');
+  return text;
+}
+/** Audit-log actions and actor names come from the server in Russian: translate known labels and the AI-status templates, keep the rest. */
+export function auditText(locale: Locale, text: string): string {
+  if (locale === 'ru') return text;
+  const known = own(catalog[locale], text);
+  if (known) return known;
+  const anonymous = /^(.+) \(анонимное обращение\)$/.exec(text);
+  if (anonymous) return translate(locale, '{action} (анонимное обращение)', { action: auditText(locale, anonymous[1]!) });
+  const enabled = /^ИИ включён: (.+) \(модель (.+)\)$/.exec(text);
+  if (enabled) return translate(locale, 'ИИ включён: {providers} (модель {model})', { providers: enabled[1]!, model: enabled[2]! });
+  const failed = /^Сбой ИИ \((.+?), (.+?)\): (.*)$/s.exec(text);
+  if (failed) return translate(locale, 'Сбой ИИ ({provider}, {model}): {reason}', { provider: failed[1]!, model: failed[2]!, reason: failed[3]! });
   return text;
 }
