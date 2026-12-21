@@ -16,3 +16,5 @@
 .ai-advice-tradeoffs li { position: relative; padding-left: 16px; }
 .ai-advice-pros li::before { content: "+"; position: absolute; left: 0; font-weight: 700; color: var(--status-implemented-fg); }
 .ai-advice-cons li::before { content: "−"; position: absolute; left: 0; font-weight: 700; color: var(--color-danger, var(--color-text)); }
+/* #453: на узком экране — та же область нажатия 44 px, что у остальных кнопок (pages.css). */
+@media (max-width: 720px) { :is(.ai-advice-toggle, .ai-advice-again) { min-height: 44px; } }

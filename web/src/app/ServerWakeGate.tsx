@@ -72,7 +72,9 @@ export default function ServerWakeGate({ children, fetch: fetcher, healthUrl }: 
       setPhase('waking');
       retryTimer = setTimeout(attempt, Math.max(0, RETRY_MS - (Date.now() - attemptStarted)));
     };
-    void attempt();
+    // StrictMode в dev монтирует эффект, сразу снимает и монтирует снова. Первый запрос стартует в микрозадаче,
+    // поэтому пробный монтаж отменяется до отправки и оборванного запроса к /health нет (#453).
+    void Promise.resolve().then(() => { if (active) void attempt(); });
     return () => {
       active = false;
       clearTimeout(showTimer);

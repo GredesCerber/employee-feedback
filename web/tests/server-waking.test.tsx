@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import ServerWakeGate from '../src/app/ServerWakeGate';
@@ -24,6 +25,16 @@ beforeEach(() => { vi.useFakeTimers(); localStorage.clear(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('#351 server waking screen', () => {
+  it('#453: under StrictMode sends one health request and never aborts it', async () => {
+    const signals: AbortSignal[] = [];
+    const fetcher = vi.fn((_url: string, init?: RequestInit) => { if (init?.signal) signals.push(init.signal); return ok(); });
+    render(<StrictMode><ServerWakeGate fetch={fetcher as unknown as typeof fetch} healthUrl="/api/health"><p>Приложение</p></ServerWakeGate></StrictMode>);
+    await flush();
+    expect(screen.getByText('Приложение')).toBeTruthy();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(signals.every(signal => !signal.aborted)).toBe(true);
+  });
+
   it('shows the app right away when the API answers at start, without the waking screen', async () => {
     const fetcher = vi.fn(ok);
     mount(fetcher);
