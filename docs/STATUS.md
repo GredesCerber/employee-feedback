@@ -48,6 +48,7 @@ The hackathon is over. The repository is kept as a portfolio piece: it must look
 ## Gotchas
 - `crew pr open` refuses on this Windows machine because the full local `crew check` fails only in the two `187-production-build` tests; PRs are opened with `gh pr create` and CI (Linux) runs the full check. Run full checks one at a time: parallel Vitest runs time out at 5s.
 - One API test failed once on CI after the PR #440 merge and passed on rerun (375/375 locally); a flaky test somewhere in `api/test`, not identified yet.
+- Local Playwright e2e (not run in CI): 3 tests fail on main as well as on #451 - `final-regression` R6 (`ol.timeline` not found) and console/network (`/api/health` aborted), and `responsive` 360px ("AI help" and "Translate" controls below 40px on the request card). Worth an issue.
 - Two acceptance tests `187-production-build` fail on Windows only (npm ENOENT in a temp folder); they pass on Linux CI.
 - The project runs on agent-crew 0.25 in solo mode (`crew.config.json`: `solo: true`, `review.approvals: 0`); the hackathon harness `hk` was removed on 2026-12-20. CI: workflow `crew` (job `check`) and `crew-guard`; both are required on `main`. CI installs crew from public npm, pinned by the repo variable `CREW_HARNESS`.
 - `crew-guard` fails any PR that changes `.github/`, `AGENTS.md`, `CLAUDE.md`, `agents/` or `crew.config.json`; such PRs are merged by the owner as admin.
