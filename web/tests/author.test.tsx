@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
@@ -61,7 +61,8 @@ describe('author journey', () => {
     expect(screen.getAllByText('Отклонено').length).toBeGreaterThan(0);
     expect(screen.getByText(rejected.nextAction)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'История обращения' })).toBeTruthy();
-    expect(screen.getByText('Обращение зарегистрировано.')).toBeTruthy();
+    // #453: the history list is named by its heading, so e2e and assistive tech find it without a CSS class.
+    expect(within(screen.getByRole('list', { name: 'История обращения' })).getByText('Обращение зарегистрировано.')).toBeTruthy();
     expect(screen.getByText(rejected.decision.explanation)).toBeTruthy();
     expect(screen.getByText(rejected.decision.actions)).toBeTruthy();
   });

@@ -150,7 +150,8 @@ test.describe('итоговое состояние глазами трёх ро�
     });
 
     await test.step('R6: история и фильтр по статусу находят закрытое обращение', async () => {
-      const history = page.locator('ol.timeline > li');
+      // История — нумерованный список под заголовком «История обращения» (с #422 у него класс complaint-history, не timeline).
+      const history = page.getByRole('list', { name: 'История обращения' }).getByRole('listitem');
       expect(await history.count()).toBeGreaterThanOrEqual(3);
       await nav(page).getByRole('link', { name: 'Очередь обращений' }).click();
       await page.getByRole('button', { name: 'Сбросить' }).click();

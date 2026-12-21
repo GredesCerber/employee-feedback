@@ -1,14 +1,16 @@
 # Status
 
-Updated: 2026-12-21, Claude (bilingual UI, #451)
+Updated: 2026-12-21, Claude (local e2e suite green, #453)
 
 ## Goal
 The hackathon is over. The repository is kept as a portfolio piece: it must look finished and run locally with one command. There is no hosting, and none is planned.
 
 ## In progress
-- #451 (branch `crew/451-feat-full-english-russian-ui-english-dem`): full English/Russian UI, English demo seed, per-language README screenshots. PR waits for the owner's "да" to merge.
+- #453 (branch `crew/453-local-e2e-suite-green-tap-targets-on-the`): the three failing local Playwright tests fixed, 30/30 locally. PR waits for the owner's "да" to merge.
 
 ## Done recently
+- 2026-12-21 Local e2e suite green (#453): the server-wake health check starts in a microtask, so React StrictMode in dev no longer aborts a `/api/health` request; "AI help", the translation language select and "Translate" are 44px tall below 720px; the request history list is named by its heading, and `final-regression` R6 finds it by role instead of the stale `ol.timeline` class (renamed to `complaint-history` in #422).
+- 2026-12-21 Bilingual UI merged (PR #452).
 - 2026-12-21 Bilingual UI (#451): language from the browser on the first visit (ru → Russian, kk → Kazakh, anything else → English), EN | RU | KK switch in the header and on sign-in; missing keys, the About table, audit-log actions and known server errors translated; English catalog proofread; `SEED_LANG=en` / `npm run demo -- --seed-lang en` gives English demo data (in memory only); screenshots in `docs/screenshots/en/` (README.md) and `docs/screenshots/ru/` (README.ru.md), `capture.mjs --lang en|ru`.
 - 2026-12-20 Design pass with the ECC frontend skills (PRs #446-#448): counters off-screen show real values (print, screenshots); compact mobile header and navigation (~130px instead of ~300px at 375px); blue `in_review` and teal `in_progress` badges; category picker shows 6 cards plus "show all"; one quiet translation line per text block; "My requests" list before the idea form. README screenshots refreshed (#449).
 - 2026-12-20 Moved from `hk` to agent-crew 0.25 in solo mode (PR #440); `crew github setup --apply`: required checks `check` + `crew-guard`, variable `CREW_HARNESS`, crew labels, merge commits only, branches deleted after merge. `hk-guard` and `HK_HARNESS` removed.
@@ -48,7 +50,7 @@ The hackathon is over. The repository is kept as a portfolio piece: it must look
 ## Gotchas
 - `crew pr open` refuses on this Windows machine because the full local `crew check` fails only in the two `187-production-build` tests; PRs are opened with `gh pr create` and CI (Linux) runs the full check. Run full checks one at a time: parallel Vitest runs time out at 5s.
 - One API test failed once on CI after the PR #440 merge and passed on rerun (375/375 locally); a flaky test somewhere in `api/test`, not identified yet.
-- Local Playwright e2e (not run in CI): 3 tests fail on main as well as on #451 - `final-regression` R6 (`ol.timeline` not found) and console/network (`/api/health` aborted), and `responsive` 360px ("AI help" and "Translate" controls below 40px on the request card). Worth an issue.
+- Local Playwright e2e (`npm run test:e2e`, not run in CI) is 30/30 since #453. The specs pin `locale: 'ru-RU'` and use Russian texts; English is checked by unit tests (`web/tests/i18n-*`).
 - Two acceptance tests `187-production-build` fail on Windows only (npm ENOENT in a temp folder); they pass on Linux CI.
 - The project runs on agent-crew 0.25 in solo mode (`crew.config.json`: `solo: true`, `review.approvals: 0`); the hackathon harness `hk` was removed on 2026-12-20. CI: workflow `crew` (job `check`) and `crew-guard`; both are required on `main`. CI installs crew from public npm, pinned by the repo variable `CREW_HARNESS`.
 - `crew-guard` fails any PR that changes `.github/`, `AGENTS.md`, `CLAUDE.md`, `agents/` or `crew.config.json`; such PRs are merged by the owner as admin.

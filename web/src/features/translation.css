@@ -3,3 +3,5 @@
 .translation-controls button { width: auto; min-height: 28px; padding: 2px 6px; border: 0; background: transparent; color: var(--color-primary); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .translation-controls button:disabled { color: var(--color-text-muted); cursor: default; text-decoration: none; }
 .translation-result { margin-top: var(--space-3); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-muted); }
+/* #453: на узком экране — та же область нажатия 44 px, что у остальных кнопок и полей (pages.css). */
+@media (max-width: 720px) { .translation-controls :is(select, button), .translation-result button { min-height: 44px; } }
