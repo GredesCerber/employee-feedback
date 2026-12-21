@@ -40,19 +40,20 @@ test('UX: optional point, invalid draft, saved map, resume and honest translatio
 test('UX: interface languages preserve form values, role changes and reload; theme and reduced motion', async ({ page }) => {
   await page.goto('/submit');
   await page.locator('#description').fill('Текст не должен исчезнуть при смене языка.');
-  const selector = page.getByRole('combobox', { name: 'Language / Язык / Тіл' });
-  await selector.selectOption('en');
+  const languages = page.getByRole('group', { name: 'Language / Язык / Тіл' });
+  const language = name => languages.getByRole('button', { name, exact: true });
+  await language('EN · English').click();
   await expect(page.getByRole('heading', { name: 'New request', exact: true })).toBeVisible();
   await expect(page.locator('#description')).toHaveValue('Текст не должен исчезнуть при смене языка.');
-  await selector.selectOption('kk');
+  await language('KK · Қазақша').click();
   await expect(page.getByRole('heading', { name: 'Жаңа өтініш', exact: true })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'kk');
   await expect(page.locator('#description')).toHaveValue('Текст не должен исчезнуть при смене языка.');
-  await selector.selectOption('en');
+  await language('EN · English').click();
   await page.locator('.role-selector select').first().selectOption('manager');
   await expect(page.getByRole('heading', { name: 'Request queue', exact: true })).toBeVisible();
   await page.reload();
-  await expect(selector).toHaveValue('en');
+  await expect(language('EN · English')).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Theme: System default' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.reload();

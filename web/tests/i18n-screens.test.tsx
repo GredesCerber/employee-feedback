@@ -54,7 +54,7 @@ function interfaceText(): string[] {
 }
 const cyrillic = /[А-Яа-яЁё]/;
 // The language switcher names each language in that language.
-const languageNames = new Set(['Русский', 'Қазақша', 'Language / Язык / Тіл']);
+const languageNames = new Set(['Русский', 'Қазақша', 'RU · Русский', 'KK · Қазақша', 'Language / Язык / Тіл']);
 
 const screens = [
   { name: 'sign-in', path: '/', user: null, en: 'Sign in', ru: 'Вход в систему' },

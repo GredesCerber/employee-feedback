@@ -66,7 +66,7 @@ async function main() {
   const apiEnv = { HOST: '127.0.0.1', PORT: String(apiPort), SEED_RELATIVE_DATES: '1', ...(seedLang === 'en' ? { SEED_LANG: 'en' } : {}) };
   // --seed-reset: PERSIST_FILE исключается из окружения API целиком (не пустая строка), файл не трогается.
   // --seed-lang en: английский seed только в памяти, иначе он смешается с сохранёнными русскими данными (#451).
-  const apiEnvUnset = seedLang === 'en' ? ['PERSIST_FILE', 'DATABASE_URL'] : seedResetUnset(Boolean(options['--seed-reset']));
+  const apiEnvUnset = seedLang === 'en' ? ['PERSIST_FILE', 'DATABASE_URL'] : [...seedResetUnset(Boolean(options['--seed-reset'])), 'SEED_LANG'];
   const webEnv = { DEMO_API_PORT: String(apiPort), DEMO_WEB_PORT: String(webPort) };
   const webBuildEnv = { VITE_API_BASE_URL: '/api' };
   const npm = npmCli();

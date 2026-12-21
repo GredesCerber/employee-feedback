@@ -2,7 +2,9 @@ import { screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 
 export const LANGUAGE_GROUP = 'Language / Язык / Тіл';
-const names = { en: 'English', ru: 'Русский', kk: 'Қазақша' } as const;
+/** Accessible names contain the visible text (WCAG 2.5.3): «EN · English». */
+export const LANGUAGE_NAMES = { en: 'EN · English', ru: 'RU · Русский', kk: 'KK · Қазақша' } as const;
+const names = LANGUAGE_NAMES;
 
 /** Clicks a language in the header / sign-in switcher (EN | RU | KK). */
 export async function chooseLanguage(user: UserEvent, locale: keyof typeof names) {

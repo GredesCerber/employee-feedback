@@ -31,7 +31,7 @@ export default function LoginPage({ onLogin, accounts = demoAccounts }: { onLogi
     <section className="login-card" aria-labelledby="login-title">
       <div className="login-top">
         <p className="login-brand">{t('Модус Трейд')}</p>
-        <LanguageSelect className="role-selector login-language" />
+        <LanguageSelect className="login-language" />
       </div>
       <h1 id="login-title">{t('Вход в систему')}</h1>
       <p className="login-lead">{t('Выберите, под кем войти. Пароль не нужен: это демонстрация на синтетических данных.')}</p>

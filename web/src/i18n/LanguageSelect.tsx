@@ -12,7 +12,7 @@ const options: { locale: Locale; short: string; name: string }[] = [
 export default function LanguageSelect({ className = '' }: { className?: string }) {
   const { locale, setLocale } = useI18n();
   return <div role="group" aria-label="Language / Язык / Тіл" className={`language-switch ${className}`.trim()}>
-    {options.map(option => <button key={option.locale} type="button" lang={option.locale} aria-label={option.name} title={option.name}
+    {options.map(option => <button key={option.locale} type="button" lang={option.locale} aria-label={`${option.short} · ${option.name}`} title={option.name}
       aria-pressed={locale === option.locale} onClick={() => setLocale(option.locale)}>{option.short}</button>)}
   </div>;
 }
