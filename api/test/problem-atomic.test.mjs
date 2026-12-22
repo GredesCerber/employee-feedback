@@ -74,3 +74,19 @@ test('the database gets a group in one batch', async () => {
   await store.flush();
   assert.deepEqual(batches, [['complaint-1', 'complaint-2', 'complaint-3']]);
 });
+
+test('a failed write while creating a common problem links nothing and can be retried', async t => {
+  const { app } = await setup(t);
+  const ids = [];
+  for (let n = 0; n < 2; n++) {
+    const created = await app.inject({ method: 'POST', url: '/complaints', headers: { 'x-demo-user': 'employee-1' },
+      payload: { type: 'problem', categoryId: 'documents', description: `Нет шаблона договора ${n}` } });
+    ids.push(created.json().id);
+  }
+  const failure = failWritesOf(t, app, ids[1]);
+  const body = { title: 'Шаблоны договоров', complaintIds: ids };
+  assert.equal((await call(app, 'POST', '/problems', body)).statusCode, 500);
+  assert.equal(app.store.get(ids[0]).problem, undefined);
+  failure.mock.restore();
+  assert.equal((await call(app, 'POST', '/problems', body)).statusCode, 201);
+});
