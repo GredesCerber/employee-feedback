@@ -7,6 +7,7 @@ import fastifyStatic from '@fastify/static';
 import { ComplaintStore } from './store.js';
 import type { DatabasePersistence } from './pg-persistence.js';
 import { configureErrors } from './http.js';
+import { explicitDemoMode, serverDemoMode } from './demo-mode.js';
 import { registerComplaints } from './complaints.js';
 import { registerLifecycle } from './lifecycle.js';
 import { registerDemo } from './demo.js';
@@ -23,7 +24,7 @@ import { registerSecurity } from './security.js';
 import { aiChainConfigFromEnv, aiConfigFromEnv, createAiProvider, type AiProvider } from './ai/provider.js';
 
 declare module 'fastify' {
-  interface FastifyInstance { store: ComplaintStore; ai: AiProvider }
+  interface FastifyInstance { store: ComplaintStore; ai: AiProvider; demoMode: boolean }
 }
 
 const { version } = JSON.parse(
@@ -49,7 +50,7 @@ function requestId(request: { headers: Record<string, string | string[] | undefi
 const stripApiPrefix = (url: string) => url.replace(/^\/api(?=\/|\?|$)/, '') || '/';
 const SPA_ROUTE = '/__spa';
 
-function createApp(options: FastifyServerOptions, store: ComplaintStore, spa = false, translator?: TextTranslator) {
+function createApp(options: FastifyServerOptions, store: ComplaintStore, demoMode: boolean, spa = false, translator?: TextTranslator) {
   const app = Fastify({
     bodyLimit: 64 * 1024,
     requestIdHeader: false,
@@ -71,6 +72,7 @@ function createApp(options: FastifyServerOptions, store: ComplaintStore, spa = f
   });
   store.seed();
   app.decorate('store', store);
+  app.decorate('demoMode', demoMode);
   // Without ANTHROPIC_API_KEY the provider never touches the network (recorded examples and keyword rules only).
   const ai = createAiProvider({ ...aiConfigFromEnv(), ...aiChainConfigFromEnv(),
     // Diagnostics for the administrator's action journal: provider, model and a short reason, never keys.
@@ -108,9 +110,12 @@ function createApp(options: FastifyServerOptions, store: ComplaintStore, spa = f
   return app;
 }
 
-/** Build an isolated app without opening a port, for tests and embedding. */
+/**
+ * Build an isolated app without opening a port, for tests and embedding.
+ * Demo mode is on unless DEMO_MODE=false: a server that listens must go through buildHostedApp.
+ */
 export function buildApp(options: FastifyServerOptions = {}, extra: Pick<HostedOptions, 'translator'> = {}) {
-  return createApp(options, new ComplaintStore(process.env.PERSIST_FILE), false, extra.translator);
+  return createApp(options, new ComplaintStore(process.env.PERSIST_FILE), explicitDemoMode() ?? true, false, extra.translator);
 }
 
 /** App with database storage and optional frontend hosting (single-service deploy). */
@@ -118,7 +123,9 @@ export async function buildHostedApp(options: FastifyServerOptions = {}, extra: 
   const store = new ComplaintStore(process.env.PERSIST_FILE, extra.database);
   await store.hydrate();
   const hosting = Boolean(extra.webRoot && existsSync(extra.webRoot));
-  const app = createApp(options, store, hosting, extra.translator);
+  // The same HOST default as server.ts.
+  const demoMode = serverDemoMode(process.env.HOST ?? '127.0.0.1');
+  const app = createApp(options, store, demoMode, hosting, extra.translator);
   app.addHook('onClose', async () => {
     await store.flush();
     await extra.database?.close();

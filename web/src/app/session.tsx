@@ -50,8 +50,8 @@ export function writeStoredUser(id: string | null) {
 type Session = { role: Role; userId: string; userName?: string; setRole: (role: Role) => void; api: ApiClient; logout: () => void };
 const SessionContext = createContext<Session | null>(null);
 
-export function SessionProvider({ children, initialUserId, onUserChange, onLogout }: {
-  children: ReactNode; initialUserId?: string; onUserChange?: (userId: string) => void; onLogout?: () => void;
+export function SessionProvider({ children, initialUserId, onUserChange, onLogout, demo = true }: {
+  children: ReactNode; initialUserId?: string; onUserChange?: (userId: string) => void; onLogout?: () => void; demo?: boolean;
 }) {
   const [userId, setUserId] = useState(initialUserId ?? demoUsers.employee);
   const [syncedRole, setSyncedRole] = useState<{ userId: string; role: Role; name: string } | null>(null);
@@ -59,14 +59,14 @@ export function SessionProvider({ children, initialUserId, onUserChange, onLogou
   const api = useMemo(() => createApiClient({ userId }), [userId]);
   // Роль и активность пользователя определяет сервер: администратор мог её сменить или деактивировать учётку.
   useEffect(() => {
-    // Встроенные учётки известны заранее; запрос нужен только добавленным участникам.
-    if (demoAccounts.some(account => account.id === userId)) return;
+    // В демо встроенные учётки известны заранее; без демо роль и срок сессии проверяются всегда.
+    if (demo && demoAccounts.some(account => account.id === userId)) return;
     let active = true;
     api.GET('/session').then(({ data }) => {
       if (active && data && isRole(data.role)) { knownRoles.set(userId, data.role); setSyncedRole({ userId, role: data.role, name: data.name }); }
     }).catch(error => { if (active && error instanceof ApiError && error.status === 401) onLogout?.(); });
     return () => { active = false; };
-  }, [api, userId, onLogout]);
+  }, [api, userId, onLogout, demo]);
   const value = useMemo<Session>(() => ({
     role, userId, userName: syncedRole?.userId === userId ? syncedRole.name : undefined,
     setRole: next => { const id = demoUsers[next]; setUserId(id); onUserChange?.(id); },

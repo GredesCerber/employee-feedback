@@ -9,11 +9,12 @@ import { useTheme } from '../features/theme';
 
 const roleTitle: Record<Role, string> = { employee: 'Сотрудник', manager: 'Руководитель', admin: 'Администратор' };
 
-/** Экран условного входа: выбор роли без пароля (имитация входа для демо). */
+/** Экран входа: в демо — выбор роли без пароля; без учёток от сервера (демо выключено) — только пароль. */
 export default function LoginPage({ onLogin, accounts = demoAccounts }: { onLogin: (userId: string, token?: string) => void; accounts?: Account[] }) {
   useTheme();
   const { t, locale } = useI18n();
   const [passwordMode, setPasswordMode] = useState(false);
+  const demo = accounts.length > 0;
   const [credentials, setCredentials] = useState({ login: '', password: '' });
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,13 +35,13 @@ export default function LoginPage({ onLogin, accounts = demoAccounts }: { onLogi
         <LanguageSelect className="login-language" />
       </div>
       <h1 id="login-title">{t('Вход в систему')}</h1>
-      <p className="login-lead">{t('Выберите, под кем войти. Пароль не нужен: это демонстрация на синтетических данных.')}</p>
-      <div className="login-mode">
+      <p className="login-lead">{demo ? t('Выберите, под кем войти. Пароль не нужен: это демонстрация на синтетических данных.') : t('Войдите по логину и паролю.')}</p>
+      {demo && <div className="login-mode">
         <button type="button" className="login-mode-toggle" aria-expanded={passwordMode} onClick={() => setPasswordMode(open => !open)}>
           {t('Войти по учётной записи')}
         </button>
-      </div>
-      {passwordMode && <form className="login-password" onSubmit={signIn} aria-label={t('Вход по логину и паролю')}>
+      </div>}
+      {(passwordMode || !demo) && <form className="login-password" onSubmit={signIn} aria-label={t('Вход по логину и паролю')}>
         <label>{t('Логин (код или ФИО)')}<input autoComplete="username" value={credentials.login} required maxLength={200}
           onChange={event => setCredentials({ ...credentials, login: event.target.value })} /></label>
         <label>{t('Пароль')}<input type="password" autoComplete="current-password" value={credentials.password} required maxLength={100}
@@ -48,6 +49,7 @@ export default function LoginPage({ onLogin, accounts = demoAccounts }: { onLogi
         {failure && <p className="field-error" role="alert">{failure}</p>}
         <button type="submit" disabled={busy || !credentials.login.trim() || !credentials.password}>{t('Войти')}</button>
       </form>}
+      {demo && <>
       <p className="login-lead">{t('Или быстро выберите роль для демонстрации:')}</p>
       <ul className="login-accounts">
         {accounts.map(account => <li key={account.id}>
@@ -60,6 +62,7 @@ export default function LoginPage({ onLogin, accounts = demoAccounts }: { onLogi
         </li>)}
       </ul>
       <p className="login-note">{t('Данные демо можно сбросить кнопкой администратора, поэтому смело пробуйте любые действия.')}</p>
+      </>}
     </section>
   </main>;
 }

@@ -8,6 +8,11 @@ import type { FastifyInstance } from 'fastify';
  */
 export function startDemoBot(app: FastifyInstance, port: number): void {
   if (process.env.DEMO_BOT_ENABLED !== 'true') return;
+  // The bot signs in as demo users (X-Demo-User), which needs demo mode.
+  if (!app.demoMode) {
+    app.log.warn({ event: 'demo_bot_skipped' }, 'demo bot needs DEMO_MODE=true, not started');
+    return;
+  }
   // Заголовок X-Demo-Source учитывается только при этом флаге.
   process.env.DEMO_SIMULATION_ENABLED = 'true';
   const intervalS = Number(process.env.DEMO_BOT_INTERVAL_S ?? 25);

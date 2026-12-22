@@ -87,7 +87,7 @@ Without `--web-port` free ports are picked and printed. `--api-port 3000` sets t
 docker compose up --build
 ```
 
-- app: `http://localhost:8080`, health check: `http://localhost:8080/api/health`
+- app: `http://localhost:8080`, health check: `http://localhost:8080/api/health` (published on this computer only)
 - another port: `WEB_PORT=9000 docker compose up --build` (PowerShell: `$env:WEB_PORT=9000; docker compose up --build`)
 - stop: Ctrl+C, then `docker compose down`
 
@@ -106,6 +106,8 @@ Both ways to run were checked from a fresh clone on Windows 11 with Node.js 22.2
 ## Demo accounts and a 5-minute walkthrough
 
 On the sign-in screen pick a demo role, or press "Sign in with an account". During the demo the role can be switched with the "Demo role" selector in the header.
+
+Picking a role without a password, the published password and the data reset belong to **demo mode**. It is on for a local run and for Docker Compose, and off by default for a server with `NODE_ENV=production` or one listening beyond localhost; `DEMO_MODE=true` or `false` overrides that. In demo mode anyone who can reach the server can act as any role, so use synthetic data only. Without demo mode only accounts with a password of their own can sign in.
 
 | Login | Role | What to show |
 |---|---|---|

@@ -17,14 +17,14 @@ const actionLabels: Record<string, string> = {
   'POST /demo/reset': 'Сбросил демо-данные',
 };
 
-/** Password login, logout and the action journal. Demo identity selection (X-Demo-User) keeps working next to it. */
+/** Password login, logout and the action journal. In demo mode, identity selection (X-Demo-User) works next to it. */
 export function registerAuth(app: FastifyInstance) {
   app.post('/auth/login', async (request) => {
     queryParameters(request, []);
     const body = validateBody<{ login: string; password: string }>('LoginInput', request.body);
     const wanted = body.login.trim().toLowerCase();
     const user = app.store.users.find(candidate => candidate.id.toLowerCase() === wanted || candidate.name.toLowerCase() === wanted);
-    if (!user || !app.store.verifyPassword(user.id, body.password)) {
+    if (!user || !app.store.verifyPassword(user.id, body.password, app.demoMode)) {
       app.store.audit({ actorId: user?.id ?? null, actorName: user?.name ?? null, action: 'Неудачная попытка входа', target: body.login.trim().slice(0, 100), detail: null });
       throw new ApiError(401, 'UNAUTHENTICATED', 'Неверный логин или пароль.');
     }

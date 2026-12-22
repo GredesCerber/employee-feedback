@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import App from '../App';
 import { I18nProvider } from '../i18n';
 import LoginPage from './LoginPage';
-import { createApiClient, writeAuthSession } from '../api/client';
+import { createApiClient, readAuthSession, writeAuthSession } from '../api/client';
 import { demoAccounts, mergeAccounts, readStoredUser, writeStoredUser } from './session';
 import type { Account } from './session';
 
@@ -19,15 +19,21 @@ export default function Root() {
     writeAuthSession(null); writeStoredUser(null); setUserId(null);
   }, [userId]);
   const [accounts, setAccounts] = useState<Account[]>(demoAccounts);
+  const [demo, setDemo] = useState(true);
   // Экран входа показывает и тех, кого администратор добавил; без ответа сервера остаются встроенные учётки.
+  // Пустой список — режим демо на сервере выключен: только вход по паролю.
   useEffect(() => {
-    if (userId) return;
     let active = true;
     createApiClient({ userId: 'anonymous' }).GET('/demo-accounts').then(({ data }) => {
-      if (active && Array.isArray(data?.items)) setAccounts(mergeAccounts(data.items));
+      if (!active || !Array.isArray(data?.items)) return;
+      const offered = data.items.length > 0;
+      setDemo(offered);
+      setAccounts(offered ? mergeAccounts(data.items) : []);
+      // Запомненная демо-личность без входа по паролю на таком сервере не действует.
+      if (!offered && userId && readAuthSession()?.userId !== userId) { writeStoredUser(null); setUserId(null); }
     }).catch(() => undefined);
     return () => { active = false; };
   }, [userId]);
   if (!userId) return <I18nProvider><LoginPage onLogin={login} accounts={accounts} /></I18nProvider>;
-  return <App initialUserId={userId} onUserChange={writeStoredUser} onLogout={logout} />;
+  return <App initialUserId={userId} onUserChange={writeStoredUser} onLogout={logout} demo={demo} />;
 }
