@@ -12,6 +12,10 @@ A web system where employees report a problem or suggest an improvement, and the
 
 All data in the demo is synthetic. The repository contains no real data about the company, its employees or clients.
 
+![Animated demo: an employee submits a request, a manager sees escalation badges in the queue, records a decision, the employee reads the outcome, then the dashboard and the language switch](docs/demo/demo-en.gif)
+
+*The demo path in 30 seconds, recorded from a local run by [infra/screenshots/record-demo.mjs](infra/screenshots/record-demo.mjs).*
+
 ![Request card with the outcome, comments and full history](docs/screenshots/en/03-complaint-outcome.png)
 
 ## Contents
@@ -53,7 +57,7 @@ Screenshots are taken from a local run on synthetic data by [infra/screenshots/c
 |---|---|
 | **Sign-in.** Quick demo role selection or sign-in with login and password. ![Sign-in screen with quick demo roles](docs/screenshots/en/00-login.png) | **New request.** Type, category cards, description, proposed solution; similar requests and a category hint appear as you type. ![New request form](docs/screenshots/en/01-submit.png) |
 | **My requests.** The employee's own requests with statuses and deadlines. ![My requests list](docs/screenshots/en/02-my-complaints.png) | **Manager's card.** Status changes, assignment, a question to the author, the final decision. ![Manager view of a request](docs/screenshots/en/04-manager-card.png) |
-| **Manager's queue.** Tabs for new, overdue and unassigned; search, filters, CSV export. ![Manager queue with filters](docs/screenshots/en/05-manager-queue.png) | **Administrator's summary.** Totals, share closed, time to first answer, overdue, types and recurring topics. ![Administrator summary](docs/screenshots/en/06-admin-summary.png) |
+| **Manager's queue.** Tabs for new, overdue and unassigned; search, filters, CSV export; escalation levels on overdue requests. ![Manager queue, overdue tab with escalation badges](docs/screenshots/en/05-manager-queue.png) | **Administrator's summary.** Totals, share closed, time to first answer, overdue, types and recurring topics. ![Administrator summary](docs/screenshots/en/06-admin-summary.png) |
 | **Dashboard.** Load by day, overdue requests, breakdown by category and department. ![Dashboard](docs/screenshots/en/07-dashboard.png) | |
 
 ## Running locally

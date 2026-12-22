@@ -122,7 +122,11 @@ await shot('03-complaint-outcome', { fullPage: true });
 await role('manager');
 await menu().getByRole('link', { name: L('Очередь обращений') }).click();
 await page.getByRole('button', { name: L('Сбросить') }).click();
-await page.locator('.complaint-item').first().waitFor();
+// Вкладка просроченных со свёрнутой панелью фильтров: на снимке видны уровни эскалации в строках.
+await page.getByRole('button', { name: L('Просроченные'), exact: true }).click();
+await page.locator('.queue-list .escalation-badge').first().waitFor();
+const filtersToggle = page.getByRole('button', { name: L('Фильтры'), exact: true });
+if (await filtersToggle.getAttribute('aria-expanded') === 'true') await filtersToggle.click();
 await shot('05-manager-queue');
 
 // 5. Сводка администратора и дашборд.
