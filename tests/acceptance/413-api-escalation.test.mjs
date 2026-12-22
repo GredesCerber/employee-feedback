@@ -74,7 +74,7 @@ test('#413 an inactivity crossing at or after the deadline is dropped', t => {
   env(t, 'ESCALATION_INACTIVITY_H', undefined);
   for (const due of [120, 100]) {
     const item = complaint({ dueAt: at(due) });
-    assert.deepEqual(escalationEvents(item, start + 130 * HOUR).map(e => e.level), due === 120 ? [1] : [1], String(due));
+    assert.deepEqual(escalationEvents(item, start + 130 * HOUR).map(e => e.level), [1], String(due));
     assert.equal(levels(item, 130), 1, String(due));
   }
   assert.equal(levels(complaint({ dueAt: at(121) }), 120), 2);

@@ -56,4 +56,18 @@ describe('#285 dashboard tile links', () => {
     const tile = await screen.findByRole('region', { name: 'Просрочено' });
     expect(within(tile).queryByRole('link')).toBeNull();
   });
+
+  it('manager: the escalation link keeps the selected department (#413)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
+      const { pathname } = new URL(request.url);
+      if (pathname === '/analytics/trends') return Response.json({ ...trends, escalatedCount: 2 });
+      if (pathname === '/reference-data') return Response.json(reference);
+      return Response.json({ items: [], total: 0, limit: 20, offset: 0 });
+    }));
+    const user = userEvent.setup();
+    render(<MemoryRouter initialEntries={['/dashboard?department=engineering']}><App /></MemoryRouter>);
+    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+    const link = await screen.findByRole('link', { name: 'Открыть очередь' });
+    expect(link.getAttribute('href')).toBe('/queue?status_group=open&departmentId=engineering');
+  });
 });
