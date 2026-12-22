@@ -1,4 +1,5 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { verifyToken } from './auth-token.js';
 import { ApiError } from './http.js';
 
 function integerSetting(name: string, fallback: number, minimum: number): number {
@@ -11,7 +12,12 @@ function integerSetting(name: string, fallback: number, minimum: number): number
   return parsed;
 }
 
-/** Per-process fixed windows for the finite demo identity catalogue. */
+/** GET routes that may call the AI provider, so they cost like a write. */
+const AI_ROUTES = new Set(['/complaints/suggest-category', '/summary/digest']);
+/** Expired windows are dropped once a map grows past this: client addresses are not a finite catalogue. */
+const PRUNE_ABOVE = 1000;
+
+/** Per-process fixed windows, keyed by user; AI reads without a user are keyed by client address. */
 export function registerRateLimit(app: FastifyInstance) {
   const configuredLimit = integerSetting('RATE_LIMIT_MAX', 30, 0);
   const windowSeconds = integerSetting('RATE_LIMIT_WINDOW_S', 60, 1);
@@ -19,16 +25,20 @@ export function registerRateLimit(app: FastifyInstance) {
   const limit = process.env.NODE_ENV === 'test' ? 0 : configuredLimit;
   const windows = new Map<string, { count: number; expiresAt: number }>();
   app.addHook('onRequest', async (request, reply) => {
-    if (request.method !== 'POST' && request.method !== 'PATCH') return;
+    const write = request.method === 'POST' || request.method === 'PATCH';
+    // HEAD runs the same handler as GET.
+    const aiRead = (request.method === 'GET' || request.method === 'HEAD') && AI_ROUTES.has(request.routeOptions.url ?? '');
+    if (!write && !aiRead) return;
     reply.header('X-RateLimit-Limit', limit);
     if (limit === 0) {
       reply.header('X-RateLimit-Remaining', 0);
       return;
     }
-    const header = request.headers['x-demo-user'];
-    // Unknown header values share one bucket; untrusted input cannot grow the map.
-    const key = typeof header === 'string' && app.store.users.some(user => user.id === header) ? header : 'unauthenticated';
+    const who = writeKey(app, request);
+    // Behind a proxy every client shares one address, so a known user gets a window of their own.
+    const key = aiRead ? `ai:${who === 'unauthenticated' ? request.ip : who}` : who;
     const now = Date.now();
+    if (windows.size > PRUNE_ABOVE) for (const [name, entry] of windows) if (now >= entry.expiresAt) windows.delete(name);
     let window = windows.get(key);
     if (!window || now >= window.expiresAt) {
       window = { count: 0, expiresAt: now + windowSeconds * 1000 };
@@ -37,9 +47,18 @@ export function registerRateLimit(app: FastifyInstance) {
     if (window.count >= limit) {
       reply.header('X-RateLimit-Remaining', 0);
       reply.header('Retry-After', Math.max(1, Math.ceil((window.expiresAt - now) / 1000)));
-      throw new ApiError(429, 'RATE_LIMITED', 'Слишком много запросов записи. Повторите после указанного интервала.');
+      throw new ApiError(429, 'RATE_LIMITED', write ? 'Слишком много запросов записи. Повторите после указанного интервала.'
+        : 'Слишком много запросов к ИИ. Повторите после указанного интервала.');
     }
     window.count++;
     reply.header('X-RateLimit-Remaining', limit - window.count);
   });
+}
+
+/** A signed session or, in demo mode, a known demo user. Unknown values share one bucket: untrusted input cannot grow the map. */
+function writeKey(app: FastifyInstance, request: FastifyRequest): string {
+  const bearer = /^Bearer (\S+)$/.exec(String(request.headers.authorization ?? ''))?.[1];
+  const header = app.demoMode ? request.headers['x-demo-user'] : undefined;
+  const id = bearer ? verifyToken(bearer) : header;
+  return typeof id === 'string' && app.store.users.some(user => user.id === id) ? id : 'unauthenticated';
 }

@@ -42,10 +42,10 @@ export class ComplaintStore {
   private credentials = new Map<string, string>();
 
   setPassword(userId: string, password: string): void { this.credentials.set(userId, hashPassword(password)); this.persistDirectory(); }
-  verifyPassword(userId: string, password: string): boolean {
+  verifyPassword(userId: string, password: string, allowDemoPassword = false): boolean {
     const stored = this.credentials.get(userId);
     if (stored) return checkPassword(password, stored);
-    return seedUsers.some(user => user.id === userId) && password === DEFAULT_DEMO_PASSWORD;
+    return allowDemoPassword && seedUsers.some(user => user.id === userId) && password === DEFAULT_DEMO_PASSWORD;
   }
   /** Append to the action journal (memory and database; file mode keeps it in memory); never throws into a request. */
   audit(entry: Omit<AuditEntry, 'id' | 'at'>): void {

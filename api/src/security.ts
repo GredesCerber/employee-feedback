@@ -27,7 +27,7 @@ export function registerSecurity(app: FastifyInstance) {
     reply.header('Access-Control-Expose-Headers', 'Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-Request-Id');
     if (request.method === 'OPTIONS') {
       reply.header('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
-      reply.header('Access-Control-Allow-Headers', 'Content-Type, X-Demo-User, X-Request-Id');
+      reply.header('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Demo-User, X-Request-Id');
       return reply.code(204).send();
     }
   });
