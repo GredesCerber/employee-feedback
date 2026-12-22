@@ -9,6 +9,7 @@ The hackathon is over. The repository is kept as a portfolio piece: it must look
 - Nothing.
 
 ## Done recently
+- 2026-12-22 Dependabot alerts (#457): the 11 open alerts (`cross-spawn`, `minimatch`, `glob`) are closed by lockfile updates in `web/` and `api/`; `package.json` files unchanged. Automatic Dependabot PRs stay off.
 - 2026-12-22 README demo: `docs/demo/demo-en.gif` and `demo-ru.gif`, recorded by `infra/screenshots/record-demo.mjs`; queue and dashboard screenshots retaken.
 - 2026-12-22 Open web issues (PR #455, closes #314, #352, #363, #368): category cards with examples, mobile check at 320/360/414 px, merge hint in the queue, a status change of a common problem reaches all linked requests (one write; a member is never moved back).
 - 2026-12-22 Server-side escalation (PR #456, closes #364, #412, #413, #416): levels derived from the due date and history, shown in the queue, card, dashboard and notifications; PostgreSQL storage checked against a real server.
@@ -47,7 +48,7 @@ The hackathon is over. The repository is kept as a portfolio piece: it must look
 - The real PostgreSQL test (`api/test/pg-persistence-real.test.mjs`) is skipped unless `TEST_DATABASE_URL` is set; it passed on PostgreSQL 17.12 started from the npm package `embedded-postgres` outside the repository.
 - Anything that changes several complaints at once (a common problem) must save them with `store.saveMany()`: one file write, one database transaction.
 - `crew pr open` refuses on this Windows machine because the full local `crew check` fails only in the two `187-production-build` tests; PRs are opened with `gh pr create` and CI (Linux) runs the full check. Run full checks one at a time: parallel Vitest runs time out at 5s.
-- One API test failed once on CI after the PR #440 merge and passed on rerun (375/375 locally); a flaky test somewhere in `api/test`, not identified yet.
+- One API test failed once on CI after the PR #440 merge and passed on rerun (375/375 locally); a flaky test somewhere in `api/test`, not identified yet. `api-test` also failed on CI on PRs #456 and #458; `crew check` keeps only the tail of the output, so the CI log does not name the test.
 - Local Playwright e2e (`npm run test:e2e`, not run in CI) is 36/36 since PR #455. The specs pin `locale: 'ru-RU'` and use Russian texts; English is checked by unit tests (`web/tests/i18n-*`).
 - Two acceptance tests `187-production-build` fail on Windows only (npm ENOENT in a temp folder); they pass on Linux CI.
 - The project runs on agent-crew 0.25 in solo mode (`crew.config.json`: `solo: true`, `review.approvals: 0`); the hackathon harness `hk` was removed on 2026-12-20. CI: workflow `crew` (job `check`) and `crew-guard`; both are required on `main`. CI installs crew from public npm, pinned by the repo variable `CREW_HARNESS`.
