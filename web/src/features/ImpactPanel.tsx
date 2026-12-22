@@ -25,6 +25,18 @@ export function ImpactPanel() {
     return diff === 0 ? t("без изменений") : `${diff > 0 ? '+' : '−'}${Math.abs(diff)}${share ? t(" п.п.") : ''}`;
   };
   const data = result.data?.current && result.data.previous ? result.data : undefined;
+  // #368: пустой прошлый период сравнивать не с чем, поэтому разницу и стрелки не показываем.
+  const comparable = (data?.previous.total ?? 0) > 0;
+  const noComparison = t("нет данных для сравнения");
+  const categories = Array.isArray(data?.categories) ? data.categories : [];
+  const trend = (current: number, previous: number) => {
+    const diff = current - previous;
+    if (diff === 0) return <span className="impact-trend"><span aria-hidden="true">= </span>{t("без изменений")}</span>;
+    return <span className="impact-trend">
+      <span aria-hidden="true">{diff > 0 ? '▲' : '▼'}</span><span aria-hidden="true"> {diff > 0 ? '+' : '−'}{Math.abs(diff)}</span>
+      <span className="visually-hidden">{diff > 0 ? t("стало больше на {count}", { count: diff }) : t("стало меньше на {count}", { count: -diff })}</span>
+    </span>;
+  };
   const rows: { key: string; label: string; value: (period: Period) => string; change: (a: Period, b: Period) => string }[] = [
     { key: 'total', label: t("Обращений за период"), value: p => number.format(p.total), change: (a, b) => delta(a.total, b.total) },
     { key: 'reach', label: t("Охват сотрудников"), value: p => `${number.format(p.reachEmployees)} / ${number.format(p.employeesTotal)}`, change: (a, b) => delta(a.reachEmployees, b.reachEmployees) },
@@ -33,7 +45,7 @@ export function ImpactPanel() {
     { key: 'understood', label: t("Ответ понятен (по оценкам авторов)"), value: p => percent(p.understoodShare), change: (a, b) => delta(a.understoodShare, b.understoodShare, true) },
     { key: 'solved', label: t("Проблема решена (подтвердили авторы)"), value: p => percent(p.solvedShare), change: (a, b) => delta(a.solvedShare, b.solvedShare, true) },
   ];
-  const shifts = (Array.isArray(data?.categories) ? data.categories : []).filter(item => item.current !== item.previous).slice(0, 3);
+  const shifts = comparable ? categories.filter(item => item.current !== item.previous).slice(0, 3) : [];
   return <section className="dashboard-panel impact-panel" aria-labelledby="impact-title">
     <div className="dashboard-panel-heading"><h2 id="impact-title">{t("Эффект пилота")}</h2>
       <label className="impact-period">{t("Период")}<select value={days} onChange={event => setDays(Number(event.target.value))}>
@@ -43,7 +55,12 @@ export function ImpactPanel() {
     {result.error && <LoadError message={result.error} retry={result.reload} retryAfter={result.retryAfter} />}
     {data && <>
       <table aria-label={t("Эффект пилота")}><thead><tr><th scope="col">{t("Показатель")}</th><th scope="col">{t("Сейчас")}</th><th scope="col">{t("Было")}</th><th scope="col">{t("Изменение")}</th></tr></thead>
-        <tbody>{rows.map(row => <tr key={row.key}><th scope="row">{row.label}</th><td>{row.value(data.current)}</td><td>{row.value(data.previous)}</td><td>{row.change(data.current, data.previous)}</td></tr>)}</tbody></table>
+        <tbody>{rows.map(row => <tr key={row.key}><th scope="row">{row.label}</th><td>{row.value(data.current)}</td><td>{row.value(data.previous)}</td><td>{comparable ? row.change(data.current, data.previous) : noComparison}</td></tr>)}</tbody></table>
+      {!comparable && <p className="muted">{noComparison}</p>}
+      {comparable && categories.length > 0 && <table className="impact-categories" aria-label={t("Изменения по категориям")}>
+        <thead><tr><th scope="col">{t("Категория")}</th><th scope="col">{t("Было")}</th><th scope="col">{t("Сейчас")}</th><th scope="col">{t("Изменение")}</th></tr></thead>
+        <tbody>{categories.map(item => <tr key={item.categoryId}><th scope="row">{referenceLabel(locale, 'category', item.categoryId, item.categoryName)}</th>
+          <td>{number.format(item.previous)}</td><td>{number.format(item.current)}</td><td>{trend(item.current, item.previous)}</td></tr>)}</tbody></table>}
       {shifts.length > 0 && <ul className="impact-shifts" aria-label={t("Изменения по темам")}>{shifts.map(item => <li key={item.categoryId}>
         {item.current > item.previous
           ? t("Обращений по теме «{name}» стало больше: {previous} → {current}.", { name: referenceLabel(locale, 'category', item.categoryId, item.categoryName), previous: item.previous, current: item.current })

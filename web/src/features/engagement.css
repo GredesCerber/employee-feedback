@@ -30,3 +30,6 @@ form.result-feedback :is(h2, p) { margin: 0; }
 .escalation-badge { display: inline-block; padding: 2px var(--space-2); border-radius: var(--radius-pill); font-size: var(--font-size-xs); font-weight: 700; border: 1px solid var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning-text); }
 .escalation-badge.escalation-3 { border-color: var(--color-danger-border); background: var(--color-danger-bg); color: var(--color-danger-strong); }
 .route-check { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.impact-panel .impact-categories { margin-top: var(--space-3); }
+.impact-categories th[scope="row"] { overflow-wrap: anywhere; }
+.impact-trend { white-space: nowrap; font-variant-numeric: tabular-nums; }
