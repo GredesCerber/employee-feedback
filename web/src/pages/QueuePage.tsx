@@ -184,6 +184,7 @@ export default function QueuePage() {
 
   // #363: после объединения перечитываем список, иначе подсказка и карточки показывали бы старые данные.
   const [merged, setMerged] = useState('');
+  useEffect(() => setMerged(''), [urlKey]);
   function onMerged(message?: string) {
     setMerged(message ?? '');
     setPolled(undefined);

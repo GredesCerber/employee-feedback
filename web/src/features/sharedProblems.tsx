@@ -85,7 +85,11 @@ export function QueueMergeHint({ items, categoryName, onUpdated }: { items: Comp
   const key = role === 'manager' ? candidates.map(item => item.id).join(' ') : '';
   const latest = useRef(candidates);
   latest.current = candidates;
+  const shownSeed = useRef<string | null>(null);
   useEffect(() => {
+    // Пока обращение, вокруг которого собрана группа, в очереди, подсказку и отмеченное в форме не трогаем.
+    if (shownSeed.current && key.split(' ').includes(shownSeed.current)) return;
+    shownSeed.current = null;
     setGroup(null);
     if (!key) return;
     let active = true;
@@ -98,7 +102,7 @@ export function QueueMergeHint({ items, categoryName, onUpdated }: { items: Comp
         const result = await api.GET('/complaints/similar', { params: { query: { text: seed.description.slice(0, 5000) } } });
         const others = (result.data?.items ?? []).filter(other => other.id !== seed.id && open(other.status)
           && !merged.has(other.id) && other.score >= MERGE_HINT_MIN_SCORE);
-        if (others.length > 0) { if (active) setGroup({ seed, others }); return; }
+        if (others.length > 0) { if (active) { shownSeed.current = seed.id; setGroup({ seed, others }); } return; }
       }
     })().catch(() => { /* подсказка необязательна: очередь работает и без неё */ });
     return () => { active = false; };

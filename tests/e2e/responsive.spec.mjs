@@ -197,10 +197,18 @@ for (const width of phoneWidths) {
     await expect(page.getByRole('heading', { level: 1, name: /^Обращение / })).toBeVisible();
     await openDisclosures(page);
     await checkPhone(page, `${width}px карточка автора`);
+    // Второе такое же обращение: в очереди появляется подсказка объединения (#363), а после — общая проблема на дашборде.
+    const firstId = new URL(page.url()).pathname.split('/').pop();
+    const twin = await page.request.post('/api/complaints', { headers: { 'x-demo-user': 'employee-1' }, data: { type: 'problem', categoryId: 'documents', description: longWord } });
+    expect(twin.status()).toBe(201);
 
     await switchRole(page, 'manager');
     await menuLink(page, 'Очередь обращений').click();
     await expect(page.locator('.complaint-list .complaint-number').first()).toBeVisible();
+    const hint = page.getByRole('region', { name: 'Похожие обращения в очереди' });
+    await expect(hint).toBeVisible();
+    await hint.locator('summary').click();
+    await expect(hint.getByRole('checkbox').first()).toBeVisible();
     await checkPhone(page, `${width}px очередь`);
     await page.getByRole('button', { name: 'Фильтры', exact: true }).click();
     await checkPhone(page, `${width}px очередь с фильтрами`);
@@ -209,6 +217,8 @@ for (const width of phoneWidths) {
     await openDisclosures(page);
     await checkPhone(page, `${width}px карточка руководителя`);
 
+    const merged = await page.request.post('/api/problems', { headers: { 'x-demo-user': 'manager-1' }, data: { title: longWord.slice(0, 120), complaintIds: [firstId, (await twin.json()).id] } });
+    expect(merged.status()).toBe(201);
     await menuLink(page, 'Дашборд').click();
     await expect(page.getByRole('table', { name: 'Эффект пилота' })).toBeVisible();
     await checkPhone(page, `${width}px дашборд`);

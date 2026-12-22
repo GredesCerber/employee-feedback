@@ -5,9 +5,9 @@
   .app-shell :is(.app-header, .workspace-sidebar) :is(button, select, nav a),
   .login-language button { min-height: 44px; min-width: 44px; }
   /* Одиночные ссылки (не внутри строки текста). */
-  .app-shell :is(.demo-controls, .actions, .feedback-return, .item-header, .queue-record, .problem-list, .dashboard-panel > p, .improvements-teaser > p) > a,
-  .app-shell .complaint-number,
-  .app-shell :is(.overdue-list a, .routing-rules p > a, .metric-card > a, .summary-table-panel li a),
+  .app-shell :is(.demo-controls, .actions, .feedback-return, .item-header, .queue-record, .dashboard-panel > p, .improvements-teaser > p) > a,
+  .app-shell a.complaint-number,
+  .app-shell :is(.overdue-list a, .routing-rules p > a, .metric-card > a, .summary-table-panel li a, .problem-list p a),
   .app-shell main > section > p > a:only-child,
   .app-shell main > section > a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
   .app-shell .leaflet-container .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
@@ -22,4 +22,10 @@
 @media (max-width: 720px) {
   .app-shell .route-check { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   .app-shell .route-check select { width: 100%; min-width: 0; }
+}
+
+/* #352: длинные слова и номера (например, в названии общей проблемы) переносятся. */
+@media (max-width: 720px) {
+  .app-shell main :is(h1, h2, h3, p, li, dd, strong, label) { overflow-wrap: anywhere; }
+  .app-shell .problem-list li { min-width: 0; }
 }
