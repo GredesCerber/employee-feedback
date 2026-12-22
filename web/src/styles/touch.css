@@ -1,0 +1,25 @@
+/* #352: на телефоне (320–414 px и до 720 px) цель нажатия не меньше 44×44 px. Только размеры и переносы. */
+@media (max-width: 720px) {
+  .app-shell :is(button, select, input:not([type="checkbox"]):not([type="radio"]), summary),
+  .login-language button { min-height: 44px; }
+  .app-shell :is(.app-header, .workspace-sidebar) :is(button, select, nav a),
+  .login-language button { min-height: 44px; min-width: 44px; }
+  /* Одиночные ссылки (не внутри строки текста). */
+  .app-shell :is(.demo-controls, .actions, .feedback-return, .item-header, .queue-record, .problem-list, .dashboard-panel > p, .improvements-teaser > p) > a,
+  .app-shell .complaint-number,
+  .app-shell :is(.overdue-list a, .routing-rules p > a, .metric-card > a, .summary-table-panel li a),
+  .app-shell main > section > p > a:only-child,
+  .app-shell main > section > a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+  .app-shell .leaflet-container .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+}
+
+/* #352: таблицы дашборда и сводки помещаются на 320–414 px: меньше отступы, длинные слова переносятся. */
+@media (max-width: 480px) {
+  .app-shell :is(.impact-panel, .dashboard-table, .summary-table-panel) :is(th, td) { padding: 6px 2px; font-size: 12px; overflow-wrap: anywhere; hyphens: auto; }
+}
+
+/* #352: проверка правила маршрутизации — список категорий не шире экрана. */
+@media (max-width: 720px) {
+  .app-shell .route-check { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .app-shell .route-check select { width: 100%; min-width: 0; }
+}

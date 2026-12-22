@@ -108,3 +108,115 @@ test('на узком экране шапка: навигация и перек�
   await menuLink(page, 'Новое обращение').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Новое обращение' })).toBeVisible();
 });
+
+// #352: телефоны 320, 360 и 414 px — без горизонтального скролла, цели нажатия не меньше 44 px, длинное переносится.
+const phoneWidths = [320, 360, 414];
+const longWord = 'Оченьдлинноесловобезпробелов'.repeat(4) + ' №1234567890123456789012345678901234567890';
+
+/** Скрытое визуально (1×1 px для скринридера) вместе с содержимым: не видно и не нажимается. */
+const HIDDEN_HELPER = `window.__srOnly = element => { for (let node = element; node; node = node.parentElement) { const box = node.getBoundingClientRect(); if (box.width <= 1 && box.height <= 1 && getComputedStyle(node).position === 'absolute') return true; } return false; };`;
+
+/** Цели нажатия меньше 44×44 px. Ссылки внутри строки текста не считаются (WCAG 2.5.8, inline). */
+async function smallTargets(page) {
+  return page.evaluate(() => {
+    const inline = link => getComputedStyle(link).display === 'inline'
+      && [...link.parentElement.childNodes].some(node => node !== link && node.nodeType === Node.TEXT_NODE && node.textContent.trim().length > 1);
+    return [...document.querySelectorAll('button, select, textarea, input, summary, a[href]')].flatMap(element => {
+      if (window.__srOnly(element) || element.closest('.visually-hidden, .skip-link, .leaflet-control-attribution, .leaflet-marker-pane') || element.matches('.skip-link')) return [];
+      if (element instanceof HTMLAnchorElement && inline(element)) return [];
+      const toggle = element instanceof HTMLInputElement && (element.type === 'checkbox' || element.type === 'radio');
+      const target = toggle ? element.closest('label') ?? element : element;
+      if (!target.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true })) return [];
+      const box = target.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) return [];
+      if (box.height >= 43.5 && box.width >= 43.5) return [];
+      const name = (target.textContent || element.getAttribute('aria-label') || element.getAttribute('type') || '').trim().slice(0, 30);
+      return [`${element.tagName.toLowerCase()}.${element.className} «${name}» ${Math.round(box.width)}×${Math.round(box.height)}`];
+    });
+  });
+}
+
+/** Элементы, выходящие за правый край экрана или обрезающие свой текст. */
+async function clipped(page) {
+  return page.evaluate(() => {
+    const scrolls = element => { for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) { if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(node).overflowX)) return true; } return false; };
+    return [...document.querySelectorAll('body *')].flatMap(element => {
+      if (window.__srOnly(element) || element.closest('.visually-hidden, .leaflet-container, svg') || !element.checkVisibility({ checkVisibilityCSS: true })) return [];
+      const box = element.getBoundingClientRect();
+      if (box.width === 0) return [];
+      const style = getComputedStyle(element);
+      const cut = /(hidden|clip)/.test(style.overflowX) && element.scrollWidth > element.clientWidth + 1 && element.textContent.trim() && !element.matches('input, select, textarea');
+      const outside = box.right > window.innerWidth + 1 && box.left < window.innerWidth && !scrolls(element);
+      return cut || outside ? [`${element.tagName.toLowerCase()}.${element.className} «${element.textContent.trim().slice(0, 30)}» right=${Math.round(box.right)}${cut ? ' clipped' : ''}`] : [];
+    }).slice(0, 15);
+  });
+}
+
+async function checkPhone(page, label) {
+  // networkidle на dev-сервере не наступает: ждём, пока пройдёт задержка индикатора (300 мс) и загрузка.
+  await page.waitForTimeout(600);
+  await expect(page.locator('.loading-indicator')).toHaveCount(0);
+  await page.evaluate(HIDDEN_HELPER);
+  await expectNoHorizontalScroll(page, label);
+  expect.soft(await clipped(page), `${label}: выходит за край или обрезано`).toEqual([]);
+  expect.soft(await smallTargets(page), `${label}: цели нажатия меньше 44 px`).toEqual([]);
+}
+
+async function openDisclosures(page) {
+  await page.locator('main details:not([open]) > summary').evaluateAll(nodes => nodes.forEach(node => node.click()));
+}
+
+for (const width of phoneWidths) {
+  test(`#352 вход на ${width} px`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.removeItem('demo-session'));
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await checkPhone(page, `${width}px вход`);
+  });
+
+  test(`#352 подача, мои обращения, карточки, очередь, дашборд и сводка на ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+
+    await menuLink(page, 'Новое обращение').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Новое обращение' })).toBeVisible();
+    await page.getByRole('button', { name: /Показать все категории/ }).click();
+    await openDisclosures(page);
+    await checkPhone(page, `${width}px подача`);
+    await page.getByLabel('Категория', { exact: true }).selectOption({ index: 1 });
+    await page.getByLabel('Описание').fill(longWord);
+    await page.getByRole('button', { name: 'Отправить обращение' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Обращение зарегистрировано' })).toBeVisible();
+    await checkPhone(page, `${width}px подтверждение`);
+
+    await page.getByRole('link', { name: 'К моим обращениям' }).click();
+    await expect(page.locator('.complaint-list .complaint-number').first()).toBeVisible();
+    await checkPhone(page, `${width}px мои обращения`);
+    await page.locator('.complaint-item', { hasText: longWord.slice(0, 30) }).first().locator('.complaint-number').click();
+    await expect(page.getByRole('heading', { level: 1, name: /^Обращение / })).toBeVisible();
+    await openDisclosures(page);
+    await checkPhone(page, `${width}px карточка автора`);
+
+    await switchRole(page, 'manager');
+    await menuLink(page, 'Очередь обращений').click();
+    await expect(page.locator('.complaint-list .complaint-number').first()).toBeVisible();
+    await checkPhone(page, `${width}px очередь`);
+    await page.getByRole('button', { name: 'Фильтры', exact: true }).click();
+    await checkPhone(page, `${width}px очередь с фильтрами`);
+    await page.locator('.complaint-item', { hasText: longWord.slice(0, 30) }).first().locator('.complaint-number').click();
+    await expect(page.getByRole('heading', { level: 1, name: /^Обращение / })).toBeVisible();
+    await openDisclosures(page);
+    await checkPhone(page, `${width}px карточка руководителя`);
+
+    await menuLink(page, 'Дашборд').click();
+    await expect(page.getByRole('table', { name: 'Эффект пилота' })).toBeVisible();
+    await checkPhone(page, `${width}px дашборд`);
+
+    await switchRole(page, 'admin');
+    await menuLink(page, 'Сводка').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Сводка' })).toBeVisible();
+    await openDisclosures(page);
+    await checkPhone(page, `${width}px сводка`);
+  });
+}
