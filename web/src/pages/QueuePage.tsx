@@ -278,7 +278,8 @@ export default function QueuePage() {
       {filterError && <p id="filter-error" role="alert" className="field-error">{t(filterError)}</p>}
       <div className="actions"><button className="primary-button" type="submit">{t("Применить фильтры")}</button><button type="button" onClick={reset}>{t("Сбросить")}</button></div>
     </form>}
-    <p role="status" className="queue-merged">{merged}</p>
+    {/* aria-live без role="status": пустой контейнер не путается с индикаторами загрузки. */}
+    <p aria-live="polite" aria-atomic="true" className="queue-merged">{merged}</p>
     {(result.loading || stale) && <Loading label={t("Загрузка очереди…")} />}
     {result.error && <LoadError message={result.error} retry={result.reload} retryAfter={result.retryAfter} />}
     {shown && !stale && <><p className="muted queue-counter" aria-live="polite"><span>{t("Найдено:")} {number.format(shown.total)}</span>{overall.data !== undefined && <> <span>{t("из")} {number.format(overall.data)}</span></>}{applied.statusGroup && <span> · {t("Только открытые")}</span>}</p>

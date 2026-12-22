@@ -63,7 +63,7 @@ describe('#363 подсказка объединения в очереди', () 
     const hint = await screen.findByRole('region', { name: hintName });
     // Контейнер статуса есть заранее: скринридер объявит текст, который в нём появится.
     const status = document.querySelector('.queue-merged')!;
-    expect(status.getAttribute('role')).toBe('status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
     expect(status.textContent).toBe('');
     await user.click(within(hint).getByText('Объединить с похожими в общую проблему'));
     const boxes = await within(hint).findAllByRole('checkbox');
