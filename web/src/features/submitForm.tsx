@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { referenceLabel, useI18n } from '../i18n';
 import './submitForm.css';
 
@@ -48,6 +49,28 @@ export const CATEGORY_EXAMPLES: Record<string, string> = {
   results: 'Не видно, какие улучшения уже сделаны',
 };
 
+/** Ещё 1–2 примера на карточку (#314): вместе с первым их 2–3. */
+export const CATEGORY_MORE_EXAMPLES: Record<string, string[]> = {
+  cross_department: ['Соседний отдел не предупредил об изменении заказа', 'Непонятно, кто передаёт работу следующему отделу'],
+  transparency: ['О решении по заявке узнали случайно'],
+  catalog: ['В карточке товара устарели характеристики'],
+  training: ['Не хватает инструкции по новой программе'],
+  documents: ['Счёт долго ждёт подписи'],
+  regulations: ['Два регламента требуют разного'],
+  it: ['Программа зависает при сохранении'],
+  mentoring: ['Не у кого спросить о сложном случае'],
+  contracts: ['Договор согласуют заново из-за мелкой правки'],
+  tasks: ['Приоритеты меняются без предупреждения'],
+  responsiveness: ['Неизвестно, получил ли коллега запрос'],
+  communication: ['Об изменении сроков узнаём последними'],
+  projects: ['Не назначен ответственный за этап проекта'],
+  resources: ['Не хватает оборудования для проверки заказа'],
+  task_definition: ['Задачу поставили устно и по-разному поняли'],
+  environment: ['На рабочем месте шумно или душно'],
+  document_storage: ['Шаблоны лежат в нескольких папках'],
+  results: ['Непонятно, что изменилось после предложения'],
+};
+
 type Category = { id: string; name: string };
 /** Сколько карточек видно, пока список свёрнут. Выбранная и подсказанная видны всегда. */
 export const CATEGORY_CARDS_COLLAPSED = 6;
@@ -62,9 +85,18 @@ export function CategoryCards({ categories, value, suggestedId, onChange }: {
   const { t, locale } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const cards = categories.filter(category => CATEGORY_EXAMPLES[category.id]);
+  // #314: ссылка с главной (/submit#category-cards) приводит сразу к карточкам.
+  const fieldset = useRef<HTMLFieldSetElement>(null);
+  const { hash } = useLocation();
+  const wanted = hash === '#category-cards' && cards.length > 0;
+  useEffect(() => {
+    if (!wanted) return;
+    fieldset.current?.focus({ preventScroll: true });
+    fieldset.current?.scrollIntoView?.({ block: 'start' });
+  }, [wanted]);
   if (!cards.length) return null;
   const collapsible = cards.length > CATEGORY_CARDS_COLLAPSED;
-  return <fieldset className="category-cards" aria-describedby="category-cards-hint">
+  return <fieldset ref={fieldset} id="category-cards" tabIndex={-1} className="category-cards" aria-describedby="category-cards-hint">
     <legend>{t('На что похожа ситуация?')}</legend>
     <p className="field-hint" id="category-cards-hint">{t('Выберите карточку или категорию из полного списка ниже.')}</p>
     <div className="category-cards-grid" id="category-cards-grid">
@@ -76,7 +108,8 @@ export function CategoryCards({ categories, value, suggestedId, onChange }: {
           <input type="radio" name="category-card" value={category.id} checked={selected} onChange={() => onChange(category.id)} />
           <span className="category-card-body">
             <span className="category-card-name">{referenceLabel(locale, 'category', category.id, category.name)}</span>
-            <span className="category-card-example">{t(CATEGORY_EXAMPLES[category.id]!)}</span>
+            {[CATEGORY_EXAMPLES[category.id]!, ...(CATEGORY_MORE_EXAMPLES[category.id] ?? [])].map(example =>
+              <span key={example} className="category-card-example">{t(example)}</span>)}
             {suggested && <span className="category-card-tag">{t('Предложено подсказкой')}</span>}
           </span>
         </label>;

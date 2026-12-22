@@ -118,8 +118,8 @@ export function registerEngagement(app: FastifyInstance) {
       item.problem = ref;
       appendHistory(item, user, new Date(Math.max(Date.parse(now), Date.parse(item.updatedAt))).toISOString(), 'commented',
         `Обращение объединено с похожими в общую проблему «${ref.title}».`);
-      app.store.save(item);
     }
+    app.store.saveMany(members);
     return reply.code(201).send(groupOf(members.map(item => app.store.get(item.id)!)));
   });
 }

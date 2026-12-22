@@ -11,6 +11,8 @@ export interface AuditEntry { id: string; at: string; actorId: string | null; ac
 export interface DatabasePersistence {
   load(): Promise<Complaint[]>;
   save(item: Complaint): Promise<void>;
+  /** Optional: upsert several complaints in one transaction. */
+  saveMany?(items: Complaint[]): Promise<void>;
   /** Atomically replace all stored complaints (demo reset). */
   replaceAll(items: Complaint[]): Promise<void>;
   /** Optional: directory (users and category rules) storage. */
@@ -73,6 +75,25 @@ export async function createPgPersistence(connectionString: string): Promise<Dat
          ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
         [item.id, JSON.stringify(item)],
       );
+    },
+    async saveMany(items) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        for (const item of items) {
+          await client.query(
+            `INSERT INTO complaints (id, data) VALUES ($1, $2::jsonb)
+             ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+            [item.id, JSON.stringify(item)],
+          );
+        }
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
     },
     async replaceAll(items) {
       const client = await pool.connect();

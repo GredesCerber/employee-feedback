@@ -516,7 +516,7 @@ export interface paths {
         put?: never;
         /**
          * Join complaints into a shared problem
-         * @description Manager only. Links 2..20 existing nonterminal complaints that are not yet in a problem into one problem with a title and optional plan; otherwise 404 for an unknown id, 409 when a complaint is terminal or already linked. Each complaint gets problem and a history entry; authors see the plan on their card. When any linked complaint later gets an implemented or rejected decision, the same decision is applied to the other open linked complaints.
+         * @description Manager only. Links 2..20 existing nonterminal complaints that are not yet in a problem into one problem with a title and optional plan; otherwise 404 for an unknown id, 409 when a complaint is terminal or already linked. Each complaint gets problem and a history entry; authors see the plan on their card. When a manager later sets in_review or in_progress on any linked complaint, or records its final decision (implemented, rejected or closed), the same status or decision is applied to the other open linked complaints, with a history event in each; a linked new complaint passes through in_review where the target needs it. Complaints in awaiting_clarification are never changed this way, and a status change never moves a linked complaint back (in_progress stays in_progress when in_review is set on another one). Undoing a status change restores the whole group or nothing: it is refused once a linked complaint has changed, and only the latest group change can be undone; final decisions cannot be undone.
          */
         post: operations["createProblem"];
         delete?: never;

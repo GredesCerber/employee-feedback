@@ -166,4 +166,14 @@ describe('manager queue acceptance', () => {
     await cardStatus('В работе');
     expect(requests.filter(request => new URL(request.url).pathname.endsWith('/status'))).toHaveLength(2);
   });
+
+  it('announces the success of an action in the interface language', async () => {
+    current.status = 'new';
+    const user = await openManager(); await openCard(user);
+    await user.click(screen.getByRole('button', { name: /^EN ·/ }));
+    await user.click(screen.getByRole('button', { name: 'Start review' }));
+    expect(await screen.findByText('Request status updated.')).toBeTruthy();
+    expect(screen.queryByText('Статус обращения изменён.')).toBeNull();
+    localStorage.clear();
+  });
 });

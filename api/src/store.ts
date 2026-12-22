@@ -14,6 +14,8 @@ export class ComplaintStore {
   private readonly database?: DatabasePersistence;
   /** Complaints not yet confirmed by the database; the newest snapshot per id wins. */
   private readonly dirty = new Map<string, Complaint>();
+  /** Pending complaints that must share a transaction: complaint id -> its group. */
+  private readonly dirtyGroups = new Map<string, Set<string>>();
   private draining: Promise<void> | null = null;
   private resetting = false;
   private retryTimer: NodeJS.Timeout | null = null;
@@ -110,11 +112,20 @@ export class ComplaintStore {
         return;
       }
     }
-    for (const [id, item] of [...this.dirty]) {
+    // A group queued by saveMany shares a transaction; unrelated complaints are written one by one,
+    // so a row the database refuses does not hold back the writes queued before it.
+    const pending = [...this.dirty];
+    const batches = new Map<Set<string> | string, [string, Complaint][]>();
+    for (const entry of pending) {
+      const key = (database.saveMany && this.dirtyGroups.get(entry[0])) || entry[0];
+      batches.set(key, [...(batches.get(key) ?? []), entry]);
+    }
+    for (const batch of batches.values()) {
       if (this.resetting) return;
       try {
-        await database.save(item);
-        if (this.dirty.get(id) === item) this.dirty.delete(id);
+        if (batch.length > 1) await database.saveMany!(batch.map(([, item]) => item));
+        else await database.save(batch[0]![1]);
+        for (const [id, item] of batch) if (this.dirty.get(id) === item) { this.dirty.delete(id); this.dirtyGroups.delete(id); }
         this.writeError = null;
       } catch (error) {
         this.writeError = error;
@@ -206,15 +217,24 @@ export class ComplaintStore {
   nextNumber(): number {
     return Math.max(0, ...this.list().map(item => Number(item.number.slice(2)))) + 1;
   }
-  save(item: Complaint): void {
+  save(item: Complaint): void { this.saveMany([item]); }
+  /** All or nothing: one file write, one database transaction (a common problem changes several complaints). */
+  saveMany(items: Complaint[]): void {
     if (this.resetting) throw new Error('Demo reset is in progress. Retry the write after reset.');
-    const copy = structuredClone(item);
+    const copies = items.map(item => structuredClone(item));
     const snapshot = new Map(this.records);
-    snapshot.set(copy.id, copy);
+    for (const copy of copies) snapshot.set(copy.id, copy);
     // Publish memory only after successful disk replacement. Failed writes are atomic too.
     this.persistence?.save([...snapshot.values()]);
-    this.records.set(copy.id, copy);
-    this.enqueue(copy);
+    for (const copy of copies) this.records.set(copy.id, copy);
+    if (!this.database) return;
+    for (const copy of copies) this.dirty.set(copy.id, structuredClone(copy));
+    if (copies.length > 1) {
+      // Overlapping pending groups become one.
+      const group = new Set(copies.flatMap(copy => [copy.id, ...(this.dirtyGroups.get(copy.id) ?? [])]));
+      for (const id of group) if (this.dirty.has(id)) this.dirtyGroups.set(id, group);
+    }
+    void this.flush();
   }
   /**
    * Replace everything with the immutable seed. Durable storage is rewritten first,
@@ -231,6 +251,7 @@ export class ComplaintStore {
       this.persistence?.save(seed);
       await this.database?.replaceAll(seed);
       this.dirty.clear();
+      this.dirtyGroups.clear();
       if (this.retryTimer) clearTimeout(this.retryTimer);
       this.retryTimer = null;
       this.writeError = null;

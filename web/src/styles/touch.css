@@ -1,0 +1,43 @@
+/* #352: на телефоне (320–414 px и до 720 px) цель нажатия не меньше 44×44 px. Только размеры и переносы. */
+@media (max-width: 720px) {
+  .app-shell :is(button, select, input:not([type="checkbox"]):not([type="radio"]), summary),
+  .login-language button { min-height: 44px; }
+  .app-shell :is(.app-header, .workspace-sidebar) :is(button, select, nav a),
+  .login-language button { min-height: 44px; min-width: 44px; }
+  /* Одиночные ссылки (не внутри строки текста). */
+  .app-shell :is(.demo-controls, .actions, .feedback-return, .item-header, .queue-record, .dashboard-panel > p, .improvements-teaser > p) > a,
+  .app-shell a.complaint-number,
+  .app-shell :is(.overdue-list a, .routing-rules p > a, .metric-card > a:not(.metric-card-link), .summary-table-panel li a, .problem-list p a),
+  .app-shell main > section > p > a:only-child,
+  .app-shell main > section > a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+  .app-shell .leaflet-container .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+}
+
+/* #352: таблицы дашборда и сводки помещаются на 320–414 px: меньше отступы, длинные слова переносятся. */
+@media (max-width: 480px) {
+  .app-shell :is(.impact-panel, .dashboard-table, .summary-table-panel) :is(th, td) { padding: 6px 2px; font-size: 12px; overflow-wrap: anywhere; hyphens: auto; }
+}
+
+/* #352: проверка правила маршрутизации — список категорий не шире экрана. */
+@media (max-width: 720px) {
+  .app-shell .route-check { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .app-shell .route-check select { width: 100%; min-width: 0; }
+}
+
+/* #352: длинные слова и номера (например, в названии общей проблемы) переносятся. */
+@media (max-width: 720px) {
+  .app-shell main :is(h1, h2, h3, p, li, dd, strong, label) { overflow-wrap: anywhere; }
+  .app-shell .problem-list li { min-width: 0; }
+}
+
+/* #352: три кнопки языка по 44 px не помещаются в прежний ряд: метка «Имитация» уходит в ряд с названием. */
+@media (max-width: 480px) {
+  .app-shell .app-header { grid-template-columns: minmax(0, 1fr) auto; }
+  .app-shell .app-header > .brand { grid-row: 1; grid-column: 1; padding-inline-end: 0; }
+  .app-shell .app-header > .imitation-badge { grid-row: 1; grid-column: 2; justify-self: start; align-self: center; }
+}
+/* На самых узких экранах название занимает всю первую строку, а метка переходит в третью. */
+@media (max-width: 360px) {
+  .app-shell .app-header > .brand { grid-column: 1 / -1; margin-inline-end: 52px; }
+  .app-shell .app-header > .imitation-badge { grid-row: 3; grid-column: 1 / -1; }
+}

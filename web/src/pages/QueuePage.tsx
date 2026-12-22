@@ -12,6 +12,7 @@ import { dateLabel, Loading, LoadError, StatusBadge, statusLabels } from '../fea
 import type { Complaint } from '../features/complaint';
 import { ImitationBadge } from '../features/demo';
 import { PageCompletionSignal } from '../features/CompletionSignal';
+import { QueueMergeHint } from '../features/sharedProblems';
 import '../styles/feedback-layout.css';
 
 type Query = NonNullable<paths['/complaints']['get']['parameters']['query']>;
@@ -182,6 +183,17 @@ export default function QueuePage() {
   const loadTotal = useCallback(async () => requireData((await api.GET('/complaints', { params: { query: { limit: 1, offset: 0 } } })).data).total, [api]);
   const overall = useResource(loadTotal);
 
+  // #363: после объединения перечитываем список, иначе подсказка и карточки показывали бы старые данные.
+  const [merged, setMerged] = useState('');
+  useEffect(() => setMerged(''), [urlKey]);
+  function onMerged(message?: string) {
+    setMerged(message ?? '');
+    // Форма объединения исчезает вместе с подсказкой: фокус переносим на заголовок.
+    heading.current?.focus();
+    setPolled(undefined);
+    result.reload();
+  }
+
   function apply(event: FormEvent) {
     event.preventDefault();
     if (filters.dueAfter && filters.dueBefore && filters.dueAfter > filters.dueBefore) {
@@ -267,17 +279,21 @@ export default function QueuePage() {
       {filterError && <p id="filter-error" role="alert" className="field-error">{t(filterError)}</p>}
       <div className="actions"><button className="primary-button" type="submit">{t("Применить фильтры")}</button><button type="button" onClick={reset}>{t("Сбросить")}</button></div>
     </form>}
+    {/* aria-live без role="status": пустой контейнер не путается с индикаторами загрузки. */}
+    <p aria-live="polite" aria-atomic="true" className="queue-merged">{merged}</p>
     {(result.loading || stale) && <Loading label={t("Загрузка очереди…")} />}
     {result.error && <LoadError message={result.error} retry={result.reload} retryAfter={result.retryAfter} />}
     {shown && !stale && <><p className="muted queue-counter" aria-live="polite"><span>{t("Найдено:")} {number.format(shown.total)}</span>{overall.data !== undefined && <> <span>{t("из")} {number.format(overall.data)}</span></>}{applied.statusGroup && <span> · {t("Только открытые")}</span>}</p>
       <PageCompletionSignal items={shown.items} />
+      <QueueMergeHint items={shown.items} onUpdated={onMerged} linkState={{ queueSearch: urlKey }}
+        categoryName={item => referenceLabel(locale, 'category', item.categoryId, reference.data?.categories.find(category => category.id === item.categoryId)?.name ?? item.categoryId)} />
       {shown.items.length === 0 ? <div className="empty-state"><p>{applied.q ? t('По запросу «{query}» обращений нет.', { query: applied.q }) : t("По выбранным фильтрам обращений нет.")}</p><p className="muted">{t("Измените условия или нажмите «Сбросить фильтры», чтобы увидеть всю очередь.")}</p><div className="actions"><button type="button" onClick={() => { reset(); heading.current?.focus(); }}>{t("Сбросить фильтры")}</button>{applied.q && <button type="button" onClick={clearSearch}>{t("Сбросить поиск")}</button>}</div></div> : <>
         <div className="queue-list-header" aria-hidden="true"><span>{t("Обращение")}</span><span>{t("Статус")}</span><span>{t("Ответственный")}</span><span>{t("Срок")}</span></div>
         <ul className="complaint-list queue-list">{shown.items.map(item => <li className={item.id === lastId ? "complaint-item is-last-opened" : "complaint-item"} key={item.id}>
           <div className="queue-record">
             <Link className="complaint-number" to={`/queue/${item.id}`} state={{ queueSearch: urlKey }}>{item.number}</Link>
             {item.simulated && <ImitationBadge hint={t("создано демо-симулятором")} />}
-            <EscalationBadge level={item.escalationLevel} />
+            {' '}<EscalationBadge level={item.escalationLevel} />
             <p className="item-description">{item.description}</p>
           </div>
           <div className="queue-status"><StatusBadge status={item.status} /></div>

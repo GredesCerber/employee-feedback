@@ -69,7 +69,7 @@ export default function ComplaintPage() {
   const back = role === 'manager' ? { pathname: '/queue', search: typeof queueSearch === 'string' ? queueSearch : '' } : '/my';
   const hasManagerActions = role === 'manager' && item && !['implemented', 'rejected', 'closed'].includes(item.status);
   return <section className="section complaint-detail"><Link to={back}>{role === 'manager' ? t("К очереди") : t("К моим обращениям")}</Link>
-    <p className={notice ? 'muted' : 'visually-hidden'} aria-live="polite">{notice}</p>
+    <p className={notice ? 'muted' : 'visually-hidden'} aria-live="polite">{notice && t(notice)}</p>
     {result.loading && <><h1>{t("Обращение")}</h1><Loading label={t("Загрузка обращения…")} /></>}
     {result.error && <><h1>{t("Обращение недоступно")}</h1><LoadError message={result.error} retry={result.reload} retryAfter={result.retryAfter} /></>}
     {item && <>

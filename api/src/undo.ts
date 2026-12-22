@@ -14,7 +14,9 @@ export function undoWindowMs(): number {
 }
 
 type Before = Pick<Complaint, 'status' | 'assignee' | 'routing' | 'firstResponseAt' | 'dueAt' | 'nextAction'>;
-interface Entry { actorId: string; at: number; before: Before }
+/** A complaint of the same shared problem changed together with the action: its state before and history length after. */
+export interface LinkedChange { id: string; before: Before; historyLength: number }
+interface Entry { actorId: string; at: number; before: Before; linked: LinkedChange[] }
 /** Per complaint: stack of undoable actions and the history length right after the last tracked write. */
 interface State { entries: Entry[]; expectedLength: number }
 
@@ -31,13 +33,15 @@ export function snapshot(item: Complaint): Before {
  * Remember an eligible manager action (status change or assignment) that has just been saved.
  * `before` is the snapshot and `lengthBefore` the history length taken before the mutation.
  * If anything else (comment, decision, other write) happened since the last tracked write, older entries are dropped.
+ * A change that also moved linked complaints is undone for all of them at once and only one level deep.
  */
-export function recordAction(app: FastifyInstance, item: Complaint, actor: User, before: Before, lengthBefore: number): void {
+export function recordAction(app: FastifyInstance, item: Complaint, actor: User, before: Before, lengthBefore: number,
+  linked: LinkedChange[] = []): void {
   let map = states.get(app.store);
   if (!map) { map = new Map(); states.set(app.store, map); }
   let state = map.get(item.id);
-  if (!state || state.expectedLength !== lengthBefore) { state = { entries: [], expectedLength: 0 }; map.set(item.id, state); }
-  state.entries.push({ actorId: actor.id, at: Date.parse(item.updatedAt), before });
+  if (!state || linked.length > 0 || state.expectedLength !== lengthBefore) { state = { entries: [], expectedLength: 0 }; map.set(item.id, state); }
+  state.entries.push({ actorId: actor.id, at: Date.parse(item.updatedAt), before, linked });
   state.expectedLength = item.history.length;
 }
 
@@ -46,6 +50,8 @@ function topEntry(app: FastifyInstance, item: Complaint, user: User): Entry | nu
   const entry = state?.entries.at(-1);
   if (!state || !entry || state.expectedLength !== item.history.length) return null;
   if (entry.actorId !== user.id || terminalStatuses.includes(item.status)) return null;
+  // All or nothing: a linked complaint that changed since then blocks the undo of the whole group.
+  if (entry.linked.some(change => app.store.get(change.id)?.history.length !== change.historyLength)) return null;
   return entry;
 }
 
@@ -69,13 +75,19 @@ export function registerUndo(app: FastifyInstance) {
     const nowMs = Date.now();
     if (nowMs >= entry.at + undoWindowMs()) throw new ApiError(409, 'UNDO_EXPIRED', 'Время отмены действия истекло.');
     const now = new Date(Math.max(nowMs, Date.parse(item.updatedAt))).toISOString();
-    const previousStatus = item.status;
-    Object.assign(item, structuredClone(entry.before));
-    item.updatedAt = now;
-    item.history.push({ id: `${item.id}-event-${String(item.history.length + 1).padStart(6, '0')}`,
-      kind: 'undone', actor: user, createdAt: now, fromStatus: previousStatus, toStatus: item.status,
-      text: 'Руководитель отменил последнее действие.', simulated: isSimulated(request) });
-    app.store.save(item);
+    const restore = (target: Complaint, before: Before, at: string) => {
+      const previousStatus = target.status;
+      Object.assign(target, structuredClone(before));
+      target.updatedAt = at;
+      target.history.push({ id: `${target.id}-event-${String(target.history.length + 1).padStart(6, '0')}`,
+        kind: 'undone', actor: user, createdAt: at, fromStatus: previousStatus, toStatus: target.status,
+        text: 'Руководитель отменил последнее действие.', simulated: isSimulated(request) });
+      return target;
+    };
+    app.store.saveMany([restore(item, entry.before, now), ...entry.linked.map(change => {
+      const other = app.store.get(change.id)!;
+      return restore(other, change.before, new Date(Math.max(nowMs, Date.parse(other.updatedAt))).toISOString());
+    })]);
     const state = stateOf(app, item.id)!;
     state.entries.pop();
     state.expectedLength = item.history.length;

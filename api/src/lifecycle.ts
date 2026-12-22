@@ -3,6 +3,7 @@ import type { Comment, Complaint, Decision, HistoryEvent, Status, User } from '.
 import { terminalStatuses } from './model.js';
 import { ApiError, contract, identity, queryParameters, validateBody, isSimulated, visibleComplaint } from './http.js';
 import { presentFor, recordAction, snapshot } from './undo.js';
+import type { LinkedChange } from './undo.js';
 
 const transitions = contract['x-status-transitions'] as Record<Status, Status[]>;
 function conflict(message: string): never { throw new ApiError(409, 'INVALID_TRANSITION', message); }
@@ -42,8 +43,10 @@ export function registerLifecycle(app: FastifyInstance) {
     item.status = body.status;
     appendHistory(item, user, now, 'status_changed', 'Руководитель изменил статус.', previous, item.status, isSimulated(request));
     update(item, user, now);
-    app.store.save(item);
-    recordAction(app, item, user, before, lengthBefore);
+    const group = item.problem ? propagateStatus(app, item, user, body.status, now, isSimulated(request)) : [];
+    app.store.saveMany([item, ...group.map(change => change.item)]);
+    const linked: LinkedChange[] = group.map(change => ({ id: change.item.id, before: change.before, historyLength: change.item.history.length }));
+    recordAction(app, item, user, before, lengthBefore, linked);
     return presentFor(app, item, user);
   });
 
@@ -93,21 +96,57 @@ export function registerLifecycle(app: FastifyInstance) {
     item.closedAt = now;
     appendHistory(item, user, now, 'decided', item.decision.explanation, previous, item.status, isSimulated(request));
     update(item, user, now);
-    app.store.save(item);
-    if (item.problem && (body.outcome === 'implemented' || body.outcome === 'rejected')) propagateDecision(app, item, user, now, isSimulated(request));
+    const group = item.problem ? propagateDecision(app, item, user, now, isSimulated(request)) : [];
+    app.store.saveMany([item, ...group]);
     return reply.code(201).send(presentFor(app, item, user));
   });
 }
 
-/** Shared problem: the same implemented or rejected decision applies to the other open complaints linked to it. */
-function propagateDecision(app: FastifyInstance, source: Complaint, user: User, now: string, simulated: boolean) {
+/**
+ * Other open complaints of the same shared problem. Clarification is a dialogue with one author:
+ * a complaint waiting for it is never overwritten by a change made to another one.
+ */
+function linkedComplaints(app: FastifyInstance, source: Complaint): Complaint[] {
+  return app.store.list().filter(other => other.id !== source.id && other.problem?.id === source.problem!.id
+    && other.status !== 'awaiting_clarification' && !terminalStatuses.includes(other.status));
+}
+
+/** A new complaint starts its review first, so that the following transition is allowed. */
+function startReview(other: Complaint, user: User, now: string, simulated: boolean) {
+  appendHistory(other, user, now, 'status_changed', 'Рассмотрение начато в рамках общей проблемы.', 'new', 'in_review', simulated);
+  other.status = 'in_review';
+}
+
+/**
+ * Shared problem: the status set on one complaint applies to the others, except those already further along.
+ * Returns the changed complaints, not yet saved, with what undo has to restore.
+ */
+function propagateStatus(app: FastifyInstance, source: Complaint, user: User, target: 'in_review' | 'in_progress',
+  now: string, simulated: boolean): { item: Complaint; before: LinkedChange['before'] }[] {
+  const changes: { item: Complaint; before: LinkedChange['before'] }[] = [];
+  for (const other of linkedComplaints(app, source)) {
+    if (target === 'in_review' && other.status === 'in_progress') continue;
+    const before = snapshot(other);
+    if (other.status === 'new' && target === 'in_progress') startReview(other, user, now, simulated);
+    if (other.status !== target) {
+      if (!transitions[other.status].includes(target)) continue;
+      appendHistory(other, user, now, 'status_changed', 'Статус изменён в рамках общей проблемы.', other.status, target, simulated);
+      other.status = target;
+    } else if (before.status === target) continue;
+    update(other, user, now);
+    changes.push({ item: other, before });
+  }
+  return changes;
+}
+
+/** Shared problem: the same final decision applies to the other open complaints linked to it. Returns them, not yet saved. */
+function propagateDecision(app: FastifyInstance, source: Complaint, user: User, now: string, simulated: boolean): Complaint[] {
+  const changed: Complaint[] = [];
   const decision = source.decision!;
-  for (const other of app.store.list()) {
-    if (other.id === source.id || other.problem?.id !== source.problem!.id || terminalStatuses.includes(other.status)) continue;
+  for (const other of linkedComplaints(app, source)) {
     if (!transitions[other.status].includes(decision.outcome)) {
       if (other.status !== 'new') continue;
-      appendHistory(other, user, now, 'status_changed', 'Рассмотрение начато в рамках общей проблемы.', 'new', 'in_review', simulated);
-      other.status = 'in_review';
+      startReview(other, user, now, simulated);
     }
     const previous = other.status;
     other.decision = { outcome: decision.outcome, explanation: decision.explanation, actions: decision.actions, author: user, createdAt: now };
@@ -115,6 +154,7 @@ function propagateDecision(app: FastifyInstance, source: Complaint, user: User, 
     other.closedAt = now;
     appendHistory(other, user, now, 'decided', `${decision.explanation} (Решено в рамках общей проблемы «${source.problem!.title}».)`, previous, other.status, simulated);
     update(other, user, now);
-    app.store.save(other);
+    changed.push(other);
   }
+  return changed;
 }
