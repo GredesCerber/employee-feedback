@@ -33,3 +33,7 @@ form.result-feedback :is(h2, p) { margin: 0; }
 .impact-panel .impact-categories { margin-top: var(--space-3); }
 .impact-categories th[scope="row"] { overflow-wrap: anywhere; }
 .impact-trend { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.queue-merge-hint { margin: var(--space-3) 0; padding: var(--space-3); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md); }
+.queue-merge-hint h2 { margin: 0; font-size: var(--font-size-sm); }
+.queue-merge-hint ul { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; padding: 0; list-style: none; }
+.queue-merge-hint li a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }

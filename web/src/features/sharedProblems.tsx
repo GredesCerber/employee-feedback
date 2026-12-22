@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { referenceLabel, useI18n } from '../i18n';
@@ -13,11 +13,11 @@ type Similar = components['schemas']['SimilarComplaint'];
 const open = (status: string) => !['implemented', 'rejected', 'closed'].includes(status);
 
 /** Руководитель объединяет близкие обращения в одну общую проблему с планом (решение остаётся за человеком). */
-export function MergeIntoProblem({ item, categoryName, onUpdated }: { item: Complaint; categoryName: string; onUpdated: (message?: string) => void }) {
+export function MergeIntoProblem({ item, categoryName, onUpdated, found }: { item: Complaint; categoryName: string; onUpdated: (message?: string) => void; found?: Similar[] }) {
   const { t, locale } = useI18n();
   const { api } = useSession();
   const [expanded, setExpanded] = useState(false);
-  const [candidates, setCandidates] = useState<Similar[] | null>(null);
+  const [candidates, setCandidates] = useState<Similar[] | null>(found ?? null);
   const [selected, setSelected] = useState<string[]>([]);
   const [title, setTitle] = useState(categoryName);
   const [plan, setPlan] = useState('');
@@ -66,6 +66,51 @@ export function MergeIntoProblem({ item, categoryName, onUpdated }: { item: Comp
         <button className="primary-button" type="submit" disabled={busy || cooldown.active} aria-busy={busy}>{t("Объединить")}</button>
       </form>)}
   </details>;
+}
+
+/** Сходство, начиная с которого очередь сама предлагает объединение: ниже него совпадают в основном общие слова. */
+export const MERGE_HINT_MIN_SCORE = 0.25;
+type Group = { seed: Complaint; others: Similar[] };
+
+/**
+ * Подсказка в очереди (#363): открытые обращения страницы сверяются по очереди с тем же поиском похожих,
+ * что и в карточке; показываем первую найденную группу. Объединяет только руководитель.
+ */
+export function QueueMergeHint({ items, categoryName, onUpdated }: { items: Complaint[]; categoryName: (item: Complaint) => string; onUpdated: (message?: string) => void }) {
+  const { t } = useI18n();
+  const { api, role } = useSession();
+  const [group, setGroup] = useState<Group | null>(null);
+  const candidates = items.filter(item => open(item.status) && !item.problem);
+  // Повторный поиск только когда меняется состав открытых обращений, а не на каждый опрос очереди.
+  const key = role === 'manager' ? candidates.map(item => item.id).join(' ') : '';
+  const latest = useRef(candidates);
+  latest.current = candidates;
+  useEffect(() => {
+    setGroup(null);
+    if (!key) return;
+    let active = true;
+    (async () => {
+      const problems = (await api.GET('/problems')).data?.items ?? [];
+      const merged = new Set(problems.flatMap(problem => problem.complaints.map(member => member.id)));
+      for (const seed of latest.current) {
+        if (!active) return;
+        if (merged.has(seed.id)) continue;
+        const result = await api.GET('/complaints/similar', { params: { query: { text: seed.description.slice(0, 5000) } } });
+        const others = (result.data?.items ?? []).filter(other => other.id !== seed.id && open(other.status)
+          && !merged.has(other.id) && other.score >= MERGE_HINT_MIN_SCORE);
+        if (others.length > 0) { if (active) setGroup({ seed, others }); return; }
+      }
+    })().catch(() => { /* подсказка необязательна: очередь работает и без неё */ });
+    return () => { active = false; };
+  }, [api, key]);
+  if (!group || !key.split(' ').includes(group.seed.id)) return null;
+  const links = [group.seed, ...group.others];
+  return <section className="queue-merge-hint" aria-labelledby="queue-merge-title">
+    <h2 id="queue-merge-title">{t("Похожие обращения в очереди")}</h2>
+    <p>{t("Возможно, это одна общая проблема. Это только подсказка: решение принимаете вы.")}</p>
+    <ul>{links.map(item => <li key={item.id}><Link to={`/queue/${encodeURIComponent(item.id)}`}>{item.number}</Link></li>)}</ul>
+    <MergeIntoProblem key={group.seed.id} item={group.seed} found={group.others} categoryName={categoryName(group.seed)} onUpdated={onUpdated} />
+  </section>;
 }
 
 /** Общие проблемы: список для руководителя и администратора. */
