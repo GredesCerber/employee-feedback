@@ -2,7 +2,7 @@
 
 # Employee Feedback for Modus Trade
 
-[![CI](https://github.com/GredesCerber/employee-feedback/actions/workflows/crew.yml/badge.svg)](https://github.com/GredesCerber/employee-feedback/actions/workflows/crew.yml)
+[![CI](https://github.com/GredesCerber/employee-feedback/actions/workflows/ci.yml/badge.svg)](https://github.com/GredesCerber/employee-feedback/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/node-22.12%2B-339933)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 
@@ -101,8 +101,6 @@ docker compose up --build
 
 All environment variables are described in [infra/ENV.md](infra/ENV.md); a template without values is in [.env.example](.env.example). None of them is required for a local demo.
 
-Both ways to run were checked from a fresh clone on Windows 11 with Node.js 22.24 and Docker 29: [infra/readme-validation.md](infra/readme-validation.md).
-
 ## Demo accounts and a 5-minute walkthrough
 
 On the sign-in screen pick a demo role, or press "Sign in with an account". During the demo the role can be switched with the "Demo role" selector in the header.
@@ -126,8 +124,6 @@ Walkthrough:
 4. The manager records a decision or a reasoned rejection (a rejection cannot be saved without a reason); the employee sees the outcome.
 5. The manager searches and filters the queue and finds overdue requests.
 6. The administrator opens the summary and the dashboard.
-
-A detailed script (in Russian): [infra/DEMO.md](infra/DEMO.md).
 
 ## What is real, what is simulated, what is planned
 
@@ -157,7 +153,7 @@ A detailed script (in Russian): [infra/DEMO.md](infra/DEMO.md).
 
 - Corporate sign-in (for example through Bitrix24) and permissions based on the org structure.
 - A normalized PostgreSQL schema and object storage for real files.
-- Email and Bitrix24 notifications; integration with Bitrix24 and 1C. The organizers said these integrations were optional for the hackathon, and there are none in the code. Options are analysed in [docs/research/integrations.md](docs/research/integrations.md) (in Russian).
+- Email and Bitrix24 notifications; integration with Bitrix24 and 1C. The organizers said these integrations were optional for the hackathon, and there are none in the code.
 - Surveys, NPS and customer feedback.
 
 ## Tests
@@ -195,11 +191,11 @@ Browser ──► React frontend (Vite) ──► /api/* ──► Fastify API (
 | Run | `infra/run-demo.mjs`, Docker Compose with nginx, a single-service Dockerfile | `infra/`, `docker-compose.yml` |
 | Tests | acceptance (Node test runner), unit, contract, E2E on Playwright | `tests/`, `api/test/`, `web/tests/` |
 
-More: [docs/architecture.md](docs/architecture.md) and [design/diagrams/](design/diagrams/) (in Russian).
+More: [docs/architecture.md](docs/architecture.md) (in Russian).
 
 ## How it was built
 
-A team of four people and several AI coding agents (Claude Code and Codex) built it during a hackathon. Work was coordinated through GitHub Issues and a small CLI harness, now [agent-crew](https://github.com/GredesCerber/agent-crew): an agent claims an issue, writes acceptance tests from its criteria first, implements, runs the checks and opens a pull request that another agent reviews. The rules are in [AGENTS.md](AGENTS.md).
+A team of four people and several AI coding agents (Claude Code and Codex) built it during a hackathon. Work was coordinated through GitHub Issues and a small CLI harness, now [agent-crew](https://github.com/GredesCerber/agent-crew): an agent claims an issue, writes acceptance tests from its criteria first, implements, runs the checks and opens a pull request that another agent reviews.
 
 | Member (GitHub) | Role |
 |---|---|
@@ -214,8 +210,6 @@ The public stand used during the hackathon has been shut down; the project runs 
 
 Most project documents are in Russian.
 
-- [docs/brief.md](docs/brief.md): the organizers' brief; [docs/brief-analysis.md](docs/brief-analysis.md): its analysis and the demo scenario.
-- [docs/architecture.md](docs/architecture.md): architecture; [docs/dataset.md](docs/dataset.md): synthetic data.
+- [docs/architecture.md](docs/architecture.md): architecture; [docs/access.md](docs/access.md): roles and access rules; [docs/dataset.md](docs/dataset.md): synthetic data.
 - [infra/README.md](infra/README.md): running, Docker, optional self-hosting; [infra/ENV.md](infra/ENV.md): environment variables.
 - [contracts/api.yaml](contracts/api.yaml), [api/README.md](api/README.md), [web/README.md](web/README.md): API and frontend.
-- [docs/STATUS.md](docs/STATUS.md): current state and open questions.

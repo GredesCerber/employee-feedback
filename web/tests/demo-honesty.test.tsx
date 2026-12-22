@@ -6,7 +6,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
-import { ABOUT_ROWS, DEMO_STEPS } from '../src/features/demo';
+import { ABOUT_ROWS } from '../src/features/demo';
 
 // #116 (идея #82): бейджи «Имитация», подсказки шагов демо, страница «О прототипе» (R12).
 const repo = (path: string) => existsSync(resolve(path)) ? resolve(path) : resolve('..', path);
@@ -50,13 +50,6 @@ describe('#116 «Имитация» badges', () => {
 });
 
 describe('#116 demo step hints', () => {
-  it('follows the demo scenario in docs/brief-analysis.md word for word', () => {
-    const table = read('docs/brief-analysis.md').split('## 2.')[0]!;
-    const rows = table.split('\n').filter(line => /^\| [1-6] \|/.test(line)).map(line => line.split('|')[2]!.trim());
-    expect(rows).toHaveLength(6);
-    expect(DEMO_STEPS.map(step => step.action)).toEqual(rows);
-  });
-
   it('shows «Шаг N из 6» with a link to the next step on every screen once enabled', async () => {
     const { user } = open('/submit');
     expect(screen.queryByText(/Шаг \d из 6/)).toBeNull();
@@ -108,23 +101,8 @@ describe('#116 «О прототипе» page', () => {
     }
   });
 
-  it('matches web/concept/prototype-approach.md cell by cell (a divergence fails the test)', () => {
-    const doc = read('web/concept/prototype-approach.md');
-    const lines = doc.split('\n').filter(line => line.startsWith('| ') && !line.startsWith('| Функция') && !line.startsWith('|---'));
-    const fromDoc = ABOUT_ROWS.filter(row => row.source === 'prototype-approach');
-    expect(fromDoc.length).toBeGreaterThanOrEqual(12);
-    for (const row of fromDoc) {
-      const line = lines.find(item => item.split('|')[1]!.trim() === row.feature);
-      expect(line, `в prototype-approach.md нет строки «${row.feature}»`).toBeTruthy();
-      const [, , , done, imitation, plan] = line!.split('|').map(cell => cell.trim());
-      expect(row.done ?? '', row.feature).toBe(done);
-      expect(row.imitation ?? '', row.feature).toBe(imitation);
-      expect(row.plan ?? '', row.feature).toBe(plan);
-    }
-  });
-
   it('keeps the missing anonymous form flag separate from API progress and labels demo sign-in', () => {
-    const access = read('api/concept/access.md');
+    const access = read('docs/access.md');
     expect(access).toMatch(/Анонимная подача/);
     const anonymous = ABOUT_ROWS.find(row => row.source === 'access' && row.feature.startsWith('Анонимная подача'))!;
     expect(anonymous.plan).toMatch(/флажок.*форм/i);
