@@ -43,41 +43,60 @@ test('#413 overdue levels change exactly at 1, 48 and 120 hours', t => {
   assert.deepEqual(escalationEvents(item, start + 121 * HOUR).map(e => [e.level, e.at]), [[1, at(1)], [2, at(48)], [3, at(120)]]);
 });
 
-test('#413 no action for the threshold (default 72 h) escalates to level 2', t => {
+test('#413 no action for the threshold (default 168 h) escalates to level 2', t => {
   env(t, 'ESCALATION_INACTIVITY_H', undefined);
   const item = complaint();
-  assert.equal(levels(item, 71.999), 0);
-  assert.equal(levels(item, 72), 2);
-  assert.deepEqual(escalationEvents(item, start + 200 * HOUR).map(e => [e.level, e.at]), [[2, at(72)]]);
+  assert.equal(levels(item, 167.999), 0);
+  assert.equal(levels(item, 168), 2);
+  assert.deepEqual(escalationEvents(item, start + 500 * HOUR).map(e => [e.level, e.at]), [[2, at(168)]]);
 });
 
-test('#364 ESCALATION_INACTIVITY_H overrides the threshold; junk falls back to 72', t => {
+test('#364 ESCALATION_INACTIVITY_H overrides the threshold; junk falls back to 168', t => {
   env(t, 'ESCALATION_INACTIVITY_H', '5');
   assert.equal(levels(complaint(), 4.9), 0);
   assert.equal(levels(complaint(), 5), 2);
   for (const junk of ['0', '-3', 'abc', '', '1.5']) {
     process.env.ESCALATION_INACTIVITY_H = junk;
-    assert.equal(levels(complaint(), 71), 0, junk);
-    assert.equal(levels(complaint(), 72), 2, junk);
+    assert.equal(levels(complaint(), 167), 0, junk);
+    assert.equal(levels(complaint(), 168), 2, junk);
   }
 });
 
-test('#413 an inactivity crossing survives a later action', t => {
+test('#413 an action ends the inactivity level; the crossing stays in the history', t => {
   env(t, 'ESCALATION_INACTIVITY_H', undefined);
-  const before = escalationEvents(complaint(), start + 80 * HOUR);
-  const acted = complaint({ status: 'in_review', updatedAt: at(80), history: [event(0, 'new'), event(80, 'in_review')] });
-  assert.deepEqual(escalationEvents(acted, start + 90 * HOUR), before);
-  assert.equal(levels(acted, 90), 2);
+  const before = escalationEvents(complaint(), start + 180 * HOUR);
+  assert.equal(levels(complaint(), 180), 2);
+  const actions = {
+    comment: complaint({ updatedAt: at(180), history: [event(0, 'new'), event(180)] }),
+    status: complaint({ status: 'in_review', updatedAt: at(180), history: [event(0, 'new'), event(180, 'in_review')] }),
+  };
+  for (const [name, acted] of Object.entries(actions)) {
+    assert.equal(levels(acted, 181), 0, name);
+    assert.equal(escalationOf(acted, start + 181 * HOUR).reason, null, name);
+    assert.deepEqual(escalationEvents(acted, start + 181 * HOUR), before, name);
+    assert.equal(levels(acted, 180 + 168), 2, `${name}: silent again`);
+  }
+});
+
+test('#413 overdue levels do not drop after an action', t => {
+  env(t, 'ESCALATION_INACTIVITY_H', undefined);
+  for (const [overdue, expected] of [[1, 1], [48, 2], [120, 3]]) {
+    const acted = complaint({ dueAt: at(200 - overdue), updatedAt: at(200), history: [event(0, 'new'), event(200)] });
+    assert.equal(levels(acted, 200), expected, String(overdue));
+  }
+  // Silence on top of a one-hour delay is level 2; acting returns to the overdue level 1.
+  assert.equal(levels(complaint({ dueAt: at(179) }), 180), 2);
+  assert.equal(levels(complaint({ dueAt: at(179), updatedAt: at(180), history: [event(0, 'new'), event(180)] }), 180), 1);
 });
 
 test('#413 activity recorded only in updatedAt or firstResponseAt counts and keeps the crossing stable', t => {
   env(t, 'ESCALATION_INACTIVITY_H', undefined);
   const seeded = complaint({ status: 'in_review', firstResponseAt: at(6), updatedAt: at(6), history: [event(0, 'in_review')] });
-  assert.equal(levels(seeded, 77), 0);
-  const [crossing] = escalationEvents(seeded, start + 80 * HOUR);
-  assert.equal(crossing.at, at(78));
-  const acted = { ...seeded, updatedAt: at(90), history: [...seeded.history, event(90, 'in_progress')] };
-  assert.equal(escalationEvents(acted, start + 91 * HOUR)[0].at, at(78));
+  assert.equal(levels(seeded, 173), 0);
+  const [crossing] = escalationEvents(seeded, start + 180 * HOUR);
+  assert.equal(crossing.at, at(174));
+  const acted = { ...seeded, updatedAt: at(190), history: [...seeded.history, event(190, 'in_progress')] };
+  assert.equal(escalationEvents(acted, start + 191 * HOUR)[0].at, at(174));
 });
 
 test('#413 time spent waiting for the author is not inactivity', t => {
@@ -87,17 +106,17 @@ test('#413 time spent waiting for the author is not inactivity', t => {
   assert.deepEqual(escalationEvents(waiting, start + 500 * HOUR), []);
   const answered = complaint({ status: 'in_review', updatedAt: at(300),
     history: [...waiting.history, event(300), event(300, 'in_review')] });
-  assert.equal(levels(answered, 371), 0);
-  assert.deepEqual(escalationEvents(answered, start + 400 * HOUR).map(e => e.at), [at(372)]);
+  assert.equal(levels(answered, 467), 0);
+  assert.deepEqual(escalationEvents(answered, start + 500 * HOUR).map(e => e.at), [at(468)]);
 });
 
 test('#413 closed requests have level 0 and no crossings after closing', t => {
   env(t, 'ESCALATION_INACTIVITY_H', undefined);
-  const closed = complaint({ status: 'closed', dueAt: at(24), updatedAt: at(80), closedAt: at(80),
-    history: [event(0, 'new'), event(80, 'closed')] });
+  const closed = complaint({ status: 'closed', dueAt: at(24), updatedAt: at(180), closedAt: at(180),
+    history: [event(0, 'new'), event(180, 'closed')] });
   assert.equal(levels(closed, 1000), 0);
   assert.deepEqual(escalationEvents(closed, start + 1000 * HOUR).map(e => [e.level, e.at]),
-    [[1, at(25)], [2, at(72)]]);
+    [[1, at(25)], [2, at(72)], [3, at(144)], [2, at(168)]]);
 });
 
 const req = (app, method, url, payload, user = 'manager-1') => app.inject({ method, url,
@@ -176,7 +195,7 @@ test('#413 managers get one notification per crossing, employees get none', asyn
 });
 
 test('#413 an unassigned escalation reaches every manager; a closed request notifies nobody', async t => {
-  const { app, id } = await stale(t, 100, -100, 'no_rule_demo');
+  const { app, id } = await stale(t, 200, -100, 'no_rule_demo');
   const escalated = async () => (await req(app, 'GET', '/notifications', undefined, 'manager-2')).json()
     .items.filter(entry => entry.complaintId === id && entry.kind === 'escalated');
   assert.equal((await escalated()).length, 1);
@@ -204,6 +223,20 @@ test('#413 a request that is not escalated has no escalation fields', async t =>
   const body = await card(app, id);
   assert.equal('escalationLevel' in body, false);
   assert.equal('escalationReason' in body, false);
+});
+
+test('#413 after an action the card, the count and the history agree', async t => {
+  const { app, id } = await stale(t, 200, -100);
+  const count = async () => (await req(app, 'GET', '/analytics/trends')).json().escalatedCount;
+  const before = await card(app, id);
+  assert.equal(before.escalationLevel, 2);
+  const counted = await count();
+  const commented = await req(app, 'POST', `/complaints/${id}/comments`, { kind: 'comment', text: 'Смотрю.' });
+  assert.equal(commented.statusCode, 201, commented.body);
+  const after = await card(app, id);
+  assert.equal('escalationLevel' in after, false);
+  assert.deepEqual(escalatedEvents(after), escalatedEvents(before));
+  assert.equal(await count(), counted - 1);
 });
 
 test('#413 undo still works on an escalated request', async t => {

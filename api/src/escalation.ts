@@ -9,7 +9,8 @@ export type EscalationLevel = 0 | 1 | 2 | 3;
 export interface EscalationEvent { level: Exclude<EscalationLevel, 0>; reason: string; at: string }
 
 const HOUR = 3_600_000;
-const DEFAULT_INACTIVITY_H = 72;
+/** Seven days, the same as the seed's dueInDays. */
+const DEFAULT_INACTIVITY_H = 168;
 /** Hours after the due date; reasons are translated on the client by exact match. */
 const overdueSteps = [
   { level: 1, hours: 1, reason: 'Срок рассмотрения истёк: напоминание ответственному.' },
@@ -18,7 +19,7 @@ const overdueSteps = [
 ] as const;
 const INACTIVITY_REASON = 'Долго не было действий: эскалация руководителю направления.';
 
-/** Inactivity threshold in milliseconds: env ESCALATION_INACTIVITY_H (positive integer), default 72 hours. */
+/** Inactivity threshold in milliseconds: env ESCALATION_INACTIVITY_H (positive integer), default 168 hours. */
 export function inactivityMs(): number {
   const raw = process.env.ESCALATION_INACTIVITY_H;
   const hours = raw !== undefined && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : DEFAULT_INACTIVITY_H;
@@ -61,14 +62,21 @@ export function escalationEvents(item: Complaint, now = Date.now()): EscalationE
     .map(event => ({ level: event.level, reason: event.reason, at: new Date(event.at).toISOString() }));
 }
 
-/** Current level: the highest crossing of an open request; finished requests are not escalated. */
+/**
+ * Current level of an open request, which an action can lower: the overdue level at `now`, or 2 while the silence
+ * since the last activity has reached the threshold. Past crossings stay in escalationEvents only.
+ */
 export function escalationOf(item: Complaint, now = Date.now()): { level: EscalationLevel; reason: string | null } {
   let level: EscalationLevel = 0;
   let reason: string | null = null;
-  if (!terminalStatuses.includes(item.status)) {
-    for (const event of escalationEvents(item, now)) {
-      if (event.level >= level) ({ level, reason } = event);
-    }
+  if (terminalStatuses.includes(item.status)) return { level, reason };
+  const due = Date.parse(item.dueAt);
+  for (const step of overdueSteps) {
+    if (due + step.hours * HOUR <= now) ({ level, reason } = step);
+  }
+  const last = activity(item).at(-1);
+  if (level < 2 && item.status !== 'awaiting_clarification' && last && now - last.at >= inactivityMs()) {
+    return { level: 2, reason: INACTIVITY_REASON };
   }
   return { level, reason };
 }
