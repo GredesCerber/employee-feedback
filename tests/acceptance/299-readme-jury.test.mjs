@@ -2,7 +2,7 @@
 // Русская версия — README.ru.md (проверяется по разделам), английская — README.md (ссылки, переключатель языка).
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, normalize } from 'node:path';
+import { join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
@@ -76,7 +76,7 @@ test('#299 интеграции 1С и Битрикс24: необязатель�
   assert.match(part, /неизвестн|не известн/i);
 });
 
-test('#299 ссылки и безопасность: нет битых локальных ссылок, localhost как демо, токенов; есть протокол проверки', () => {
+test('#299 ссылки и безопасность: нет битых локальных ссылок, localhost как демо, токенов', () => {
   for (const [, target] of readme.matchAll(/\]\(([^)]+)\)/g)) {
     if (/^(https?:|mailto:|#)/.test(target)) continue;
     const path = normalize(join(root, target.split('#')[0]));
@@ -91,13 +91,6 @@ test('#299 ссылки и безопасность: нет битых лока�
     assert.ok(demo.includes(role), `в первом блоке есть демо-учётка ${role}`);
   }
   assert.doesNotMatch(readme, /sk-ant-|ghp_|github_pat_|@[\w.-]+\.(ru|com)\b/, 'нет токенов и почты');
-  const validation = join(root, 'infra/readme-validation.md');
-  assert.ok(existsSync(validation), 'есть infra/readme-validation.md');
-  const log = readFileSync(validation, 'utf8');
-  assert.match(log, /\b[0-9a-f]{40}\b/, 'записан SHA');
-  assert.match(log, /npm run demo/);
-  assert.match(log, /200/);
-  assert.ok(existsSync(join(dirname(validation), 'screenshots/capture.mjs')), 'скрипт снятия скриншотов в репозитории');
 });
 
 test('#299 английский README: переключатель языка, запуск, демо-логины, живые локальные ссылки и картинки', () => {

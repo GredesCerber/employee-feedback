@@ -219,8 +219,8 @@ test('#123 the author feed works for anonymous complaints and admin is not a fee
   assert.equal((await req(app, 'GET', '/notifications', undefined, 'admin-1')).statusCode, 403);
 });
 
-test('#123 «Ограничения анонимности» are documented in api/concept/access.md', () => {
-  const text = readFileSync(join(root, 'api', 'concept', 'access.md'), 'utf8');
+test('#123 «Ограничения анонимности» are documented in docs/access.md', () => {
+  const text = readFileSync(join(root, 'docs', 'access.md'), 'utf8');
   const match = /^#{2,4}\s+.*Ограничения анонимности.*$/m.exec(text);
   assert.ok(match, 'section heading «Ограничения анонимности» is missing');
   const rest = text.slice(match.index + match[0].length);

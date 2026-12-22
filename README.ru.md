@@ -2,7 +2,7 @@
 
 # Обратная связь сотрудников «Модус Трейд»
 
-[![CI](https://github.com/GredesCerber/employee-feedback/actions/workflows/crew.yml/badge.svg)](https://github.com/GredesCerber/employee-feedback/actions/workflows/crew.yml)
+[![CI](https://github.com/GredesCerber/employee-feedback/actions/workflows/ci.yml/badge.svg)](https://github.com/GredesCerber/employee-feedback/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/node-22.12%2B-339933)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 
@@ -148,8 +148,6 @@ docker compose up --build
 5. Руководитель ищет и фильтрует очередь, находит просроченные.
 6. Администратор открывает сводку и дашборд.
 
-Подробный сценарий и что говорить честно: [infra/DEMO.md](infra/DEMO.md).
-
 ## Что реализовано, что имитация, что в планах
 
 ### Реализовано
@@ -194,7 +192,7 @@ docker compose up --build
 
 В текущей версии реальных интеграций нет: система не обменивается данными ни с Битрикс24, ни с 1С, ключей и адресов этих систем в проекте нет.
 
-Возможный обмен — только план. Например: вход сотрудников через Битрикс24, уведомления ответственным в Битрикс24, передача принятых предложений задачами. Условия такого обмена неизвестны: какие права дадут стороннему приложению в облачном Битрикс24, какие данные можно передавать, нужна ли 1С и в каком объёме. Их нужно согласовать с компанией. Разбор вариантов: [docs/research/integrations.md](docs/research/integrations.md).
+Возможный обмен — только план. Например: вход сотрудников через Битрикс24, уведомления ответственным в Битрикс24, передача принятых предложений задачами. Условия такого обмена неизвестны: какие права дадут стороннему приложению в облачном Битрикс24, какие данные можно передавать, нужна ли 1С и в каком объёме. Их нужно согласовать с компанией.
 
 ## Тесты
 
@@ -233,12 +231,11 @@ npm run test:e2e                               # сам поднимает API �
 
 ## Документы
 
-- [docs/brief.md](docs/brief.md): ТЗ организаторов; [docs/brief-analysis.md](docs/brief-analysis.md): разбор ТЗ и сценарий демо.
-- [docs/architecture.md](docs/architecture.md), [design/diagrams/](design/diagrams/): архитектура и схемы.
+- [docs/architecture.md](docs/architecture.md): архитектура.
+- [docs/access.md](docs/access.md): роли и права доступа.
 - [docs/dataset.md](docs/dataset.md): синтетические данные.
-- [infra/DEMO.md](infra/DEMO.md): сценарий показа; [infra/README.md](infra/README.md): запуск, Docker, развёртывание на своём сервере (по желанию), архив для сдачи; [infra/ENV.md](infra/ENV.md): переменные окружения.
+- [infra/README.md](infra/README.md): запуск, Docker, развёртывание на своём сервере (по желанию); [infra/ENV.md](infra/ENV.md): переменные окружения.
 - [contracts/api.yaml](contracts/api.yaml), [api/README.md](api/README.md), [web/README.md](web/README.md): API и фронтенд.
-- [infra/readme-validation.md](infra/readme-validation.md): как проверялся этот README.
 
 ## Команда
 

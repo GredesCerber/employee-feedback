@@ -74,7 +74,7 @@ test('#96 employee cannot read foreign detail, author data, list counts or filte
 
 test('#96 manager sees every department and unassigned queue as access.md explicitly permits', async t => {
   const app = buildApp(); t.after(() => app.close());
-  const access = readFileSync(new URL('../../api/concept/access.md', import.meta.url), 'utf8');
+  const access = readFileSync(new URL('../../docs/access.md', import.meta.url), 'utf8');
   assert.match(access, /Нет разграничения по подразделениям: руководитель видит все обращения/);
   const headers = { 'x-demo-user': 'manager-1' };
   const list = (await app.inject({ url: '/complaints?limit=100', headers })).json();
