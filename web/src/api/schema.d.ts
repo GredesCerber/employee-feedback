@@ -836,11 +836,11 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        /** @description Append-only timeline. actor=null means automatic routing by the system; every user action records the resolved user. Ordered by createdAt ascending then id ascending; timestamps are server generated UTC. Anonymous-author actions are redacted according to x-anonymity. Undo appends kind=undone without deleting or rewriting prior events. */
+        /** @description Append-only timeline. actor=null means automatic routing by the system; every user action records the resolved user. Ordered by createdAt ascending then id ascending; timestamps are server generated UTC. Anonymous-author actions are redacted according to x-anonymity. Undo appends kind=undone without deleting or rewriting prior events. kind=escalated (actor=null) marks a crossing of escalation level 2 or 3: it is derived on every read from dueAt and the other events, never stored, so changing ESCALATION_INACTIVITY_H also changes past derived events. */
         HistoryEvent: {
             id: string;
             /** @enum {string} */
-            kind: "created" | "assigned" | "status_changed" | "commented" | "decided" | "undone";
+            kind: "created" | "assigned" | "status_changed" | "commented" | "decided" | "undone" | "escalated";
             actor: components["schemas"]["User"] | null | components["schemas"]["AnonymousActor"];
             /** Format: date-time */
             createdAt: string;
@@ -852,6 +852,10 @@ export interface components {
             simulated?: boolean;
         };
         Complaint: {
+            /** @description Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. The higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 after ESCALATION_INACTIVITY_H hours without action, default 72; waiting for clarification does not count). 0 for implemented, rejected and closed. Not stored: changing the variable also changes past derived events. */
+            escalationLevel?: number;
+            /** @description Russian text explaining escalationLevel; null when the level is 0. */
+            escalationReason?: string | null;
             id: string;
             /** @description Unique human-readable registration number; synthetic seed uses A-001..A-020. */
             number: string;
@@ -1026,10 +1030,10 @@ export interface components {
         Notification: {
             id: string;
             /**
-             * @description status_changed: the author's open complaint was taken into review or work by a manager; shown until a decision, which has its own kind, as do clarification transitions. overdue: an open complaint of the manager or without an assignee passed dueAt; createdAt equals dueAt.
+             * @description status_changed: the author's open complaint was taken into review or work by a manager; shown until a decision, which has its own kind, as do clarification transitions. overdue: an open complaint of the manager or without an assignee passed dueAt; createdAt equals dueAt. escalated: one event per escalation crossing of level 2 or 3 of an open complaint, same recipients as overdue, createdAt is the crossing time; derived on read, so changing ESCALATION_INACTIVITY_H also changes past events.
              * @enum {string}
              */
-            kind: "clarification_requested" | "decision_recorded" | "unassigned" | "clarification_received" | "due_soon" | "status_changed" | "overdue";
+            kind: "clarification_requested" | "decision_recorded" | "unassigned" | "clarification_received" | "due_soon" | "status_changed" | "overdue" | "escalated";
             complaintId: string;
             /** @description Unique human-readable registration number; synthetic seed uses A-001..A-020. */
             complaintNumber: string;
@@ -1162,6 +1166,8 @@ export interface components {
         };
         /** @description Minimal manager/admin drill-down data. No author object, name, description, comments or personal identifiers. id identifies the complaint, never its author. */
         OverdueComplaint: {
+            /** @description Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. The higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 after ESCALATION_INACTIVITY_H hours without action, default 72; waiting for clarification does not count). 0 for implemented, rejected and closed. Not stored: changing the variable also changes past derived events. */
+            escalationLevel?: number;
             id: string;
             /** @description Unique human-readable registration number; synthetic seed uses A-001..A-020. */
             number: string;
@@ -1438,6 +1444,8 @@ export interface components {
          *     }
          */
         AnalyticsTrends: {
+            /** @description Optional count of open complaints with escalation level 2 or 3 at generatedAt, overdue or not, after the department filter. See Complaint.escalationLevel. */
+            escalatedCount?: number;
             /** Format: date-time */
             generatedAt: string;
             /** @description Exactly 14 UTC dates ending with the snapshot date, ascending. Counts createdAt within each day up to generatedAt. Include a zero for every empty day, also for a fully empty store. */

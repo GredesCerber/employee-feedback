@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { answerQualityHints, completenessHints } from '../src/features/qualityHints';
-import { escalationLevel, escalatedCount } from '../src/features/escalation';
 
 describe('проверка качества ответа', () => {
   it('молчит на пустом тексте и хвалит развёрнутый ответ', () => {
@@ -22,13 +21,5 @@ describe('помощник полноты обращения', () => {
     expect(completenessHints('Не работает принтер на этаже.', '')).toHaveLength(3);
     expect(completenessHints('Каждую неделю в бухгалтерии не работает принтер на третьем этаже, заявки приходится печатать в другом офисе. Нужно починить.', '')).toEqual([]);
     expect(completenessHints('Не работает принтер на этаже.', 'Заменить картридж')).toHaveLength(2);
-  });
-});
-
-describe('эскалация зависших', () => {
-  it('уровни по часам просрочки', () => {
-    expect([0, 0.5, 1, 47, 48, 119, 120, 500].map(escalationLevel)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
-    expect(escalationLevel(Number.NaN)).toBe(0);
-    expect(escalatedCount([{ overdueHours: 10 }, { overdueHours: 60 }, { overdueHours: 200 }])).toBe(2);
   });
 });

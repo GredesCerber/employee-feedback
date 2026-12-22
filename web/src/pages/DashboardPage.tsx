@@ -93,6 +93,7 @@ export default function DashboardPage() {
   const trends = result.data;
   const totals = trends?.totals;
   const empty = totals?.total === 0;
+  const escalated = trends?.escalatedCount ?? escalatedCount(trends?.overdue ?? []);
   function updateParam(key: string, value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
@@ -160,10 +161,10 @@ export default function DashboardPage() {
                 {role === 'manager' ? <Link to={`/queue/${encodeURIComponent(item.id)}`}>{item.number}</Link> : <span className="overdue-number">{item.number}</span>}
                 <span className="muted">{referenceLabel(locale, 'category', item.categoryId, item.categoryName)}</span>
               </div>
-              <div className="overdue-meta"><EscalationBadge overdueHours={item.overdueHours} />
+              <div className="overdue-meta"><EscalationBadge level={item.escalationLevel} />
                 <span className="overdue-hours"><span className="visually-hidden">{t("просрочено на")} </span>{number.format(Math.round(item.overdueHours))} {t("ч")}</span></div>
             </li>)}</ul>}
-          {escalatedCount(trends.overdue) > 0 && <p role="status" className="escalation-summary"><strong>{t("Требуют эскалации: {count}", { count: number.format(escalatedCount(trends.overdue)) })}</strong> {t("Просрочка больше двух суток: вопрос передаётся руководителю направления, больше пяти суток — администратору.")}</p>}
+          {escalated > 0 && <p role="status" className="escalation-summary"><strong>{t("Требуют эскалации: {count}", { count: number.format(escalated) })}</strong> {t("Просрочка от двух суток или долгое отсутствие действий: вопрос передаётся руководителю направления, просрочка от пяти суток — администратору.")}</p>}
           {role !== 'manager' && trends.overdue.length > 0 && <p className="muted">{t("Карточки открывает руководитель в очереди обращений.")}</p>}
         </CollapsiblePanel>}
         {trends && !empty && <CollapsiblePanel id="dashboard-departments" panelRef={revealPanel} className="dashboard-panel reveal-panel" title={t("По подразделениям")}>

@@ -1,0 +1,211 @@
+// #413 + #364: escalation is derived on read from the due date and history; nothing is stored.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import { buildApp } from '../../api/dist/app.js';
+import { escalationEvents, escalationOf } from '../../api/dist/escalation.js';
+
+const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
+const Ajv = requireApi('ajv/dist/2020.js').default;
+const ajv = new Ajv({ strict: false });
+requireApi('ajv-formats').default(ajv);
+const contract = JSON.parse(readFileSync(new URL('../../contracts/api.yaml', import.meta.url), 'utf8'));
+ajv.addSchema(contract, 'contract');
+function valid(name, value) {
+  const validate = ajv.getSchema(`contract#/components/schemas/${name}`);
+  assert.ok(validate(value), `${name}: ${JSON.stringify(validate.errors)}`);
+}
+
+const HOUR = 3600000;
+const start = Date.parse('2026-11-02T00:00:00Z');
+const iso = ms => new Date(ms).toISOString();
+const at = hours => iso(start + hours * HOUR);
+const event = (hours, toStatus = null) => ({ id: `e-${hours}`, kind: toStatus ? 'status_changed' : 'commented',
+  actor: null, createdAt: at(hours), fromStatus: null, toStatus, text: 'x' });
+/** A complaint created at `start`; far due date unless overridden. */
+const complaint = (changes = {}) => ({ id: 'complaint-x', number: 'A-900', status: 'new', createdAt: at(0), updatedAt: at(0),
+  dueAt: at(10_000), closedAt: null, firstResponseAt: null, history: [event(0, 'new')], ...changes });
+const levels = (item, hours) => escalationOf(item, start + hours * HOUR).level;
+
+function env(t, name, value) {
+  const previous = process.env[name];
+  if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  t.after(() => { if (previous === undefined) delete process.env[name]; else process.env[name] = previous; });
+}
+
+test('#413 overdue levels change exactly at 1, 48 and 120 hours', t => {
+  env(t, 'ESCALATION_INACTIVITY_H', '100000');
+  const item = complaint({ dueAt: at(0) });
+  assert.deepEqual([0, 0.999, 1, 47, 48, 119, 120, 500].map(h => levels(item, h)), [0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.equal(escalationOf(item, start).reason, null);
+  assert.ok(escalationOf(item, start + 48 * HOUR).reason);
+  assert.deepEqual(escalationEvents(item, start + 121 * HOUR).map(e => [e.level, e.at]), [[1, at(1)], [2, at(48)], [3, at(120)]]);
+});
+
+test('#413 no action for the threshold (default 72 h) escalates to level 2', t => {
+  env(t, 'ESCALATION_INACTIVITY_H', undefined);
+  const item = complaint();
+  assert.equal(levels(item, 71.999), 0);
+  assert.equal(levels(item, 72), 2);
+  assert.deepEqual(escalationEvents(item, start + 200 * HOUR).map(e => [e.level, e.at]), [[2, at(72)]]);
+});
+
+test('#364 ESCALATION_INACTIVITY_H overrides the threshold; junk falls back to 72', t => {
+  env(t, 'ESCALATION_INACTIVITY_H', '5');
+  assert.equal(levels(complaint(), 4.9), 0);
+  assert.equal(levels(complaint(), 5), 2);
+  for (const junk of ['0', '-3', 'abc', '', '1.5']) {
+    process.env.ESCALATION_INACTIVITY_H = junk;
+    assert.equal(levels(complaint(), 71), 0, junk);
+    assert.equal(levels(complaint(), 72), 2, junk);
+  }
+});
+
+test('#413 an inactivity crossing survives a later action', t => {
+  env(t, 'ESCALATION_INACTIVITY_H', undefined);
+  const before = escalationEvents(complaint(), start + 80 * HOUR);
+  const acted = complaint({ status: 'in_review', updatedAt: at(80), history: [event(0, 'new'), event(80, 'in_review')] });
+  assert.deepEqual(escalationEvents(acted, start + 90 * HOUR), before);
+  assert.equal(levels(acted, 90), 2);
+});
+
+test('#413 activity recorded only in updatedAt or firstResponseAt counts and keeps the crossing stable', t => {
+  env(t, 'ESCALATION_INACTIVITY_H', undefined);
+  const seeded = complaint({ status: 'in_review', firstResponseAt: at(6), updatedAt: at(6), history: [event(0, 'in_review')] });
+  assert.equal(levels(seeded, 77), 0);
+  const [crossing] = escalationEvents(seeded, start + 80 * HOUR);
+  assert.equal(crossing.at, at(78));
+  const acted = { ...seeded, updatedAt: at(90), history: [...seeded.history, event(90, 'in_progress')] };
+  assert.equal(escalationEvents(acted, start + 91 * HOUR)[0].at, at(78));
+});
+
+test('#413 time spent waiting for the author is not inactivity', t => {
+  env(t, 'ESCALATION_INACTIVITY_H', undefined);
+  const waiting = complaint({ status: 'awaiting_clarification', updatedAt: at(1),
+    history: [event(0, 'new'), event(1), event(1, 'awaiting_clarification')] });
+  assert.deepEqual(escalationEvents(waiting, start + 500 * HOUR), []);
+  const answered = complaint({ status: 'in_review', updatedAt: at(300),
+    history: [...waiting.history, event(300), event(300, 'in_review')] });
+  assert.equal(levels(answered, 371), 0);
+  assert.deepEqual(escalationEvents(answered, start + 400 * HOUR).map(e => e.at), [at(372)]);
+});
+
+test('#413 closed requests have level 0 and no crossings after closing', t => {
+  env(t, 'ESCALATION_INACTIVITY_H', undefined);
+  const closed = complaint({ status: 'closed', dueAt: at(24), updatedAt: at(80), closedAt: at(80),
+    history: [event(0, 'new'), event(80, 'closed')] });
+  assert.equal(levels(closed, 1000), 0);
+  assert.deepEqual(escalationEvents(closed, start + 1000 * HOUR).map(e => [e.level, e.at]),
+    [[1, at(25)], [2, at(72)]]);
+});
+
+const req = (app, method, url, payload, user = 'manager-1') => app.inject({ method, url,
+  headers: { 'x-demo-user': user }, ...(payload === undefined ? {} : { payload }) });
+/** An app with one request that is `ageHours` old, untouched, and overdue by `overdueHours`. */
+async function stale(t, ageHours, overdueHours, categoryId = 'cross_department') {
+  env(t, 'ESCALATION_INACTIVITY_H', undefined);
+  env(t, 'PERSIST_FILE', undefined);
+  const app = buildApp();
+  t.after(() => app.close());
+  const created = await req(app, 'POST', '/complaints', { type: 'problem', categoryId, description: 'Проверка эскалации.' }, 'employee-1');
+  assert.equal(created.statusCode, 201, created.body);
+  const item = app.store.get(created.json().id);
+  const then = iso(Date.now() - ageHours * HOUR);
+  Object.assign(item, { createdAt: then, updatedAt: then, dueAt: iso(Date.now() - overdueHours * HOUR),
+    history: item.history.map(entry => ({ ...entry, createdAt: then })) });
+  app.store.save(item);
+  return { app, id: item.id };
+}
+const card = async (app, id, user = 'manager-1') => {
+  const response = await req(app, 'GET', `/complaints/${id}`, undefined, user);
+  assert.equal(response.statusCode, 200, response.body);
+  const body = response.json();
+  valid('Complaint', body);
+  return body;
+};
+const escalatedEvents = body => body.history.filter(entry => entry.kind === 'escalated');
+
+test('#413 the API returns the level and merged history events without storing them', async t => {
+  const { app, id } = await stale(t, 200, 50);
+  const stored = structuredClone(app.store.list());
+  const body = await card(app, id);
+  assert.equal(body.escalationLevel, 2);
+  assert.ok(body.escalationReason);
+  const events = escalatedEvents(body);
+  assert.equal(events.length, 2);
+  for (const entry of events) {
+    assert.match(entry.id, new RegExp(`^${id}-escalation-2-\\d+$`));
+    assert.equal(entry.actor, null);
+    assert.equal(entry.simulated, false);
+  }
+  assert.equal(new Set(body.history.map(entry => entry.id)).size, body.history.length);
+  const times = body.history.map(entry => Date.parse(entry.createdAt));
+  assert.deepEqual(times, [...times].sort((a, b) => a - b));
+  assert.deepEqual(escalatedEvents(await card(app, id)), events);
+  assert.deepEqual(escalatedEvents(await card(app, id, 'employee-1')), events);
+  const list = (await req(app, 'GET', '/complaints?limit=100')).json();
+  valid('ComplaintList', list);
+  assert.equal(list.items.find(item => item.id === id).escalationLevel, 2);
+  await req(app, 'GET', '/notifications');
+  await req(app, 'GET', '/analytics/trends');
+  await req(app, 'GET', '/summary', undefined, 'admin-1');
+  assert.deepEqual(app.store.list(), stored);
+});
+
+test('#413 managers get one notification per crossing, employees get none', async t => {
+  const { app, id } = await stale(t, 200, 130);
+  const feed = async user => {
+    const body = (await req(app, 'GET', '/notifications', undefined, user)).json();
+    valid('NotificationList', body);
+    return body.items.filter(entry => entry.complaintId === id && entry.kind === 'escalated');
+  };
+  const events = await feed('manager-1');
+  const history = escalatedEvents(await card(app, id));
+  assert.equal(events.length, history.length);
+  assert.deepEqual(events.map(e => e.createdAt).sort(), history.map(e => e.createdAt).sort());
+  assert.equal(new Set(events.map(e => e.id)).size, 3);
+  for (const entry of events) {
+    assert.equal(entry.simulated, true);
+    assert.equal(entry.disclaimer, 'Имитация: в промышленной версии email / Битрикс24');
+    assert.equal(entry.href, `/queue/${id}`);
+  }
+  assert.deepEqual(await feed('manager-1'), events);
+  assert.deepEqual(await feed('manager-2'), [], 'assigned to another manager');
+  assert.deepEqual(await feed('employee-1'), []);
+});
+
+test('#413 an unassigned escalation reaches every manager; a closed request notifies nobody', async t => {
+  const { app, id } = await stale(t, 100, -100, 'no_rule_demo');
+  const escalated = async () => (await req(app, 'GET', '/notifications', undefined, 'manager-2')).json()
+    .items.filter(entry => entry.complaintId === id && entry.kind === 'escalated');
+  assert.equal((await escalated()).length, 1);
+  assert.equal((await req(app, 'PATCH', `/complaints/${id}/status`, { status: 'in_review' })).statusCode, 200);
+  const decided = await req(app, 'POST', `/complaints/${id}/decision`, { outcome: 'closed', explanation: 'Решено.' });
+  assert.equal(decided.statusCode, 201, decided.body);
+  assert.equal(decided.json().escalationLevel, 0);
+  assert.equal(escalatedEvents(decided.json()).length, 1, 'the history keeps the crossing');
+  assert.deepEqual(await escalated(), []);
+});
+
+test('#364 the dashboard snapshot counts escalated requests and carries the level', async t => {
+  const { app, id } = await stale(t, 200, 50);
+  const all = (await req(app, 'GET', '/complaints?limit=100')).json().items;
+  const trends = (await req(app, 'GET', '/analytics/trends')).json();
+  valid('AnalyticsTrends', trends);
+  assert.equal(trends.escalatedCount, all.filter(item => item.escalationLevel >= 2).length);
+  assert.ok(trends.escalatedCount >= 1);
+  assert.equal('escalatedCount' in trends.totals, false);
+  assert.equal(trends.overdue.find(row => row.id === id).escalationLevel, 2);
+});
+
+test('#413 undo still works on an escalated request', async t => {
+  const { app, id } = await stale(t, 200, 50);
+  const changed = await req(app, 'PATCH', `/complaints/${id}/status`, { status: 'in_review' });
+  assert.equal(changed.statusCode, 200, changed.body);
+  assert.equal(changed.json().canUndo, true);
+  const undone = await req(app, 'POST', `/complaints/${id}/undo`);
+  assert.equal(undone.statusCode, 200, undone.body);
+  assert.equal(undone.json().status, 'new');
+  assert.equal(app.store.get(id).history.filter(entry => entry.kind === 'escalated').length, 0);
+});

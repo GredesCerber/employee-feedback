@@ -52,7 +52,8 @@ export function buildAdviceContext(view: ComplaintView, viewer: User, references
     problem: view.problem ? { title: view.problem.title, plan: view.problem.plan } : null,
     comments: view.comments.slice(-MAX_COMMENTS).map(comment => ({
       from: who(comment.author, viewer, view.author), kind: comment.kind, text: cut(comment.text), at: comment.createdAt })),
-    history: view.history.slice(-MAX_HISTORY).map(event => ({
+    // Derived escalation events repeat the due date; the model gets the stored history only.
+    history: view.history.filter(event => event.kind !== 'escalated').slice(-MAX_HISTORY).map(event => ({
       kind: event.kind, from: who(event.actor, viewer, view.author), fromStatus: event.fromStatus, toStatus: event.toStatus,
       text: cut(event.text), at: event.createdAt })),
     decision: view.decision ? { outcome: view.decision.outcome, explanation: cut(view.decision.explanation), actions: view.decision.actions } : null,

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Complaint, Status, User } from './model.js';
 import { terminalStatuses } from './model.js';
 import { contract, identity, invalid, queryParameters } from './http.js';
+import { escalationEvents } from './escalation.js';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { fullFormats } from 'ajv-formats/dist/formats.js';
 
@@ -12,7 +13,7 @@ const sinceValidator = new Ajv2020({ strict: false, formats: fullFormats }).comp
     .find(parameter => parameter.name === 'since')!.schema);
 
 type Kind = 'clarification_requested' | 'decision_recorded' | 'unassigned' | 'clarification_received' | 'due_soon'
-  | 'status_changed' | 'overdue';
+  | 'status_changed' | 'overdue' | 'escalated';
 interface Event { id: string; kind: Kind; complaintId: string; complaintNumber: string; createdAt: string;
   message: string; href: string; simulated: true; disclaimer: string }
 
@@ -70,6 +71,14 @@ function eventsFor(user: User, items: Complaint[], now: number): Event[] {
       events.push({ ...base(item), id: `overdue-${safeId(item.id)}-${Date.parse(item.dueAt)}`, kind: 'overdue',
         createdAt: new Date(Date.parse(item.dueAt)).toISOString(),
         message: `Срок рассмотрения обращения ${item.number} истёк.` });
+    }
+    if (open && (mine || !item.assignee)) {
+      for (const crossing of escalationEvents(item, now).filter(entry => entry.level >= 2)) {
+        events.push({ ...base(item), id: `escalated-${crossing.level}-${safeId(item.id)}-${Date.parse(crossing.at)}`,
+          kind: 'escalated', createdAt: crossing.at, message: crossing.level === 3
+            ? `Обращение ${item.number} эскалировано администратору.`
+            : `Обращение ${item.number} эскалировано руководителю направления.` });
+      }
     }
   }
   return events;

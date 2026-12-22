@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { fullFormats } from 'ajv-formats/dist/formats.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { Complaint, ComplaintView, Role, User } from './model.js';
+import type { Complaint, ComplaintView, HistoryEvent, Role, User } from './model.js';
 import { terminalStatuses } from './model.js';
+import { escalationEvents, escalationOf } from './escalation.js';
 
 export const contract = JSON.parse(readFileSync(new URL('../../contracts/api.yaml', import.meta.url), 'utf8'));
 const ajv = new Ajv2020({ strict: false, allErrors: true, formats: fullFormats });
@@ -92,8 +93,9 @@ export function isSimulated(request: FastifyRequest): boolean {
 }
 /** Redact only response views; the stored author remains available for access checks. */
 export function present(item: Complaint, now = Date.now(), viewer?: User): ComplaintView {
-  const history = item.history.map(event => ({ ...event, simulated: event.simulated ?? false }));
-  const view = { ...item, simulated: item.simulated ?? false, history,
+  const history = withEscalations(item, item.history.map(event => ({ ...event, simulated: event.simulated ?? false })), now);
+  const { level: escalationLevel, reason: escalationReason } = escalationOf(item, now);
+  const view = { ...item, simulated: item.simulated ?? false, history, escalationLevel, escalationReason,
     overdue: !terminalStatuses.includes(item.status) && Date.parse(item.dueAt) < now };
   if (!item.anonymous || viewer?.id === item.author.id) return view;
   return { ...view, author: { name: 'Аноним' },
@@ -102,6 +104,18 @@ export function present(item: Complaint, now = Date.now(), viewer?: User): Compl
     history: history.map(event => ({ ...event,
       actor: event.actor?.id === item.author.id ? { name: 'Автор (аноним)' as const } : event.actor })),
   };
+}
+/** Adds derived escalation events (level 2 and up) by time; stored events keep their order. */
+function withEscalations(item: Complaint, history: HistoryEvent[], now: number): HistoryEvent[] {
+  const merged = [...history];
+  for (const event of escalationEvents(item, now).filter(entry => entry.level >= 2)) {
+    const at = Date.parse(event.at);
+    const later = merged.findIndex(entry => Date.parse(entry.createdAt) > at);
+    merged.splice(later === -1 ? merged.length : later, 0, {
+      id: `${item.id}-escalation-${event.level}-${at}`, kind: 'escalated', actor: null, createdAt: event.at,
+      fromStatus: null, toStatus: null, text: event.reason, simulated: false });
+  }
+  return merged;
 }
 export function queryParameters(request: FastifyRequest, allowed: string[]): URLSearchParams {
   const params = new URL(request.url, 'http://localhost').searchParams;

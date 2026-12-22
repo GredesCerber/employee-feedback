@@ -120,6 +120,14 @@ describe('#152 manager dashboard', () => {
     expect(within(list).getByText(/48\s*ч/)).toBeTruthy();
   });
 
+  it('takes the escalation level and count from the API (#413)', async () => {
+    data = { ...structuredClone(seeded), escalatedCount: 3, overdue: [{ ...seeded.overdue[0]!, escalationLevel: 3 }] };
+    await openDashboard();
+    const list = await screen.findByRole('list', { name: 'Просроченные обращения' });
+    expect(within(list).getByText('Эскалация: администратор')).toBeTruthy();
+    expect(screen.getByText('Требуют эскалации: 3')).toBeTruthy();
+  });
+
   it('shows a readable empty state without charts or console errors', async () => {
     data = structuredClone(empty);
     const errors = vi.spyOn(console, 'error');
