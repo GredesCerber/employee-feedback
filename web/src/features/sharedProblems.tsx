@@ -144,7 +144,7 @@ export function ProblemsPanel() {
   const result = useResource(load);
   return <section className="dashboard-panel problems-panel" aria-labelledby="problems-title">
     <h2 id="problems-title">{t("Общие проблемы")}</h2>
-    <p className="muted">{t("Несколько обращений об одном: решение по одному применяется ко всем открытым.")}</p>
+    <p className="muted">{t("Несколько обращений об одном: статусы «На рассмотрении», «В работе» и решение по одному применяются ко всем открытым, кроме ожидающих уточнения.")}</p>
     {result.loading && <Loading label={t("Загрузка общих проблем…")} />}
     {result.error && <LoadError message={result.error} retry={result.reload} retryAfter={result.retryAfter} />}
     {Array.isArray(result.data?.items) && (result.data.items.length === 0 ? <p>{t("Общих проблем пока нет. Объединить обращения можно в карточке руководителя.")}</p>

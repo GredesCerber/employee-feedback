@@ -115,3 +115,25 @@ test('undo is refused as a whole once a linked request has changed', async t => 
   assert.equal((await undo(app, ids[0])).statusCode, 409);
   assert.deepEqual(await statuses(app, ids), ['in_review', 'awaiting_clarification', 'in_review']);
 });
+
+test('derived escalation events do not take part in the group change or its undo', async t => {
+  const { app, ids } = await setup(t, 3);
+  const then = new Date(Date.now() - 400 * 3600000).toISOString();
+  for (const id of ids) {
+    const item = app.store.get(id);
+    Object.assign(item, { createdAt: then, updatedAt: then, dueAt: new Date(Date.now() - 60 * 3600000).toISOString(),
+      history: item.history.map(event => ({ ...event, createdAt: then })) });
+    app.store.save(item);
+  }
+  const escalated = card => card.history.filter(event => event.kind === 'escalated').length;
+  const before = await get(app, ids[1]);
+  assert.ok(escalated(before) > 0 && before.escalationLevel === 2, JSON.stringify(before.history));
+  const changed = await setStatus(app, ids[0], 'in_review');
+  assert.equal(changed.json().canUndo, true);
+  assert.deepEqual(await statuses(app, ids), ['in_review', 'in_review', 'in_review']);
+  assert.equal((await undo(app, ids[0])).statusCode, 200);
+  assert.deepEqual(await statuses(app, ids), ['new', 'new', 'new']);
+  for (const id of ids) {
+    assert.ok(app.store.get(id).history.every(event => event.kind !== 'escalated'), 'derived events are never stored');
+  }
+});
