@@ -15,7 +15,7 @@ export interface Comment {
   text: string; createdAt: string;
 }
 export interface HistoryEvent {
-  id: string; kind: 'created' | 'assigned' | 'status_changed' | 'commented' | 'decided' | 'undone';
+  id: string; kind: 'created' | 'assigned' | 'status_changed' | 'commented' | 'decided' | 'undone' | 'escalated';
   actor: User | null; createdAt: string; fromStatus: Status | null; toStatus: Status | null; text: string; simulated?: boolean;
 }
 export interface Decision {
@@ -42,6 +42,9 @@ export interface Complaint {
   problem?: ProblemRef;
   /** Optional author-chosen point; absent when not chosen. */
   location?: GeoPoint;
+  /** Derived on read (escalation.ts), never stored. */
+  escalationLevel?: 0 | 1 | 2 | 3;
+  escalationReason?: string;
 }
 
 export interface GeoPoint { latitude: number; longitude: number }

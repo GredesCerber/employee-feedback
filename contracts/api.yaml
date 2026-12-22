@@ -3515,7 +3515,8 @@
               "status_changed",
               "commented",
               "decided",
-              "undone"
+              "undone",
+              "escalated"
             ]
           },
           "actor": {
@@ -3567,7 +3568,7 @@
             "description": "true when the action was made by the demo simulator. Always false otherwise."
           }
         },
-        "description": "Append-only timeline. actor=null means automatic routing by the system; every user action records the resolved user. Ordered by createdAt ascending then id ascending; timestamps are server generated UTC. Anonymous-author actions are redacted according to x-anonymity. Undo appends kind=undone without deleting or rewriting prior events."
+        "description": "Append-only timeline. actor=null means automatic routing by the system; every user action records the resolved user. Ordered by createdAt ascending then id ascending; timestamps are server generated UTC. Anonymous-author actions are redacted according to x-anonymity. Undo appends kind=undone without deleting or rewriting prior events. kind=escalated (actor=null) marks a crossing of escalation level 2 or 3: it is derived on every read from dueAt and the other events, never stored, so changing ESCALATION_INACTIVITY_H also changes past derived events."
       },
       "Complaint": {
         "type": "object",
@@ -3598,6 +3599,16 @@
           "nextAction"
         ],
         "properties": {
+          "escalationLevel": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. Current level: the higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 only while the time since the last activity is ESCALATION_INACTIVITY_H hours or more, default 120; waiting for clarification does not count). Inactivity warns before the deadline and the overdue ladder rules after it: an inactivity crossing counts only when it falls strictly before dueAt. The next action ends the inactivity level; past crossings remain in history and notifications. 0 for implemented, rejected and closed; on a complaint the field is absent instead of 0. Not stored: changing the variable also changes past derived events."
+          },
+          "escalationReason": {
+            "type": "string",
+            "description": "Russian text explaining escalationLevel; absent together with it."
+          },
           "id": {
             "type": "string",
             "minLength": 1,
@@ -4197,9 +4208,10 @@
               "clarification_received",
               "due_soon",
               "status_changed",
-              "overdue"
+              "overdue",
+              "escalated"
             ],
-            "description": "status_changed: the author's open complaint was taken into review or work by a manager; shown until a decision, which has its own kind, as do clarification transitions. overdue: an open complaint of the manager or without an assignee passed dueAt; createdAt equals dueAt."
+            "description": "status_changed: the author's open complaint was taken into review or work by a manager; shown until a decision, which has its own kind, as do clarification transitions. overdue: an open complaint of the manager or without an assignee passed dueAt; createdAt equals dueAt. escalated: one event per escalation crossing of level 2 or 3 of an open complaint, same recipients as overdue, createdAt is the crossing time; derived on read, so changing ESCALATION_INACTIVITY_H also changes past events."
           },
           "complaintId": {
             "type": "string",
@@ -4583,6 +4595,12 @@
           "overdueHours"
         ],
         "properties": {
+          "escalationLevel": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. Current level: the higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 only while the time since the last activity is ESCALATION_INACTIVITY_H hours or more, default 120; waiting for clarification does not count). Inactivity warns before the deadline and the overdue ladder rules after it: an inactivity crossing counts only when it falls strictly before dueAt. The next action ends the inactivity level; past crossings remain in history and notifications. 0 for implemented, rejected and closed. Not stored: changing the variable also changes past derived events."
+          },
           "id": {
             "type": "string",
             "minLength": 1,
@@ -4671,6 +4689,11 @@
           "totals"
         ],
         "properties": {
+          "escalatedCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Optional count of open complaints with escalation level 2 or 3 at generatedAt, overdue or not, after the department filter. See Complaint.escalationLevel."
+          },
           "generatedAt": {
             "type": "string",
             "format": "date-time"

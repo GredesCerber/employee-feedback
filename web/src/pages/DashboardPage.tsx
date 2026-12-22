@@ -93,6 +93,8 @@ export default function DashboardPage() {
   const trends = result.data;
   const totals = trends?.totals;
   const empty = totals?.total === 0;
+  const escalated = trends?.escalatedCount ?? escalatedCount(trends?.overdue ?? []);
+  const openQueue = `/queue?${new URLSearchParams({ status_group: 'open', ...(department ? { departmentId: department } : {}) })}`;
   function updateParam(key: string, value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
@@ -125,13 +127,14 @@ export default function DashboardPage() {
       <div ref={revealPanel} className="dashboard-tiles reveal-panel">
         <Tile id="dash-total" title={t("Всего обращений")} value={<CountUp value={totals.total} format={count} />} note={t("С учётом закрытых")} />
         <Tile id="dash-open" title={t("Открытых")} value={<CountUp value={totals.openCount} format={count} />} note={`${t("Закрыто")} ${number.format(totals.closedCount)}`}
-          to={role === 'manager' ? `/queue?${new URLSearchParams({ status_group: 'open', ...(department ? { departmentId: department } : {}) })}` : undefined} />
+          to={role === 'manager' ? openQueue : undefined} />
         <Tile id="dash-overdue" title={t("Просрочено")} value={<CountUp value={totals.overdueCount} format={count} />} note={t("Срок прошёл, решения нет")} to={role === 'manager' ? '/queue?overdue=1' : undefined} />
         <Tile id="dash-resolution" title={t("Среднее время решения")} value={totals.averageResolutionHours === null ? t("Нет закрытых") : <CountUp value={totals.averageResolutionHours} format={value => number.format(value) + ' ' + hourUnit} />}
           note={t("От подачи до закрытия")} />
       </div>
       {empty && <p className="summary-empty" role="status">{t("Обращений пока нет — графики появятся после первой подачи.")}</p>}
     </>}
+    {escalated > 0 && <p role="status" className="escalation-summary"><strong>{t("Требуют эскалации: {count}", { count: number.format(escalated) })}</strong> {t("Долгое отсутствие действий до срока или просрочка от двух суток: вопрос передаётся руководителю направления, просрочка от пяти суток — администратору. Уровень показан в очереди обращений.")}{role === 'manager' && <> <Link to={openQueue}>{t("Открыть очередь")}</Link></>}</p>}
     {/* Две независимые колонки: короткая панель не оставляет пустоты рядом с длинной. Каждую панель можно свернуть. */}
     <div className="dashboard-columns">
       <div className="dashboard-column">
@@ -160,10 +163,9 @@ export default function DashboardPage() {
                 {role === 'manager' ? <Link to={`/queue/${encodeURIComponent(item.id)}`}>{item.number}</Link> : <span className="overdue-number">{item.number}</span>}
                 <span className="muted">{referenceLabel(locale, 'category', item.categoryId, item.categoryName)}</span>
               </div>
-              <div className="overdue-meta"><EscalationBadge overdueHours={item.overdueHours} />
+              <div className="overdue-meta"><EscalationBadge level={item.escalationLevel} />
                 <span className="overdue-hours"><span className="visually-hidden">{t("просрочено на")} </span>{number.format(Math.round(item.overdueHours))} {t("ч")}</span></div>
             </li>)}</ul>}
-          {escalatedCount(trends.overdue) > 0 && <p role="status" className="escalation-summary"><strong>{t("Требуют эскалации: {count}", { count: number.format(escalatedCount(trends.overdue)) })}</strong> {t("Просрочка больше двух суток: вопрос передаётся руководителю направления, больше пяти суток — администратору.")}</p>}
           {role !== 'manager' && trends.overdue.length > 0 && <p className="muted">{t("Карточки открывает руководитель в очереди обращений.")}</p>}
         </CollapsiblePanel>}
         {trends && !empty && <CollapsiblePanel id="dashboard-departments" panelRef={revealPanel} className="dashboard-panel reveal-panel" title={t("По подразделениям")}>

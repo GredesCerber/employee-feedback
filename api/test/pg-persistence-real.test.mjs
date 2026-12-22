@@ -1,0 +1,49 @@
+// #412: createPgPersistence against a real PostgreSQL. replaceAll deletes rows, so the test never
+// reads DATABASE_URL: it needs TEST_DATABASE_URL and works inside its own temporary schema.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import pg from 'pg';
+import { createPgPersistence } from '../dist/pg-persistence.js';
+
+const url = process.env.TEST_DATABASE_URL;
+const skip = url ? false : 'TEST_DATABASE_URL is not set: the real PostgreSQL check is skipped (see infra/ENV.md).';
+
+const complaint = (id, extra = {}) => ({ id, number: id, status: 'new', description: `текст ${id}`, history: [], ...extra });
+const byId = items => [...items].sort((a, b) => a.id < b.id ? -1 : 1);
+
+test('real PostgreSQL: save, load and replaceAll', { skip }, async t => {
+  const schema = `ef_test_${randomUUID().replaceAll('-', '')}`;
+  const admin = new pg.Client({ connectionString: url });
+  await admin.connect();
+  let db;
+  // One hook: node:test runs several in registration order, which would close the client before the drop.
+  t.after(async () => {
+    await db?.close();
+    await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    await admin.end();
+  });
+  await admin.query(`CREATE SCHEMA ${schema}`);
+
+  const scoped = new URL(url);
+  scoped.searchParams.set('options', `-c search_path=${schema}`);
+  db = await createPgPersistence(scoped.href);
+  // Stop before any write if the server or a pooler ignored the search_path.
+  const tables = await admin.query('SELECT table_name FROM information_schema.tables WHERE table_schema = $1', [schema]);
+  assert.ok(tables.rows.some(row => row.table_name === 'complaints'), 'the tables were not created in the test schema');
+
+  assert.deepEqual(await db.load(), []);
+  const first = complaint('complaint-1', { tags: ['кухня'], location: { latitude: 51.1, longitude: 71.4 } });
+  await db.save(first);
+  assert.deepEqual(await db.load(), [first]);
+  await db.save({ ...first, status: 'closed' });
+  assert.deepEqual(await db.load(), [{ ...first, status: 'closed' }]);
+
+  const next = [complaint('seed-1'), complaint('seed-2')];
+  await db.replaceAll(next);
+  assert.deepEqual(byId(await db.load()), next);
+
+  // A duplicate key fails the second insert: the whole replacement is rolled back.
+  await assert.rejects(db.replaceAll([complaint('other-1'), complaint('other-1')]), /duplicate key/);
+  assert.deepEqual(byId(await db.load()), next);
+});
