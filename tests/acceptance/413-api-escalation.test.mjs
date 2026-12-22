@@ -43,22 +43,51 @@ test('#413 overdue levels change exactly at 1, 48 and 120 hours', t => {
   assert.deepEqual(escalationEvents(item, start + 121 * HOUR).map(e => [e.level, e.at]), [[1, at(1)], [2, at(48)], [3, at(120)]]);
 });
 
-test('#413 no action for the threshold (default 168 h) escalates to level 2', t => {
+test('#413 no action for the threshold (default 120 h) escalates to level 2', t => {
   env(t, 'ESCALATION_INACTIVITY_H', undefined);
   const item = complaint();
-  assert.equal(levels(item, 167.999), 0);
-  assert.equal(levels(item, 168), 2);
-  assert.deepEqual(escalationEvents(item, start + 500 * HOUR).map(e => [e.level, e.at]), [[2, at(168)]]);
+  assert.equal(levels(item, 119.999), 0);
+  assert.equal(levels(item, 120), 2);
+  assert.deepEqual(escalationEvents(item, start + 500 * HOUR).map(e => [e.level, e.at]), [[2, at(120)]]);
 });
 
-test('#364 ESCALATION_INACTIVITY_H overrides the threshold; junk falls back to 168', t => {
+/** Seven days to the deadline, the usual dueInDays; the threshold is the default one. */
+const week = changes => complaint({ dueAt: at(168), ...changes });
+const aroundDeadline = [-49, -47, 0, 1, 47, 48, 120];
+
+test('#413 untouched request: inactivity warns before the deadline, the overdue ladder rules after it', t => {
+  env(t, 'ESCALATION_INACTIVITY_H', undefined);
+  assert.deepEqual(aroundDeadline.map(h => levels(week(), 168 + h)), [0, 2, 2, 2, 2, 2, 3]);
+  const events = escalationEvents(week(), start + 288 * HOUR);
+  assert.deepEqual(events.map(e => [e.level, e.at]), [[2, at(120)], [1, at(169)], [2, at(216)], [3, at(288)]]);
+  assert.equal(new Set(events.map(e => `${e.level} ${e.reason}`)).size, events.length);
+});
+
+test('#413 an action on day 4 leaves only the overdue ladder', t => {
+  env(t, 'ESCALATION_INACTIVITY_H', undefined);
+  const item = week({ updatedAt: at(96), history: [event(0, 'new'), event(96)] });
+  assert.deepEqual(aroundDeadline.map(h => levels(item, 168 + h)), [0, 0, 0, 1, 1, 2, 3]);
+  assert.deepEqual(escalationEvents(item, start + 288 * HOUR).map(e => [e.level, e.at]), [[1, at(169)], [2, at(216)], [3, at(288)]]);
+});
+
+test('#413 an inactivity crossing at or after the deadline is dropped', t => {
+  env(t, 'ESCALATION_INACTIVITY_H', undefined);
+  for (const due of [120, 100]) {
+    const item = complaint({ dueAt: at(due) });
+    assert.deepEqual(escalationEvents(item, start + 130 * HOUR).map(e => e.level), due === 120 ? [1] : [1], String(due));
+    assert.equal(levels(item, 130), 1, String(due));
+  }
+  assert.equal(levels(complaint({ dueAt: at(121) }), 120), 2);
+});
+
+test('#364 ESCALATION_INACTIVITY_H overrides the threshold; junk falls back to 120', t => {
   env(t, 'ESCALATION_INACTIVITY_H', '5');
   assert.equal(levels(complaint(), 4.9), 0);
   assert.equal(levels(complaint(), 5), 2);
   for (const junk of ['0', '-3', 'abc', '', '1.5']) {
     process.env.ESCALATION_INACTIVITY_H = junk;
-    assert.equal(levels(complaint(), 167), 0, junk);
-    assert.equal(levels(complaint(), 168), 2, junk);
+    assert.equal(levels(complaint(), 119), 0, junk);
+    assert.equal(levels(complaint(), 120), 2, junk);
   }
 });
 
@@ -74,7 +103,7 @@ test('#413 an action ends the inactivity level; the crossing stays in the histor
     assert.equal(levels(acted, 181), 0, name);
     assert.equal(escalationOf(acted, start + 181 * HOUR).reason, null, name);
     assert.deepEqual(escalationEvents(acted, start + 181 * HOUR), before, name);
-    assert.equal(levels(acted, 180 + 168), 2, `${name}: silent again`);
+    assert.equal(levels(acted, 180 + 120), 2, `${name}: silent again`);
   }
 });
 
@@ -92,11 +121,11 @@ test('#413 overdue levels do not drop after an action', t => {
 test('#413 activity recorded only in updatedAt or firstResponseAt counts and keeps the crossing stable', t => {
   env(t, 'ESCALATION_INACTIVITY_H', undefined);
   const seeded = complaint({ status: 'in_review', firstResponseAt: at(6), updatedAt: at(6), history: [event(0, 'in_review')] });
-  assert.equal(levels(seeded, 173), 0);
+  assert.equal(levels(seeded, 125), 0);
   const [crossing] = escalationEvents(seeded, start + 180 * HOUR);
-  assert.equal(crossing.at, at(174));
+  assert.equal(crossing.at, at(126));
   const acted = { ...seeded, updatedAt: at(190), history: [...seeded.history, event(190, 'in_progress')] };
-  assert.equal(escalationEvents(acted, start + 191 * HOUR)[0].at, at(174));
+  assert.equal(escalationEvents(acted, start + 191 * HOUR)[0].at, at(126));
 });
 
 test('#413 time spent waiting for the author is not inactivity', t => {
@@ -106,8 +135,8 @@ test('#413 time spent waiting for the author is not inactivity', t => {
   assert.deepEqual(escalationEvents(waiting, start + 500 * HOUR), []);
   const answered = complaint({ status: 'in_review', updatedAt: at(300),
     history: [...waiting.history, event(300), event(300, 'in_review')] });
-  assert.equal(levels(answered, 467), 0);
-  assert.deepEqual(escalationEvents(answered, start + 500 * HOUR).map(e => e.at), [at(468)]);
+  assert.equal(levels(answered, 419), 0);
+  assert.deepEqual(escalationEvents(answered, start + 500 * HOUR).map(e => e.at), [at(420)]);
 });
 
 test('#413 closed requests have level 0 and no crossings after closing', t => {
@@ -116,7 +145,7 @@ test('#413 closed requests have level 0 and no crossings after closing', t => {
     history: [event(0, 'new'), event(180, 'closed')] });
   assert.equal(levels(closed, 1000), 0);
   assert.deepEqual(escalationEvents(closed, start + 1000 * HOUR).map(e => [e.level, e.at]),
-    [[1, at(25)], [2, at(72)], [3, at(144)], [2, at(168)]]);
+    [[1, at(25)], [2, at(72)], [3, at(144)]]);
 });
 
 const req = (app, method, url, payload, user = 'manager-1') => app.inject({ method, url,
@@ -173,7 +202,7 @@ test('#413 the API returns the level and merged history events without storing t
 });
 
 test('#413 managers get one notification per crossing, employees get none', async t => {
-  const { app, id } = await stale(t, 200, 130);
+  const { app, id } = await stale(t, 300, 130);
   const feed = async user => {
     const body = (await req(app, 'GET', '/notifications', undefined, user)).json();
     valid('NotificationList', body);
@@ -190,6 +219,8 @@ test('#413 managers get one notification per crossing, employees get none', asyn
     assert.equal(entry.href, `/queue/${id}`);
   }
   assert.deepEqual(await feed('manager-1'), events);
+  assert.equal(new Set(events.map(e => e.message)).size, 3, 'inactivity and overdue are worded differently');
+  assert.equal(events.filter(e => e.message.includes('долго без действий')).length, 1);
   assert.deepEqual(await feed('manager-2'), [], 'assigned to another manager');
   assert.deepEqual(await feed('employee-1'), []);
 });

@@ -128,6 +128,14 @@ describe('#152 manager dashboard', () => {
     expect(screen.getByText('Требуют эскалации: 3')).toBeTruthy();
   });
 
+  it('counts requests escalated before their deadline apart from the overdue list (#413)', async () => {
+    data = { ...structuredClone(seeded), escalatedCount: 2, overdue: [], totals: { ...seeded.totals, overdueCount: 0 } };
+    await openDashboard();
+    const summary = (await screen.findByText('Требуют эскалации: 2')).closest('p')!;
+    expect(summary.closest('#dashboard-overdue, .dashboard-overdue')).toBeNull();
+    expect(within(summary).getByRole('link', { name: 'Открыть очередь' }).getAttribute('href')).toBe('/queue?status_group=open');
+  });
+
   it('shows a readable empty state without charts or console errors', async () => {
     data = structuredClone(empty);
     const errors = vi.spyOn(console, 'error');

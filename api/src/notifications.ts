@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Complaint, Status, User } from './model.js';
 import { terminalStatuses } from './model.js';
 import { contract, identity, invalid, queryParameters } from './http.js';
-import { escalationEvents } from './escalation.js';
+import { escalationEvents, INACTIVITY_REASON } from './escalation.js';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { fullFormats } from 'ajv-formats/dist/formats.js';
 
@@ -75,8 +75,9 @@ function eventsFor(user: User, items: Complaint[], now: number): Event[] {
     if (open && (mine || !item.assignee)) {
       for (const crossing of escalationEvents(item, now).filter(entry => entry.level >= 2)) {
         events.push({ ...base(item), id: `escalated-${crossing.level}-${safeId(item.id)}-${Date.parse(crossing.at)}`,
-          kind: 'escalated', createdAt: crossing.at, message: crossing.level === 3
-            ? `Обращение ${item.number} эскалировано администратору.`
+          kind: 'escalated', createdAt: crossing.at, message: crossing.reason === INACTIVITY_REASON
+            ? `Обращение ${item.number} долго без действий: эскалировано руководителю направления.`
+            : crossing.level === 3 ? `Обращение ${item.number} эскалировано администратору.`
             : `Обращение ${item.number} эскалировано руководителю направления.` });
       }
     }

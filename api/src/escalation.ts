@@ -4,22 +4,24 @@ import { terminalStatuses } from './model.js';
 /**
  * Escalation is derived on read from the due date and the history (#413, #364) and is never stored,
  * so changing ESCALATION_INACTIVITY_H also changes the history derived for the past.
+ * Inactivity warns before the deadline, the overdue ladder rules after it: an inactivity crossing
+ * counts only when it falls strictly before dueAt.
  */
 export type EscalationLevel = 0 | 1 | 2 | 3;
 export interface EscalationEvent { level: Exclude<EscalationLevel, 0>; reason: string; at: string }
 
 const HOUR = 3_600_000;
-/** Seven days, the same as the seed's dueInDays. */
-const DEFAULT_INACTIVITY_H = 168;
+/** Five days: two days before the usual seven-day deadline. */
+const DEFAULT_INACTIVITY_H = 120;
 /** Hours after the due date; reasons are translated on the client by exact match. */
 const overdueSteps = [
   { level: 1, hours: 1, reason: 'Срок рассмотрения истёк: напоминание ответственному.' },
   { level: 2, hours: 48, reason: 'Просрочка от 48 часов: эскалация руководителю направления.' },
   { level: 3, hours: 120, reason: 'Просрочка от 120 часов: эскалация администратору.' },
 ] as const;
-const INACTIVITY_REASON = 'Долго не было действий: эскалация руководителю направления.';
+export const INACTIVITY_REASON = 'Долго не было действий: эскалация руководителю направления.';
 
-/** Inactivity threshold in milliseconds: env ESCALATION_INACTIVITY_H (positive integer), default 168 hours. */
+/** Inactivity threshold in milliseconds: env ESCALATION_INACTIVITY_H (positive integer), default 120 hours. */
 export function inactivityMs(): number {
   const raw = process.env.ESCALATION_INACTIVITY_H;
   const hours = raw !== undefined && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : DEFAULT_INACTIVITY_H;
@@ -54,7 +56,8 @@ export function escalationEvents(item: Complaint, now = Date.now()): EscalationE
     // Waiting for the author's answer is not the manager's inactivity.
     if (status === 'awaiting_clarification') return;
     const gapEnd = Math.min(points[index + 1]?.at ?? end, end);
-    if (gapEnd - point.at >= threshold) found.push({ level: 2, reason: INACTIVITY_REASON, at: point.at + threshold });
+    const crossed = point.at + threshold;
+    if (crossed <= gapEnd && crossed < due) found.push({ level: 2, reason: INACTIVITY_REASON, at: crossed });
   });
   // One event per level and moment, so ids built from them stay unique.
   const unique = new Map(found.map(event => [`${event.level}-${event.at}`, event]));
@@ -64,7 +67,7 @@ export function escalationEvents(item: Complaint, now = Date.now()): EscalationE
 
 /**
  * Current level of an open request, which an action can lower: the overdue level at `now`, or 2 while the silence
- * since the last activity has reached the threshold. Past crossings stay in escalationEvents only.
+ * since the last activity has reached the threshold (before dueAt). Past crossings stay in escalationEvents only.
  */
 export function escalationOf(item: Complaint, now = Date.now()): { level: EscalationLevel; reason: string | null } {
   let level: EscalationLevel = 0;
@@ -75,7 +78,8 @@ export function escalationOf(item: Complaint, now = Date.now()): { level: Escala
     if (due + step.hours * HOUR <= now) ({ level, reason } = step);
   }
   const last = activity(item).at(-1);
-  if (level < 2 && item.status !== 'awaiting_clarification' && last && now - last.at >= inactivityMs()) {
+  const crossed = last ? last.at + inactivityMs() : Infinity;
+  if (level < 2 && item.status !== 'awaiting_clarification' && crossed <= now && crossed < due) {
     return { level: 2, reason: INACTIVITY_REASON };
   }
   return { level, reason };

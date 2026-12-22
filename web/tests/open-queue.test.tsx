@@ -46,6 +46,13 @@ async function open(entry: string, role: 'manager' | 'admin' = 'manager') {
   return user;
 }
 
+it('queue rows show the escalation level from the API (#413)', async () => {
+  Object.assign(records[0]!, { escalationLevel: 2 });
+  await open('/queue');
+  expect((await screen.findAllByText('Эскалация: руководитель направления'))).toHaveLength(1);
+  delete (records[0] as { escalationLevel?: number }).escalationLevel;
+});
+
 it('manager opens the matching queue from the tile and keeps selected department', async () => {
   const user = await open('/dashboard');
   const tile = await screen.findByRole('region', { name: 'Открытых' });

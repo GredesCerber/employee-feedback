@@ -26,7 +26,8 @@ describe('escalation level from the API', () => {
         expect(catalog[locale][reason]).toBeTruthy();
         expect(systemText(locale, reason)).not.toBe(reason);
       }
-      for (const message of ['Обращение A-007 эскалировано руководителю направления.', 'Обращение A-007 эскалировано администратору.']) {
+      for (const message of ['Обращение A-007 эскалировано руководителю направления.', 'Обращение A-007 эскалировано администратору.',
+        'Обращение A-007 долго без действий: эскалировано руководителю направления.']) {
         const translated = notificationText(locale, message);
         expect(translated).toContain('A-007');
         expect(translated).not.toBe(message);

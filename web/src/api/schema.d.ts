@@ -852,7 +852,7 @@ export interface components {
             simulated?: boolean;
         };
         Complaint: {
-            /** @description Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. Current level: the higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 only while the time since the last activity is ESCALATION_INACTIVITY_H hours or more, default 168; waiting for clarification does not count). The next action ends the inactivity level; past crossings remain in history and notifications. 0 for implemented, rejected and closed; on a complaint the field is absent instead of 0. Not stored: changing the variable also changes past derived events. */
+            /** @description Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. Current level: the higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 only while the time since the last activity is ESCALATION_INACTIVITY_H hours or more, default 120; waiting for clarification does not count). Inactivity warns before the deadline and the overdue ladder rules after it: an inactivity crossing counts only when it falls strictly before dueAt. The next action ends the inactivity level; past crossings remain in history and notifications. 0 for implemented, rejected and closed; on a complaint the field is absent instead of 0. Not stored: changing the variable also changes past derived events. */
             escalationLevel?: number;
             /** @description Russian text explaining escalationLevel; absent together with it. */
             escalationReason?: string;
@@ -1166,7 +1166,7 @@ export interface components {
         };
         /** @description Minimal manager/admin drill-down data. No author object, name, description, comments or personal identifiers. id identifies the complaint, never its author. */
         OverdueComplaint: {
-            /** @description Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. Current level: the higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 only while the time since the last activity is ESCALATION_INACTIVITY_H hours or more, default 168; waiting for clarification does not count). The next action ends the inactivity level; past crossings remain in history and notifications. 0 for implemented, rejected and closed. Not stored: changing the variable also changes past derived events. */
+            /** @description Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. Current level: the higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 only while the time since the last activity is ESCALATION_INACTIVITY_H hours or more, default 120; waiting for clarification does not count). Inactivity warns before the deadline and the overdue ladder rules after it: an inactivity crossing counts only when it falls strictly before dueAt. The next action ends the inactivity level; past crossings remain in history and notifications. 0 for implemented, rejected and closed. Not stored: changing the variable also changes past derived events. */
             escalationLevel?: number;
             id: string;
             /** @description Unique human-readable registration number; synthetic seed uses A-001..A-020. */

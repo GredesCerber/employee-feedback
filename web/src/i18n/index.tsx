@@ -75,6 +75,7 @@ export function notificationText(locale: Locale, text: string): string {
     [/^Обращение ([A-Za-zА-Яа-я0-9-]+) взято в работу\.$/, 'Request {n} is now in progress.', '{n} өтініші жұмысқа алынды.'],
   ];
   patterns.push(
+    [/^Обращение ([A-Za-zА-Яа-я0-9-]+) долго без действий: эскалировано руководителю направления\.$/, 'Request {n} has had no action for a long time: escalated to the department head.', '{n} өтініші бойынша ұзақ уақыт әрекет болмады: бағыт басшысына эскалацияланды.'],
     [/^Обращение ([A-Za-zА-Яа-я0-9-]+) эскалировано руководителю направления\.$/, 'Request {n} was escalated to the department head.', '{n} өтініші бағыт басшысына эскалацияланды.'],
     [/^Обращение ([A-Za-zА-Яа-я0-9-]+) эскалировано администратору\.$/, 'Request {n} was escalated to the administrator.', '{n} өтініші әкімшіге эскалацияланды.'],
   );
