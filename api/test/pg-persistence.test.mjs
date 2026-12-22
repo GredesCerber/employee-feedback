@@ -105,3 +105,14 @@ test('TLS: hosted URLs use encryption without CA pinning, local ones skip TLS', 
     assert.equal(config.connectionTimeoutMillis, 15_000);
   }
 });
+
+test('saveMany writes a group in one transaction and rolls it back on a failure', async t => {
+  const state = installFakePool(t, { failInsertId: 'group-2' });
+  const db = await createPgPersistence('postgres://u:p@db.example.com/app');
+  await db.save(complaint('group-1'));
+  await assert.rejects(db.saveMany([complaint('group-1', { status: 'resolved' }), complaint('group-2')]), /simulated insert failure/);
+  assert.equal((await db.load())[0].status, 'new');
+  assert.equal(state.released, 1);
+  await db.saveMany([complaint('group-1', { status: 'resolved' }), complaint('group-3')]);
+  assert.deepEqual((await db.load()).map(row => [row.id, row.status]), [['group-1', 'resolved'], ['group-3', 'new']]);
+});

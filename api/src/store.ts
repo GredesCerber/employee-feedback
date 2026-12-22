@@ -110,11 +110,15 @@ export class ComplaintStore {
         return;
       }
     }
-    for (const [id, item] of [...this.dirty]) {
+    // Everything pending goes as one batch, so a group queued by saveMany shares a transaction.
+    const pending = [...this.dirty];
+    const batches = database.saveMany && pending.length > 1 ? [pending] : pending.map(entry => [entry]);
+    for (const batch of batches) {
       if (this.resetting) return;
       try {
-        await database.save(item);
-        if (this.dirty.get(id) === item) this.dirty.delete(id);
+        if (batch.length > 1) await database.saveMany!(batch.map(([, item]) => item));
+        else await database.save(batch[0]![1]);
+        for (const [id, item] of batch) if (this.dirty.get(id) === item) this.dirty.delete(id);
         this.writeError = null;
       } catch (error) {
         this.writeError = error;
@@ -206,15 +210,19 @@ export class ComplaintStore {
   nextNumber(): number {
     return Math.max(0, ...this.list().map(item => Number(item.number.slice(2)))) + 1;
   }
-  save(item: Complaint): void {
+  save(item: Complaint): void { this.saveMany([item]); }
+  /** All or nothing: one file write, one database transaction (a common problem changes several complaints). */
+  saveMany(items: Complaint[]): void {
     if (this.resetting) throw new Error('Demo reset is in progress. Retry the write after reset.');
-    const copy = structuredClone(item);
+    const copies = items.map(item => structuredClone(item));
     const snapshot = new Map(this.records);
-    snapshot.set(copy.id, copy);
+    for (const copy of copies) snapshot.set(copy.id, copy);
     // Publish memory only after successful disk replacement. Failed writes are atomic too.
     this.persistence?.save([...snapshot.values()]);
-    this.records.set(copy.id, copy);
-    this.enqueue(copy);
+    for (const copy of copies) this.records.set(copy.id, copy);
+    if (!this.database) return;
+    for (const copy of copies) this.dirty.set(copy.id, structuredClone(copy));
+    void this.flush();
   }
   /**
    * Replace everything with the immutable seed. Durable storage is rewritten first,

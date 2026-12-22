@@ -43,8 +43,9 @@ export function registerLifecycle(app: FastifyInstance) {
     item.status = body.status;
     appendHistory(item, user, now, 'status_changed', 'Руководитель изменил статус.', previous, item.status, isSimulated(request));
     update(item, user, now);
-    app.store.save(item);
-    const linked = item.problem ? propagateStatus(app, item, user, body.status, now, isSimulated(request)) : [];
+    const group = item.problem ? propagateStatus(app, item, user, body.status, now, isSimulated(request)) : [];
+    app.store.saveMany([item, ...group.map(change => change.item)]);
+    const linked: LinkedChange[] = group.map(change => ({ id: change.item.id, before: change.before, historyLength: change.item.history.length }));
     recordAction(app, item, user, before, lengthBefore, linked);
     return presentFor(app, item, user);
   });
@@ -95,8 +96,8 @@ export function registerLifecycle(app: FastifyInstance) {
     item.closedAt = now;
     appendHistory(item, user, now, 'decided', item.decision.explanation, previous, item.status, isSimulated(request));
     update(item, user, now);
-    app.store.save(item);
-    if (item.problem) propagateDecision(app, item, user, now, isSimulated(request));
+    const group = item.problem ? propagateDecision(app, item, user, now, isSimulated(request)) : [];
+    app.store.saveMany([item, ...group]);
     return reply.code(201).send(presentFor(app, item, user));
   });
 }
@@ -116,11 +117,15 @@ function startReview(other: Complaint, user: User, now: string, simulated: boole
   other.status = 'in_review';
 }
 
-/** Shared problem: the status set on one complaint applies to the others. Returns what undo has to restore. */
+/**
+ * Shared problem: the status set on one complaint applies to the others, except those already further along.
+ * Returns the changed complaints, not yet saved, with what undo has to restore.
+ */
 function propagateStatus(app: FastifyInstance, source: Complaint, user: User, target: 'in_review' | 'in_progress',
-  now: string, simulated: boolean): LinkedChange[] {
-  const changes: LinkedChange[] = [];
+  now: string, simulated: boolean): { item: Complaint; before: LinkedChange['before'] }[] {
+  const changes: { item: Complaint; before: LinkedChange['before'] }[] = [];
   for (const other of linkedComplaints(app, source)) {
+    if (target === 'in_review' && other.status === 'in_progress') continue;
     const before = snapshot(other);
     if (other.status === 'new' && target === 'in_progress') startReview(other, user, now, simulated);
     if (other.status !== target) {
@@ -129,14 +134,14 @@ function propagateStatus(app: FastifyInstance, source: Complaint, user: User, ta
       other.status = target;
     } else if (before.status === target) continue;
     update(other, user, now);
-    app.store.save(other);
-    changes.push({ id: other.id, before, historyLength: other.history.length });
+    changes.push({ item: other, before });
   }
   return changes;
 }
 
-/** Shared problem: the same final decision applies to the other open complaints linked to it. */
-function propagateDecision(app: FastifyInstance, source: Complaint, user: User, now: string, simulated: boolean) {
+/** Shared problem: the same final decision applies to the other open complaints linked to it. Returns them, not yet saved. */
+function propagateDecision(app: FastifyInstance, source: Complaint, user: User, now: string, simulated: boolean): Complaint[] {
+  const changed: Complaint[] = [];
   const decision = source.decision!;
   for (const other of linkedComplaints(app, source)) {
     if (!transitions[other.status].includes(decision.outcome)) {
@@ -149,6 +154,7 @@ function propagateDecision(app: FastifyInstance, source: Complaint, user: User, 
     other.closedAt = now;
     appendHistory(other, user, now, 'decided', `${decision.explanation} (Решено в рамках общей проблемы «${source.problem!.title}».)`, previous, other.status, simulated);
     update(other, user, now);
-    app.store.save(other);
+    changed.push(other);
   }
+  return changed;
 }

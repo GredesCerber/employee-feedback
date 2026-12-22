@@ -137,3 +137,46 @@ test('derived escalation events do not take part in the group change or its undo
     assert.ok(app.store.get(id).history.every(event => event.kind !== 'escalated'), 'derived events are never stored');
   }
 });
+
+test('a group status change never moves a member backwards', async t => {
+  const { app, ids } = await setup(t, 3);
+  await setStatus(app, ids[1], 'in_review');
+  await setStatus(app, ids[1], 'in_progress');
+  // ids[1] took the whole group to in_progress; a later in_review on one request stays on that request.
+  const lengths = async () => Promise.all(ids.map(async id => (await get(app, id)).history.length));
+  const before = await lengths();
+  const changed = await setStatus(app, ids[0], 'in_review');
+  assert.equal(changed.statusCode, 200);
+  assert.deepEqual(await statuses(app, ids), ['in_review', 'in_progress', 'in_progress']);
+  assert.deepEqual((await lengths()).slice(1), before.slice(1));
+  assert.equal((await undo(app, ids[0])).statusCode, 200);
+  assert.deepEqual(await statuses(app, ids), ['in_progress', 'in_progress', 'in_progress']);
+});
+
+test('another manager cannot undo a group change', async t => {
+  const { app, ids } = await setup(t, 2);
+  await setStatus(app, ids[0], 'in_review');
+  assert.equal((await get(app, ids[0], 'manager-2')).canUndo, false);
+  assert.equal((await call(app, 'POST', `/complaints/${ids[0]}/undo`, 'manager-2')).statusCode, 409);
+  assert.deepEqual(await statuses(app, ids), ['in_review', 'in_review']);
+});
+
+test('the undo window of a group change expires', async t => {
+  const { app, ids } = await setup(t, 2);
+  await setStatus(app, ids[0], 'in_review');
+  const later = Date.now() + 601_000;
+  t.mock.method(Date, 'now', () => later);
+  const refused = await undo(app, ids[0]);
+  assert.equal(refused.json().code, 'UNDO_EXPIRED');
+  assert.deepEqual(await statuses(app, ids), ['in_review', 'in_review']);
+});
+
+test('after two group changes from different members only the latest is undone', async t => {
+  const { app, ids } = await setup(t, 3);
+  await setStatus(app, ids[0], 'in_review');
+  await setStatus(app, ids[1], 'in_progress');
+  assert.equal((await undo(app, ids[0])).statusCode, 409, 'the first change is no longer the latest');
+  assert.equal((await undo(app, ids[1])).statusCode, 200);
+  assert.deepEqual(await statuses(app, ids), ['in_review', 'in_review', 'in_review']);
+  assert.equal((await undo(app, ids[0])).statusCode, 409);
+});

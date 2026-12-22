@@ -82,13 +82,12 @@ export function registerUndo(app: FastifyInstance) {
       target.history.push({ id: `${target.id}-event-${String(target.history.length + 1).padStart(6, '0')}`,
         kind: 'undone', actor: user, createdAt: at, fromStatus: previousStatus, toStatus: target.status,
         text: 'Руководитель отменил последнее действие.', simulated: isSimulated(request) });
-      app.store.save(target);
+      return target;
     };
-    restore(item, entry.before, now);
-    for (const change of entry.linked) {
+    app.store.saveMany([restore(item, entry.before, now), ...entry.linked.map(change => {
       const other = app.store.get(change.id)!;
-      restore(other, change.before, new Date(Math.max(nowMs, Date.parse(other.updatedAt))).toISOString());
-    }
+      return restore(other, change.before, new Date(Math.max(nowMs, Date.parse(other.updatedAt))).toISOString());
+    })]);
     const state = stateOf(app, item.id)!;
     state.entries.pop();
     state.expectedLength = item.history.length;
