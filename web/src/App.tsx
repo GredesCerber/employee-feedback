@@ -123,6 +123,8 @@ function Shell({ demo }: { demo: boolean }) {
     setRole(next);
     navigate(target, { replace: true, state: accessNotice ? { accessNotice, from: `${location.pathname}${location.search}` } : null });
   }
+  // Без демо имя даёт сервер: у встроенной учётки оно может быть другим.
+  const builtIn = demo ? demoAccounts.find(account => account.id === userId) : undefined;
   return <div className="app-shell">
     <a className="skip-link" href="#main">{t("Перейти к содержимому")}</a>
     <header className="app-header">
@@ -143,7 +145,7 @@ function Shell({ demo }: { demo: boolean }) {
       <aside className="workspace-sidebar">
         <h2 className="workspace-sidebar-title">{t("Рабочее пространство")}</h2>
         <nav aria-label={t("Основное меню")}>{navigation[role].map(item => <NavLink key={item.path} to={item.path}><NavigationIcon path={item.path} /><span>{t(item.label)}</span></NavLink>)}<LastComplaintButton key={role} /></nav>
-        <div className="session-box"><span className="session-user">{demoAccounts.some(account => account.id === userId) ? t(demoAccounts.find(account => account.id === userId)!.title) : userName ?? t('Сотрудник')}</span><button type="button" className="logout-button" onClick={logout}>{t('Выйти')}</button></div>
+        <div className="session-box"><span className="session-user">{builtIn ? t(builtIn.title) : userName ?? t('Сотрудник')}</span><button type="button" className="logout-button" onClick={logout}>{t('Выйти')}</button></div>
         <div ref={setSignalSlot} className="completion-slot" />
       </aside>
       {/* Колокольчик стоит в DOM после меню (порядок Tab «шапка → меню» не меняется), а в шапку выводится стилями. */}

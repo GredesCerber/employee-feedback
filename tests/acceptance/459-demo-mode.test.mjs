@@ -6,7 +6,7 @@ import { buildApp, buildHostedApp } from '../../api/dist/app.js';
 import { startDemoBot } from '../../api/dist/demo-bot.js';
 
 const NAMES = ['DEMO_MODE', 'NODE_ENV', 'HOST', 'PERSIST_FILE', 'RATE_LIMIT_MAX', 'RATE_LIMIT_WINDOW_S',
-  'DEMO_RESET_ENABLED', 'DEMO_SIMULATION_ENABLED', 'DEMO_BOT_ENABLED'];
+  'DEMO_RESET_ENABLED', 'DEMO_SIMULATION_ENABLED', 'DEMO_BOT_ENABLED', 'CORS_ORIGINS'];
 function env(t, values) {
   const previous = Object.fromEntries(NAMES.map(name => [name, process.env[name]]));
   const apply = source => {
@@ -39,6 +39,7 @@ async function assertDemoOff(app) {
   const accounts = await app.inject({ url: '/demo-accounts' });
   assert.equal(accounts.statusCode, 200);
   assert.deepEqual(accounts.json().items, []);
+  assert.equal(accounts.json().demoMode, false);
   const admin = await bearer(app, 'admin-1');
   assert.equal((await app.inject({ url: '/session', headers: admin })).statusCode, 200);
   assert.equal((await app.inject({ method: 'POST', url: '/demo/reset', headers: admin })).statusCode, 404);
@@ -108,11 +109,26 @@ for (const url of ['/complaints/suggest-category?text=printer', '/summary/digest
     assert.equal(blocked.statusCode, 429);
     assert.equal(blocked.json().code, 'RATE_LIMITED');
     assert.ok(Number(blocked.headers['retry-after']) > 0);
-    // The quota belongs to the caller's address: another demo identity does not reset it.
-    assert.equal((await call('GET', 'admin-1')).statusCode, 429);
+    // Each known user has a window of their own, so one caller cannot use up everyone's.
+    assert.equal((await call('GET', 'admin-1')).statusCode, 200);
+    // Made-up identities share the window of the client address.
+    assert.equal((await call('GET', 'nobody-1')).statusCode, 401);
+    assert.equal((await call('GET', 'nobody-2')).statusCode, 401);
+    assert.equal((await call('GET', 'nobody-3')).statusCode, 429);
     assert.equal((await app.inject({ url: '/complaints', headers: as('manager-1') })).statusCode, 200);
   });
 }
+
+test('#459 a browser on another allowed origin may send the session token', async t => {
+  env(t, { DEMO_MODE: 'false', CORS_ORIGINS: 'http://a.test' });
+  const app = buildApp();
+  t.after(() => app.close());
+  const response = await app.inject({ method: 'OPTIONS', url: '/complaints', headers: {
+    origin: 'http://a.test', 'access-control-request-method': 'GET', 'access-control-request-headers': 'authorization',
+  } });
+  assert.equal(response.statusCode, 204);
+  assert.ok(response.headers['access-control-allow-headers'].toLowerCase().split(/\s*,\s*/).includes('authorization'));
+});
 
 test('#459 password sessions have their own write quota', async t => {
   env(t, { DEMO_MODE: 'false', NODE_ENV: 'development', RATE_LIMIT_MAX: '5', RATE_LIMIT_WINDOW_S: '60' });

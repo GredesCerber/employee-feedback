@@ -267,7 +267,7 @@ export interface paths {
         };
         /**
          * Suggest a category from offline demo examples
-         * @description All demo roles may request a category suggestion for their submitted text. Preserve the category id/name or null response format. The baseline #121 uses recorded api/data/ai-fixtures.json examples or deterministic demo rules with source=demo-fixture. The optional #149 provider reports source=llm only after successful live inference, source=rules for local fallback without a configured key or after failure, and source=none with category=null for unknown or trimmed-short text. Never expose provider keys or raw upstream errors. The client identifies the actual source and preserves a category the user already chose. Rate limited per client address like write requests (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S).
+         * @description All demo roles may request a category suggestion for their submitted text. Preserve the category id/name or null response format. The baseline #121 uses recorded api/data/ai-fixtures.json examples or deterministic demo rules with source=demo-fixture. The optional #149 provider reports source=llm only after successful live inference, source=rules for local fallback without a configured key or after failure, and source=none with category=null for unknown or trimmed-short text. Never expose provider keys or raw upstream errors. The client identifies the actual source and preserves a category the user already chose. Rate limited per user like write requests (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.
          */
         get: operations["suggestCategory"];
         put?: never;
@@ -347,7 +347,7 @@ export interface paths {
         };
         /**
          * Read a weekly digest with an honest fallback
-         * @description Manager/admin only; employees receive 403. Select complaints by createdAt in the half-open UTC period [from,to), then apply optional department. If omitted, to is the snapshot time and from is seven days before to. If only from is supplied, to defaults to now; if only to is supplied, from defaults to seven days before it. Invalid timestamps or from >= to return 422. Compute total, category/department counts and overdue count from this same selected cohort; empty input returns a readable no-complaints template and highlights=[]. Send aggregates only to the optional provider: category/department labels and counts, no raw complaint text, author data, identifiers, comments or attachments. Provider failure returns 200 with source=template, never a provider exception or secret. Successful generation alone may use source=llm. Cache identical selected aggregate facts and filters for at most 60 seconds; return the cached generatedAt/period so the snapshot age remains visible. Changes to aggregate facts invalidate reuse. This endpoint does not change permissions or fields of GET /summary. Rate limited per client address like write requests (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S).
+         * @description Manager/admin only; employees receive 403. Select complaints by createdAt in the half-open UTC period [from,to), then apply optional department. If omitted, to is the snapshot time and from is seven days before to. If only from is supplied, to defaults to now; if only to is supplied, from defaults to seven days before it. Invalid timestamps or from >= to return 422. Compute total, category/department counts and overdue count from this same selected cohort; empty input returns a readable no-complaints template and highlights=[]. Send aggregates only to the optional provider: category/department labels and counts, no raw complaint text, author data, identifiers, comments or attachments. Provider failure returns 200 with source=template, never a provider exception or secret. Successful generation alone may use source=llm. Cache identical selected aggregate facts and filters for at most 60 seconds; return the cached generatedAt/period so the snapshot age remains visible. Changes to aggregate facts invalidate reuse. This endpoint does not change permissions or fields of GET /summary. Rate limited per user like write requests (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.
          */
         get: operations["getSummaryDigest"];
         put?: never;
@@ -534,7 +534,7 @@ export interface paths {
         };
         /**
          * Accounts offered on the login screen
-         * @description Public (no identity yet: this feeds the login screen). Active built-in demo accounts plus users added by an administrator; synthetic data, no secrets. Deactivated users are not listed. Outside demo mode (DEMO_MODE) the list is empty and the login screen offers the password form only.
+         * @description Public (no identity yet: this feeds the login screen). Active built-in demo accounts plus users added by an administrator; synthetic data, no secrets. Deactivated users are not listed. Outside demo mode (DEMO_MODE) the list is empty, demoMode is false and the login screen offers the password form only.
          */
         get: operations["listDemoAccounts"];
         put?: never;
@@ -1618,6 +1618,8 @@ export interface components {
             items: components["schemas"]["AdminUser"][];
         };
         DemoAccountList: {
+            /** @description Sent as false when demo mode is off; absent in demo mode. */
+            demoMode?: boolean;
             items: components["schemas"]["User"][];
         };
         AdminUserInput: {
@@ -1809,7 +1811,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Rate limit exceeded: per user for writes, per client address for the AI-backed GET routes. No mutation or history entry is applied. Wait Retry-After seconds before retrying. Limits are process-local in the MVP; a known role may still receive 429 before operation authorization when its write bucket is exhausted. */
+        /** @description Rate limit exceeded: per user for writes and the AI-backed GET routes (per client address when such a GET has no user). No mutation or history entry is applied. Wait Retry-After seconds before retrying. Limits are process-local in the MVP; a known role may still receive 429 before operation authorization when its write bucket is exhausted. */
         TooManyRequests: {
             headers: {
                 /** @description Positive integer seconds until the current write window permits a retry. */
@@ -2403,7 +2405,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description Reset disabled by DEMO_RESET_ENABLED=false; authorized admins receive a safe unavailable-feature response. */
+            /** @description Reset disabled by DEMO_RESET_ENABLED=false or because demo mode is off; authorized admins receive a safe unavailable-feature response. */
             404: {
                 headers: {
                     [name: string]: unknown;

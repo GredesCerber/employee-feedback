@@ -17,7 +17,7 @@ const AI_ROUTES = new Set(['/complaints/suggest-category', '/summary/digest']);
 /** Expired windows are dropped once a map grows past this: client addresses are not a finite catalogue. */
 const PRUNE_ABOVE = 1000;
 
-/** Per-process fixed windows, keyed by user for writes and by client address for AI reads. */
+/** Per-process fixed windows, keyed by user; AI reads without a user are keyed by client address. */
 export function registerRateLimit(app: FastifyInstance) {
   const configuredLimit = integerSetting('RATE_LIMIT_MAX', 30, 0);
   const windowSeconds = integerSetting('RATE_LIMIT_WINDOW_S', 60, 1);
@@ -34,8 +34,9 @@ export function registerRateLimit(app: FastifyInstance) {
       reply.header('X-RateLimit-Remaining', 0);
       return;
     }
-    // An address cannot be reset by naming another demo user.
-    const key = aiRead ? `ai:${request.ip}` : writeKey(app, request);
+    const who = writeKey(app, request);
+    // Behind a proxy every client shares one address, so a known user gets a window of their own.
+    const key = aiRead ? `ai:${who === 'unauthenticated' ? request.ip : who}` : who;
     const now = Date.now();
     if (windows.size > PRUNE_ABOVE) for (const [name, entry] of windows) if (now >= entry.expiresAt) windows.delete(name);
     let window = windows.get(key);

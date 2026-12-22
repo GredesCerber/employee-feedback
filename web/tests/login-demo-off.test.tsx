@@ -12,7 +12,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const path = new URL(request.url).pathname;
     requests.push(path);
-    if (path === '/demo-accounts') return Response.json({ items: [] });
+    if (path === '/demo-accounts') return Response.json({ items: [], demoMode: false });
     // Like the server without demo mode: only a signed token is accepted.
     if (request.headers.get('authorization') !== 'Bearer signed-token') {
       return Response.json({ code: 'UNAUTHENTICATED', message: 'Войдите по логину и паролю.', requestId: 'r' }, { status: 401 });

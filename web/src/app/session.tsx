@@ -47,7 +47,7 @@ export function writeStoredUser(id: string | null) {
   } catch { /* хранилище недоступно: вход действует до перезагрузки */ }
 }
 
-type Session = { role: Role; userId: string; userName?: string; setRole: (role: Role) => void; api: ApiClient; logout: () => void };
+type Session = { demo: boolean; role: Role; userId: string; userName?: string; setRole: (role: Role) => void; api: ApiClient; logout: () => void };
 const SessionContext = createContext<Session | null>(null);
 
 export function SessionProvider({ children, initialUserId, onUserChange, onLogout, demo = true }: {
@@ -68,11 +68,11 @@ export function SessionProvider({ children, initialUserId, onUserChange, onLogou
     return () => { active = false; };
   }, [api, userId, onLogout, demo]);
   const value = useMemo<Session>(() => ({
-    role, userId, userName: syncedRole?.userId === userId ? syncedRole.name : undefined,
+    demo, role, userId, userName: syncedRole?.userId === userId ? syncedRole.name : undefined,
     setRole: next => { const id = demoUsers[next]; setUserId(id); onUserChange?.(id); },
     api,
     logout: () => onLogout?.(),
-  }), [role, userId, syncedRole, api, onUserChange, onLogout]);
+  }), [demo, role, userId, syncedRole, api, onUserChange, onLogout]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

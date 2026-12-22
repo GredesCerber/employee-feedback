@@ -21,12 +21,12 @@ export default function Root() {
   const [accounts, setAccounts] = useState<Account[]>(demoAccounts);
   const [demo, setDemo] = useState(true);
   // Экран входа показывает и тех, кого администратор добавил; без ответа сервера остаются встроенные учётки.
-  // Пустой список — режим демо на сервере выключен: только вход по паролю.
+  // demoMode: false — режим демо на сервере выключен: только вход по паролю.
   useEffect(() => {
     let active = true;
     createApiClient({ userId: 'anonymous' }).GET('/demo-accounts').then(({ data }) => {
       if (!active || !Array.isArray(data?.items)) return;
-      const offered = data.items.length > 0;
+      const offered = data.demoMode !== false;
       setDemo(offered);
       setAccounts(offered ? mergeAccounts(data.items) : []);
       // Запомненная демо-личность без входа по паролю на таком сервере не действует.
