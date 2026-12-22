@@ -52,6 +52,20 @@
 | `NODE_VERSION` | платформа Render, infra/deploy/render.yaml; код приложения не читает | последняя версия линии `22` | да, на Render | планируется при ручной выкладке |
 | `CORS_ORIGINS` | api/src (#94): разрешённые origins через запятую без пути и завершающего слеша | не задано (CORS выключен) | да, при разных доменах API и веба | планируется (#94) |
 
+## Проверка на настоящей PostgreSQL
+
+`api/test/pg-persistence-real.test.mjs` читает только `TEST_DATABASE_URL` (не `DATABASE_URL`: `replaceAll` удаляет строки)
+и работает во временной схеме, которую сам создаёт и удаляет; код приложения эту переменную не читает. Без неё тест пропускается.
+Указывайте только тестовую базу с правом создавать схемы. Для не локального адреса `npm test` дополнительно требует
+`ALLOW_TEST_NETWORK=1`. Пример с временным контейнером (пароль придумайте свой):
+
+```sh
+docker run --rm -d --name ef-pg-test -e POSTGRES_PASSWORD=<пароль> -p 127.0.0.1:55432:5432 postgres:17-alpine
+npm --prefix api run build
+TEST_DATABASE_URL=postgres://postgres:<пароль>@127.0.0.1:55432/postgres node --test api/test/pg-persistence-real.test.mjs
+docker stop ef-pg-test
+```
+
 ## Render и Vercel
 
 Для Render задайте `HOST=0.0.0.0`, `NODE_ENV=production`, `NODE_VERSION=22`;
