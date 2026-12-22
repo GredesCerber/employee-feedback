@@ -88,8 +88,7 @@ export function registerComplaints(app: FastifyInstance) {
     if (assignee) item.history.push({ id: `complaint-${index}-event-000002`, kind: 'assigned', actor: null,
       createdAt: now, fromStatus: null, toStatus: null, text: 'Ответственный назначен по категории.', simulated });
     app.store.save(item);
-    // Same derived fields as every read; a new request is never escalated.
-    return reply.code(201).send({ ...item, escalationLevel: 0, escalationReason: null });
+    return reply.code(201).send(item);
   });
 
   app.get('/complaints', async (request) => {

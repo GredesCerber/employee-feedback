@@ -183,7 +183,7 @@ test('#413 an unassigned escalation reaches every manager; a closed request noti
   assert.equal((await req(app, 'PATCH', `/complaints/${id}/status`, { status: 'in_review' })).statusCode, 200);
   const decided = await req(app, 'POST', `/complaints/${id}/decision`, { outcome: 'closed', explanation: 'Решено.' });
   assert.equal(decided.statusCode, 201, decided.body);
-  assert.equal(decided.json().escalationLevel, 0);
+  assert.equal('escalationLevel' in decided.json(), false);
   assert.equal(escalatedEvents(decided.json()).length, 1, 'the history keeps the crossing');
   assert.deepEqual(await escalated(), []);
 });
@@ -197,6 +197,13 @@ test('#364 the dashboard snapshot counts escalated requests and carries the leve
   assert.ok(trends.escalatedCount >= 1);
   assert.equal('escalatedCount' in trends.totals, false);
   assert.equal(trends.overdue.find(row => row.id === id).escalationLevel, 2);
+});
+
+test('#413 a request that is not escalated has no escalation fields', async t => {
+  const { app, id } = await stale(t, 1, -100);
+  const body = await card(app, id);
+  assert.equal('escalationLevel' in body, false);
+  assert.equal('escalationReason' in body, false);
 });
 
 test('#413 undo still works on an escalated request', async t => {

@@ -44,7 +44,7 @@ export interface Complaint {
   location?: GeoPoint;
   /** Derived on read (escalation.ts), never stored. */
   escalationLevel?: 0 | 1 | 2 | 3;
-  escalationReason?: string | null;
+  escalationReason?: string;
 }
 
 export interface GeoPoint { latitude: number; longitude: number }

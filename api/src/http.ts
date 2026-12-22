@@ -94,8 +94,10 @@ export function isSimulated(request: FastifyRequest): boolean {
 /** Redact only response views; the stored author remains available for access checks. */
 export function present(item: Complaint, now = Date.now(), viewer?: User): ComplaintView {
   const history = withEscalations(item, item.history.map(event => ({ ...event, simulated: event.simulated ?? false })), now);
-  const { level: escalationLevel, reason: escalationReason } = escalationOf(item, now);
-  const view = { ...item, simulated: item.simulated ?? false, history, escalationLevel, escalationReason,
+  const { level, reason } = escalationOf(item, now);
+  const view = { ...item, simulated: item.simulated ?? false, history,
+    // Sent only when escalated, so an untouched request reads exactly as it is stored.
+    ...(level > 0 ? { escalationLevel: level, escalationReason: reason! } : {}),
     overdue: !terminalStatuses.includes(item.status) && Date.parse(item.dueAt) < now };
   if (!item.anonymous || viewer?.id === item.author.id) return view;
   return { ...view, author: { name: 'Аноним' },

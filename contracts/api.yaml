@@ -3603,14 +3603,11 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 3,
-            "description": "Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. The higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 after ESCALATION_INACTIVITY_H hours without action, default 72; waiting for clarification does not count). 0 for implemented, rejected and closed. Not stored: changing the variable also changes past derived events."
+            "description": "Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. The higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 after ESCALATION_INACTIVITY_H hours without action, default 72; waiting for clarification does not count). 0 for implemented, rejected and closed; on a complaint the field is absent instead of 0. Not stored: changing the variable also changes past derived events."
           },
           "escalationReason": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Russian text explaining escalationLevel; null when the level is 0."
+            "type": "string",
+            "description": "Russian text explaining escalationLevel; absent together with it."
           },
           "id": {
             "type": "string",
