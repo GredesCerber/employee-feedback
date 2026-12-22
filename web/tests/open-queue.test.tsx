@@ -50,6 +50,8 @@ it('queue rows show the escalation level from the API (#413)', async () => {
   Object.assign(records[0]!, { escalationLevel: 2 });
   await open('/queue');
   expect((await screen.findAllByText('Эскалация: руководитель направления'))).toHaveLength(1);
+  // The badge does not stick to the request number.
+  expect(document.querySelector('.queue-record .escalation-badge')!.closest('.queue-record')!.textContent).toContain(`${records[0]!.number} Эскалация`);
   delete (records[0] as { escalationLevel?: number }).escalationLevel;
 });
 
