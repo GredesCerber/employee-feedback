@@ -1,5 +1,6 @@
 import type { Category, Complaint, ReferenceData } from './model.js';
 import { terminalStatuses } from './model.js';
+import { escalationOf } from './escalation.js';
 
 /** One in-memory snapshot, using only synthetic timestamps and category counts. */
 export function summarize(complaints: readonly Complaint[], categories: readonly Category[], now = new Date(),
@@ -89,12 +90,15 @@ export function trends(complaints: readonly Complaint[], categories: readonly Ca
   const overdue = complaints.filter(item => !terminalStatuses.includes(item.status) && Date.parse(item.dueAt) < nowMs)
     .map(item => ({ id: item.id, number: item.number, categoryId: item.categoryId,
       categoryName: categories.find(category => category.id === item.categoryId)?.name ?? item.categoryId,
-      dueAt: item.dueAt, overdueHours: (nowMs - Date.parse(item.dueAt)) / 3600000 }))
+      dueAt: item.dueAt, overdueHours: (nowMs - Date.parse(item.dueAt)) / 3600000,
+      escalationLevel: escalationOf(item, nowMs).level }))
     .sort((a, b) => b.overdueHours - a.overdueHours || compare(a.id, b.id));
   const completed = complaints.filter(item => terminalStatuses.includes(item.status) && item.closedAt !== null);
   const closedCount = complaints.filter(item => terminalStatuses.includes(item.status)).length;
+  // Outside totals and the overdue list: a request can be escalated for inactivity before its due date.
+  const escalatedCount = complaints.filter(item => escalationOf(item, nowMs).level >= 2).length;
   return {
-    generatedAt: now.toISOString(), byDay, byWeek, byCategory, byDepartment, topThemes, overdue,
+    escalatedCount, generatedAt: now.toISOString(), byDay, byWeek, byCategory, byDepartment, topThemes, overdue,
     totals: { total: complaints.length, openCount: complaints.length - closedCount, closedCount, overdueCount: overdue.length,
       averageResolutionHours: completed.length
         ? completed.reduce((sum, item) => sum + (Date.parse(item.closedAt!) - Date.parse(item.createdAt)) / 3600000, 0) / completed.length

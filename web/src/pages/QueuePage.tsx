@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSession } from '../app/session';
+import { EscalationBadge } from '../features/escalation';
 import type { paths } from '../api/client';
 import { requireData, useResource } from '../features/data';
 import { dateLabel, Loading, LoadError, StatusBadge, statusLabels } from '../features/complaint';
@@ -292,6 +293,7 @@ export default function QueuePage() {
           <div className="queue-record">
             <Link className="complaint-number" to={`/queue/${item.id}`} state={{ queueSearch: urlKey }}>{item.number}</Link>
             {item.simulated && <ImitationBadge hint={t("создано демо-симулятором")} />}
+            <EscalationBadge level={item.escalationLevel} />
             <p className="item-description">{item.description}</p>
           </div>
           <div className="queue-status"><StatusBadge status={item.status} /></div>
