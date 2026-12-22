@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { referenceLabel, useI18n } from '../i18n';
 import { useSession } from '../app/session';
+import { ApiError } from '../api/client';
 import { errorMessage, requireData, retryAfterOf, useCooldown, useResource } from './data';
 import { Loading, LoadError, StatusBadge, statusLabels } from './complaint';
 import type { Complaint } from './complaint';
@@ -11,13 +12,17 @@ import './engagement.css';
 
 type Similar = components['schemas']['SimilarComplaint'];
 const open = (status: string) => !['implemented', 'rejected', 'closed'].includes(status);
+/** Текст уходит в адрес запроса: 5000 знаков кириллицы не проходят по размеру заголовков сервера (431). */
+export const SIMILAR_QUERY_MAX = 1500;
 
 /** Руководитель объединяет близкие обращения в одну общую проблему с планом (решение остаётся за человеком). */
-export function MergeIntoProblem({ item, categoryName, onUpdated, found }: { item: Complaint; categoryName: string; onUpdated: (message?: string) => void; found?: Similar[] }) {
+export function MergeIntoProblem({ item, categoryName, onUpdated, found, onConflict }: { item: Complaint; categoryName: string; onUpdated: (message?: string) => void; found?: Similar[]; onConflict?: () => void }) {
   const { t, locale } = useI18n();
   const { api } = useSession();
   const [expanded, setExpanded] = useState(false);
-  const [candidates, setCandidates] = useState<Similar[] | null>(found ?? null);
+  const [searched, setCandidates] = useState<Similar[] | null>(null);
+  // Подсказка очереди передаёт готовый и обновляемый список.
+  const candidates = found ?? searched;
   const [selected, setSelected] = useState<string[]>([]);
   const [title, setTitle] = useState(categoryName);
   const [plan, setPlan] = useState('');
@@ -27,7 +32,7 @@ export function MergeIntoProblem({ item, categoryName, onUpdated, found }: { ite
   useEffect(() => {
     if (!expanded || candidates !== null) return;
     let active = true;
-    api.GET('/complaints/similar', { params: { query: { text: item.description.slice(0, 5000) } } })
+    api.GET('/complaints/similar', { params: { query: { text: item.description.slice(0, SIMILAR_QUERY_MAX) } } })
       .then(result => { if (active) setCandidates((result.data?.items ?? []).filter(other => other.id !== item.id && open(other.status))); })
       .catch(() => { if (active) setCandidates([]); });
     return () => { active = false; };
@@ -36,16 +41,18 @@ export function MergeIntoProblem({ item, categoryName, onUpdated, found }: { ite
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (selected.length === 0) { setError(t("Выберите хотя бы одно похожее обращение.")); return; }
+    const chosen = selected.filter(id => candidates?.some(other => other.id === id));
+    if (chosen.length === 0) { setError(t("Выберите хотя бы одно похожее обращение.")); return; }
     if (title.trim().length < 3) { setError(t("Название проблемы — не короче трёх символов.")); return; }
     if (busy || cooldown.active) return;
     setBusy(true); setError('');
     try {
-      requireData((await api.POST('/problems', { body: { title: title.trim(), ...(plan.trim() ? { plan: plan.trim() } : {}), complaintIds: [item.id, ...selected] } })).data);
+      requireData((await api.POST('/problems', { body: { title: title.trim(), ...(plan.trim() ? { plan: plan.trim() } : {}), complaintIds: [item.id, ...chosen] } })).data);
       onUpdated(t("Обращения объединены в общую проблему."));
     } catch (failure) {
       const wait = retryAfterOf(failure);
       if (wait) cooldown.start(wait); else setError(errorMessage(failure));
+      if (failure instanceof ApiError && failure.status === 409) onConflict?.();
     } finally { setBusy(false); }
   }
   return <details className="action-panel" open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
@@ -76,7 +83,7 @@ type Group = { seed: Complaint; others: Similar[] };
  * Подсказка в очереди (#363): открытые обращения страницы сверяются по очереди с тем же поиском похожих,
  * что и в карточке; показываем первую найденную группу. Объединяет только руководитель.
  */
-export function QueueMergeHint({ items, categoryName, onUpdated }: { items: Complaint[]; categoryName: (item: Complaint) => string; onUpdated: (message?: string) => void }) {
+export function QueueMergeHint({ items, categoryName, onUpdated, linkState }: { items: Complaint[]; categoryName: (item: Complaint) => string; onUpdated: (message?: string) => void; linkState?: { queueSearch: string } }) {
   const { t } = useI18n();
   const { api, role } = useSession();
   const [group, setGroup] = useState<Group | null>(null);
@@ -86,12 +93,21 @@ export function QueueMergeHint({ items, categoryName, onUpdated }: { items: Comp
   const latest = useRef(candidates);
   latest.current = candidates;
   const shownSeed = useRef<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const rescan = useCallback(() => { shownSeed.current = null; setAttempt(value => value + 1); }, []);
+  // Пока показ открыт, обращения могли закрыть или объединить: сверяемся с текущим списком очереди.
+  const stillOpen = (id: string, status: string) => {
+    const now = items.find(item => item.id === id);
+    return now ? open(now.status) && !now.problem : open(status);
+  };
+  const others = group?.others.filter(other => stillOpen(other.id, other.status)) ?? [];
+  const exhausted = group !== null && others.length === 0;
+  useEffect(() => { if (exhausted) rescan(); }, [exhausted, rescan]);
   useEffect(() => {
     // Пока обращение, вокруг которого собрана группа, в очереди, подсказку и отмеченное в форме не трогаем.
     if (shownSeed.current && key.split(' ').includes(shownSeed.current)) return;
     shownSeed.current = null;
-    setGroup(null);
-    if (!key) return;
+    if (!key) { setGroup(null); return; }
     let active = true;
     (async () => {
       const problems = (await api.GET('/problems')).data?.items ?? [];
@@ -99,21 +115,24 @@ export function QueueMergeHint({ items, categoryName, onUpdated }: { items: Comp
       for (const seed of latest.current) {
         if (!active) return;
         if (merged.has(seed.id)) continue;
-        const result = await api.GET('/complaints/similar', { params: { query: { text: seed.description.slice(0, 5000) } } });
-        const others = (result.data?.items ?? []).filter(other => other.id !== seed.id && open(other.status)
+        // Ошибка поиска по одному обращению не отменяет поиск по остальным.
+        const result = await api.GET('/complaints/similar', { params: { query: { text: seed.description.slice(0, SIMILAR_QUERY_MAX) } } }).catch(() => undefined);
+        if (!result) continue;
+        const others = (result.data?.items ?? []).filter(other => other.id !== seed.id && stillOpen(other.id, other.status)
           && !merged.has(other.id) && other.score >= MERGE_HINT_MIN_SCORE);
         if (others.length > 0) { if (active) { shownSeed.current = seed.id; setGroup({ seed, others }); } return; }
       }
+      if (active) setGroup(null);
     })().catch(() => { /* подсказка необязательна: очередь работает и без неё */ });
     return () => { active = false; };
-  }, [api, key]);
-  if (!group || !key.split(' ').includes(group.seed.id)) return null;
-  const links = [group.seed, ...group.others];
+  }, [api, key, attempt]);
+  if (!group || others.length === 0 || !key.split(' ').includes(group.seed.id)) return null;
+  const links = [group.seed, ...others];
   return <section className="queue-merge-hint" aria-labelledby="queue-merge-title">
     <h2 id="queue-merge-title">{t("Похожие обращения в очереди")}</h2>
     <p>{t("Возможно, это одна общая проблема. Это только подсказка: решение принимаете вы.")}</p>
-    <ul>{links.map(item => <li key={item.id}><Link to={`/queue/${encodeURIComponent(item.id)}`}>{item.number}</Link></li>)}</ul>
-    <MergeIntoProblem key={group.seed.id} item={group.seed} found={group.others} categoryName={categoryName(group.seed)} onUpdated={onUpdated} />
+    <ul>{links.map(item => <li key={item.id}><Link to={`/queue/${encodeURIComponent(item.id)}`} state={linkState}>{item.number}</Link></li>)}</ul>
+    <MergeIntoProblem key={group.seed.id} item={group.seed} found={others} categoryName={categoryName(group.seed)} onUpdated={onUpdated} onConflict={rescan} />
   </section>;
 }
 

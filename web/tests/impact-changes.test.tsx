@@ -25,6 +25,9 @@ describe('#368 изменения категорий к прошлому пер�
     answer(9, [category('documents', 'Документооборот', 5, 1), category('it', 'Интеграции и IT', 2, 4),
       category('training', 'Обучение', 3, 3), category('results', 'Результаты работы', 2, 1)]);
     const table = await open();
+    // Порядок колонок тот же, что в таблице показателей: сначала «Сейчас», потом «Было».
+    const headers = (name: string) => within(screen.getByRole('table', { name })).getAllByRole('columnheader').map(cell => cell.textContent);
+    expect(headers('Изменения по категориям').slice(1)).toEqual(headers('Эффект пилота').slice(1));
     const up = row(table, 'Документооборот');
     expect(up.textContent).toContain('▲');
     expect(up.textContent).toContain('+4');

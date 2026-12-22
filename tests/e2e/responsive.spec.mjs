@@ -162,6 +162,15 @@ async function checkPhone(page, label) {
   expect.soft(await smallTargets(page), `${label}: цели нажатия меньше 44 px`).toEqual([]);
 }
 
+/** Пары элементов шапки, чьи прямоугольники пересекаются. */
+async function overlapping(page) {
+  return page.evaluate(() => {
+    const parts = [...document.querySelectorAll('.app-header .brand, .app-header .role-selector select, .app-header .language-switch, .app-header > .imitation-badge, .notification-bell > button')]
+      .map(element => [element.getAttribute('class') || element.tagName, element.getBoundingClientRect()]).filter(([, box]) => box.width > 0);
+    return parts.flatMap(([a, x], index) => parts.slice(index + 1).filter(([, y]) => x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1).map(([b]) => `${a} × ${b}`));
+  });
+}
+
 async function openDisclosures(page) {
   await page.locator('main details:not([open]) > summary').evaluateAll(nodes => nodes.forEach(node => node.click()));
 }
@@ -178,6 +187,13 @@ for (const width of phoneWidths) {
   test(`#352 подача, мои обращения, карточки, очередь, дашборд и сводка на ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
+    // Элементы шапки не налезают друг на друга ни в одной роли.
+    for (const role of ['manager', 'employee']) {
+      await switchRole(page, role);
+      await expect(page.getByRole('button', { name: /уведомлени/i })).toBeVisible();
+      expect(await overlapping(page), `${width}px шапка, ${role}`).toEqual([]);
+      if (process.env.E2E_SHOT_DIR) await page.screenshot({ path: `${process.env.E2E_SHOT_DIR}/header-${role}-${width}.png` });
+    }
 
     await menuLink(page, 'Новое обращение').click();
     await expect(page.getByRole('heading', { level: 1, name: 'Новое обращение' })).toBeVisible();
@@ -222,11 +238,27 @@ for (const width of phoneWidths) {
     await menuLink(page, 'Дашборд').click();
     await expect(page.getByRole('table', { name: 'Эффект пилота' })).toBeVisible();
     await checkPhone(page, `${width}px дашборд`);
+    // Кликабельные плитки выглядят так же, как остальные: столбиком, по левому краю.
+    for (const tile of await page.locator('.metric-card-link').all()) await expect(tile).toHaveCSS('display', 'flex');
+    if (process.env.E2E_SHOT_DIR) await page.screenshot({ path: `${process.env.E2E_SHOT_DIR}/dashboard-${width}.png` });
 
     await switchRole(page, 'admin');
     await menuLink(page, 'Сводка').click();
     await expect(page.getByRole('heading', { level: 1, name: 'Сводка' })).toBeVisible();
     await openDisclosures(page);
     await checkPhone(page, `${width}px сводка`);
+
+    await menuLink(page, 'Пользователи и права').click();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await openDisclosures(page);
+    await checkPhone(page, `${width}px пользователи и права`);
+    await page.getByRole('link', { name: 'О прототипе' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await checkPhone(page, `${width}px о прототипе`);
+    await switchRole(page, 'employee');
+    await menuLink(page, 'Мои обращения').click();
+    await page.getByRole('link', { name: 'Вся лента улучшений' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Вы предложили — мы сделали' })).toBeVisible();
+    await checkPhone(page, `${width}px лента улучшений`);
   });
 }

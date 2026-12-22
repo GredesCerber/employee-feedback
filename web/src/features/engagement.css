@@ -37,3 +37,4 @@ form.result-feedback :is(h2, p) { margin: 0; }
 .queue-merge-hint h2 { margin: 0; font-size: var(--font-size-sm); }
 .queue-merge-hint ul { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; padding: 0; list-style: none; }
 .queue-merge-hint li a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+.queue-merged:empty { margin: 0; }

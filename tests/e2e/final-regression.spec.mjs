@@ -66,6 +66,8 @@ async function dashboardTotals(page) {
   await nav(page).getByRole('link', { name: 'Дашборд' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Дашборд' })).toBeVisible();
   await expect(tile(page, 'dash-total')).toHaveText(/\d/);
+  // Пока счётчик анимируется, textContent склеивает промежуточное и итоговое число («1» + «25»): ждём конца.
+  for (const id of ['dash-total', 'dash-open']) await expect(tile(page, id).locator('[aria-hidden="true"]')).toHaveCount(0);
   return { total: await numberOf(tile(page, 'dash-total')), open: await numberOf(tile(page, 'dash-open')) };
 }
 

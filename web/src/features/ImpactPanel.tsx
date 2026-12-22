@@ -58,9 +58,9 @@ export function ImpactPanel() {
         <tbody>{rows.map(row => <tr key={row.key}><th scope="row">{row.label}</th><td>{row.value(data.current)}</td><td>{row.value(data.previous)}</td><td>{comparable ? row.change(data.current, data.previous) : noComparison}</td></tr>)}</tbody></table>
       {!comparable && <p className="muted">{noComparison}</p>}
       {comparable && categories.length > 0 && <table className="impact-categories" aria-label={t("Изменения по категориям")}>
-        <thead><tr><th scope="col">{t("Категория")}</th><th scope="col">{t("Было")}</th><th scope="col">{t("Сейчас")}</th><th scope="col">{t("Изменение")}</th></tr></thead>
+        <thead><tr><th scope="col">{t("Категория")}</th><th scope="col">{t("Сейчас")}</th><th scope="col">{t("Было")}</th><th scope="col">{t("Изменение")}</th></tr></thead>
         <tbody>{categories.map(item => <tr key={item.categoryId}><th scope="row">{referenceLabel(locale, 'category', item.categoryId, item.categoryName)}</th>
-          <td>{number.format(item.previous)}</td><td>{number.format(item.current)}</td><td>{trend(item.current, item.previous)}</td></tr>)}</tbody></table>}
+          <td>{number.format(item.current)}</td><td>{number.format(item.previous)}</td><td>{trend(item.current, item.previous)}</td></tr>)}</tbody></table>}
       {shifts.length > 0 && <ul className="impact-shifts" aria-label={t("Изменения по темам")}>{shifts.map(item => <li key={item.categoryId}>
         {item.current > item.previous
           ? t("Обращений по теме «{name}» стало больше: {previous} → {current}.", { name: referenceLabel(locale, 'category', item.categoryId, item.categoryName), previous: item.previous, current: item.current })

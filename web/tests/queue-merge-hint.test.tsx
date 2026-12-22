@@ -61,6 +61,10 @@ describe('#363 подсказка объединения в очереди', () 
     const user = userEvent.setup();
     open();
     const hint = await screen.findByRole('region', { name: hintName });
+    // Контейнер статуса есть заранее: скринридер объявит текст, который в нём появится.
+    const status = document.querySelector('.queue-merged')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.textContent).toBe('');
     await user.click(within(hint).getByText('Объединить с похожими в общую проблему'));
     const boxes = await within(hint).findAllByRole('checkbox');
     expect(boxes).toHaveLength(2);
@@ -68,7 +72,8 @@ describe('#363 подсказка объединения в очереди', () 
     await user.click(boxes[0]!);
     await user.click(within(hint).getByRole('button', { name: 'Объединить' }));
     await waitFor(() => expect(posts).toEqual([{ title: 'Документооборот', complaintIds: ['complaint-1', 'complaint-2'] }]));
-    expect(await screen.findByText('Обращения объединены в общую проблему.')).toBeTruthy();
+    await waitFor(() => expect(status.textContent).toBe('Обращения объединены в общую проблему.'));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
     await waitFor(() => expect(screen.queryByRole('region', { name: hintName })).toBeNull());
   });
 

@@ -7,7 +7,7 @@
   /* Одиночные ссылки (не внутри строки текста). */
   .app-shell :is(.demo-controls, .actions, .feedback-return, .item-header, .queue-record, .dashboard-panel > p, .improvements-teaser > p) > a,
   .app-shell a.complaint-number,
-  .app-shell :is(.overdue-list a, .routing-rules p > a, .metric-card > a, .summary-table-panel li a, .problem-list p a),
+  .app-shell :is(.overdue-list a, .routing-rules p > a, .metric-card > a:not(.metric-card-link), .summary-table-panel li a, .problem-list p a),
   .app-shell main > section > p > a:only-child,
   .app-shell main > section > a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
   .app-shell .leaflet-container .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
@@ -28,4 +28,16 @@
 @media (max-width: 720px) {
   .app-shell main :is(h1, h2, h3, p, li, dd, strong, label) { overflow-wrap: anywhere; }
   .app-shell .problem-list li { min-width: 0; }
+}
+
+/* #352: три кнопки языка по 44 px не помещаются в прежний ряд: метка «Имитация» уходит в ряд с названием. */
+@media (max-width: 480px) {
+  .app-shell .app-header { grid-template-columns: minmax(0, 1fr) auto; }
+  .app-shell .app-header > .brand { grid-row: 1; grid-column: 1; padding-inline-end: 0; }
+  .app-shell .app-header > .imitation-badge { grid-row: 1; grid-column: 2; justify-self: start; align-self: center; }
+}
+/* На самых узких экранах название занимает всю первую строку, а метка переходит в третью. */
+@media (max-width: 360px) {
+  .app-shell .app-header > .brand { grid-column: 1 / -1; margin-inline-end: 52px; }
+  .app-shell .app-header > .imitation-badge { grid-row: 3; grid-column: 1 / -1; }
 }

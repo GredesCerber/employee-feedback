@@ -187,6 +187,8 @@ export default function QueuePage() {
   useEffect(() => setMerged(''), [urlKey]);
   function onMerged(message?: string) {
     setMerged(message ?? '');
+    // Форма объединения исчезает вместе с подсказкой: фокус переносим на заголовок.
+    heading.current?.focus();
     setPolled(undefined);
     result.reload();
   }
@@ -276,12 +278,12 @@ export default function QueuePage() {
       {filterError && <p id="filter-error" role="alert" className="field-error">{t(filterError)}</p>}
       <div className="actions"><button className="primary-button" type="submit">{t("Применить фильтры")}</button><button type="button" onClick={reset}>{t("Сбросить")}</button></div>
     </form>}
-    {merged && <p role="status" className="queue-merged">{merged}</p>}
+    <p role="status" className="queue-merged">{merged}</p>
     {(result.loading || stale) && <Loading label={t("Загрузка очереди…")} />}
     {result.error && <LoadError message={result.error} retry={result.reload} retryAfter={result.retryAfter} />}
     {shown && !stale && <><p className="muted queue-counter" aria-live="polite"><span>{t("Найдено:")} {number.format(shown.total)}</span>{overall.data !== undefined && <> <span>{t("из")} {number.format(overall.data)}</span></>}{applied.statusGroup && <span> · {t("Только открытые")}</span>}</p>
       <PageCompletionSignal items={shown.items} />
-      <QueueMergeHint items={shown.items} onUpdated={onMerged}
+      <QueueMergeHint items={shown.items} onUpdated={onMerged} linkState={{ queueSearch: urlKey }}
         categoryName={item => referenceLabel(locale, 'category', item.categoryId, reference.data?.categories.find(category => category.id === item.categoryId)?.name ?? item.categoryId)} />
       {shown.items.length === 0 ? <div className="empty-state"><p>{applied.q ? t('По запросу «{query}» обращений нет.', { query: applied.q }) : t("По выбранным фильтрам обращений нет.")}</p><p className="muted">{t("Измените условия или нажмите «Сбросить фильтры», чтобы увидеть всю очередь.")}</p><div className="actions"><button type="button" onClick={() => { reset(); heading.current?.focus(); }}>{t("Сбросить фильтры")}</button>{applied.q && <button type="button" onClick={clearSearch}>{t("Сбросить поиск")}</button>}</div></div> : <>
         <div className="queue-list-header" aria-hidden="true"><span>{t("Обращение")}</span><span>{t("Статус")}</span><span>{t("Ответственный")}</span><span>{t("Срок")}</span></div>
