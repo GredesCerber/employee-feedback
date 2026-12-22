@@ -14,6 +14,8 @@ export class ComplaintStore {
   private readonly database?: DatabasePersistence;
   /** Complaints not yet confirmed by the database; the newest snapshot per id wins. */
   private readonly dirty = new Map<string, Complaint>();
+  /** Pending complaints that must share a transaction: complaint id -> its group. */
+  private readonly dirtyGroups = new Map<string, Set<string>>();
   private draining: Promise<void> | null = null;
   private resetting = false;
   private retryTimer: NodeJS.Timeout | null = null;
@@ -110,15 +112,20 @@ export class ComplaintStore {
         return;
       }
     }
-    // Everything pending goes as one batch, so a group queued by saveMany shares a transaction.
+    // A group queued by saveMany shares a transaction; unrelated complaints are written one by one,
+    // so a row the database refuses does not hold back the writes queued before it.
     const pending = [...this.dirty];
-    const batches = database.saveMany && pending.length > 1 ? [pending] : pending.map(entry => [entry]);
-    for (const batch of batches) {
+    const batches = new Map<Set<string> | string, [string, Complaint][]>();
+    for (const entry of pending) {
+      const key = (database.saveMany && this.dirtyGroups.get(entry[0])) || entry[0];
+      batches.set(key, [...(batches.get(key) ?? []), entry]);
+    }
+    for (const batch of batches.values()) {
       if (this.resetting) return;
       try {
         if (batch.length > 1) await database.saveMany!(batch.map(([, item]) => item));
         else await database.save(batch[0]![1]);
-        for (const [id, item] of batch) if (this.dirty.get(id) === item) this.dirty.delete(id);
+        for (const [id, item] of batch) if (this.dirty.get(id) === item) { this.dirty.delete(id); this.dirtyGroups.delete(id); }
         this.writeError = null;
       } catch (error) {
         this.writeError = error;
@@ -222,6 +229,11 @@ export class ComplaintStore {
     for (const copy of copies) this.records.set(copy.id, copy);
     if (!this.database) return;
     for (const copy of copies) this.dirty.set(copy.id, structuredClone(copy));
+    if (copies.length > 1) {
+      // Overlapping pending groups become one.
+      const group = new Set(copies.flatMap(copy => [copy.id, ...(this.dirtyGroups.get(copy.id) ?? [])]));
+      for (const id of group) if (this.dirty.has(id)) this.dirtyGroups.set(id, group);
+    }
     void this.flush();
   }
   /**
@@ -239,6 +251,7 @@ export class ComplaintStore {
       this.persistence?.save(seed);
       await this.database?.replaceAll(seed);
       this.dirty.clear();
+      this.dirtyGroups.clear();
       if (this.retryTimer) clearTimeout(this.retryTimer);
       this.retryTimer = null;
       this.writeError = null;

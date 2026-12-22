@@ -75,6 +75,24 @@ test('the database gets a group in one batch', async () => {
   assert.deepEqual(batches, [['complaint-1', 'complaint-2', 'complaint-3']]);
 });
 
+test('a row the database refuses does not hold back unrelated writes queued before it', async t => {
+  const saved = [];
+  const refuse = ids => { if (ids.includes('complaint-9')) throw new Error('refused row'); saved.push(ids); };
+  const store = new ComplaintStore(undefined, { async load() { return []; }, async replaceAll() {}, async close() {},
+    async save(item) { refuse([item.id]); }, async saveMany(items) { refuse(items.map(item => item.id)); } });
+  const [a, b, c, d] = ['complaint-1', 'complaint-2', 'complaint-3', 'complaint-9'].map(id => ({ id }));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  // All of this is queued while the first write is running.
+  store.save({ id: 'complaint-0' });
+  store.save(a);
+  store.saveMany([b, c]);
+  store.saveMany([c, d]);
+  store.save({ id: 'complaint-5' });
+  await store.flush();
+  // Overlapping groups stay together: b, c and d wait for the refused row, a does not.
+  assert.deepEqual(saved, [['complaint-0'], ['complaint-1']]);
+});
+
 test('a failed write while creating a common problem links nothing and can be retried', async t => {
   const { app } = await setup(t);
   const ids = [];
