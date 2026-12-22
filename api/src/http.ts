@@ -73,9 +73,11 @@ export function validateBody<T>(name: string, value: unknown): T {
 }
 export function identity(app: FastifyInstance, request: FastifyRequest, roles?: Role[]): User {
   const bearer = /^Bearer (\S+)$/.exec(String(request.headers.authorization ?? ''))?.[1];
-  const id = bearer ? verifyToken(bearer) : request.headers['x-demo-user'];
+  // Without demo mode only a signed token names the user; the demo header is ignored.
+  const id = bearer ? verifyToken(bearer) : app.demoMode ? request.headers['x-demo-user'] : undefined;
   const user = typeof id === 'string' ? app.store.users.find(user => user.id === id) : undefined;
-  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', bearer ? 'Сессия недействительна, войдите снова.' : 'Выберите известного демо-пользователя.');
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', bearer ? 'Сессия недействительна, войдите снова.'
+    : app.demoMode ? 'Выберите известного демо-пользователя.' : 'Войдите по логину и паролю.');
   if (roles && !roles.includes(user.role)) throw new ApiError(403, 'FORBIDDEN', 'Роль не разрешает это действие.');
   return user;
 }
@@ -89,7 +91,7 @@ export function visibleComplaint(app: FastifyInstance, id: string, user: User): 
 }
 /** Simulator marker is retained independently of response redaction. */
 export function isSimulated(request: FastifyRequest): boolean {
-  return process.env.DEMO_SIMULATION_ENABLED === 'true' && request.headers['x-demo-source'] === 'simulator';
+  return request.server.demoMode && process.env.DEMO_SIMULATION_ENABLED === 'true' && request.headers['x-demo-source'] === 'simulator';
 }
 /** Redact only response views; the stored author remains available for access checks. */
 export function present(item: Complaint, now = Date.now(), viewer?: User): ComplaintView {

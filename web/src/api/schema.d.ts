@@ -267,7 +267,7 @@ export interface paths {
         };
         /**
          * Suggest a category from offline demo examples
-         * @description All demo roles may request a category suggestion for their submitted text. Preserve the category id/name or null response format. The baseline #121 uses recorded api/data/ai-fixtures.json examples or deterministic demo rules with source=demo-fixture. The optional #149 provider reports source=llm only after successful live inference, source=rules for local fallback without a configured key or after failure, and source=none with category=null for unknown or trimmed-short text. Never expose provider keys or raw upstream errors. The client identifies the actual source and preserves a category the user already chose.
+         * @description All demo roles may request a category suggestion for their submitted text. Preserve the category id/name or null response format. The baseline #121 uses recorded api/data/ai-fixtures.json examples or deterministic demo rules with source=demo-fixture. The optional #149 provider reports source=llm only after successful live inference, source=rules for local fallback without a configured key or after failure, and source=none with category=null for unknown or trimmed-short text. Never expose provider keys or raw upstream errors. The client identifies the actual source and preserves a category the user already chose. Rate limited per user like write requests (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.
          */
         get: operations["suggestCategory"];
         put?: never;
@@ -309,7 +309,7 @@ export interface paths {
         put?: never;
         /**
          * Restore the original synthetic demonstration dataset
-         * @description Admin only, no request body. Replace all complaints, comments, history and undo state with the immutable seed and restart numbering after the maximum seed number. Clear derived notification state; if PERSIST_FILE is enabled, persist the reset snapshot atomically before success. Return loadedCount and log a reset event without complaint text or secrets. DEMO_RESET_ENABLED=false returns 404 NOT_FOUND without changing data; after identity/role authorization, use a safe disabled-feature message. Errors must not leave a partially reset store. This is a demo feature, disabled in production.
+         * @description Admin only, no request body. Replace all complaints, comments, history and undo state with the immutable seed and restart numbering after the maximum seed number. Clear derived notification state; if PERSIST_FILE is enabled, persist the reset snapshot atomically before success. Return loadedCount and log a reset event without complaint text or secrets. DEMO_RESET_ENABLED=false returns 404 NOT_FOUND without changing data; after identity/role authorization, use a safe disabled-feature message. Errors must not leave a partially reset store. This is a demo feature: outside demo mode (DEMO_MODE) it returns the same 404.
          */
         post: operations["resetDemo"];
         delete?: never;
@@ -347,7 +347,7 @@ export interface paths {
         };
         /**
          * Read a weekly digest with an honest fallback
-         * @description Manager/admin only; employees receive 403. Select complaints by createdAt in the half-open UTC period [from,to), then apply optional department. If omitted, to is the snapshot time and from is seven days before to. If only from is supplied, to defaults to now; if only to is supplied, from defaults to seven days before it. Invalid timestamps or from >= to return 422. Compute total, category/department counts and overdue count from this same selected cohort; empty input returns a readable no-complaints template and highlights=[]. Send aggregates only to the optional provider: category/department labels and counts, no raw complaint text, author data, identifiers, comments or attachments. Provider failure returns 200 with source=template, never a provider exception or secret. Successful generation alone may use source=llm. Cache identical selected aggregate facts and filters for at most 60 seconds; return the cached generatedAt/period so the snapshot age remains visible. Changes to aggregate facts invalidate reuse. This endpoint does not change permissions or fields of GET /summary.
+         * @description Manager/admin only; employees receive 403. Select complaints by createdAt in the half-open UTC period [from,to), then apply optional department. If omitted, to is the snapshot time and from is seven days before to. If only from is supplied, to defaults to now; if only to is supplied, from defaults to seven days before it. Invalid timestamps or from >= to return 422. Compute total, category/department counts and overdue count from this same selected cohort; empty input returns a readable no-complaints template and highlights=[]. Send aggregates only to the optional provider: category/department labels and counts, no raw complaint text, author data, identifiers, comments or attachments. Provider failure returns 200 with source=template, never a provider exception or secret. Successful generation alone may use source=llm. Cache identical selected aggregate facts and filters for at most 60 seconds; return the cached generatedAt/period so the snapshot age remains visible. Changes to aggregate facts invalidate reuse. This endpoint does not change permissions or fields of GET /summary. Rate limited per user like write requests (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.
          */
         get: operations["getSummaryDigest"];
         put?: never;
@@ -534,7 +534,7 @@ export interface paths {
         };
         /**
          * Accounts offered on the login screen
-         * @description Public (no identity yet: this feeds the login screen). Active built-in demo accounts plus users added by an administrator; synthetic data, no secrets. Deactivated users are not listed.
+         * @description Public (no identity yet: this feeds the login screen). Active built-in demo accounts plus users added by an administrator; synthetic data, no secrets. Deactivated users are not listed. Outside demo mode (DEMO_MODE) the list is empty, demoMode is false and the login screen offers the password form only.
          */
         get: operations["listDemoAccounts"];
         put?: never;
@@ -626,7 +626,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with login and password
-         * @description Public. Returns a signed bearer token (12 hours). Passwords are stored as scrypt hashes; built-in demo accounts accept the demo password published in the README. The quick role picker (X-Demo-User) keeps working next to it. Wrong login or password: 401 with the same message. The attempt is written to the action journal.
+         * @description Public. Returns a signed bearer token (12 hours). Passwords are stored as scrypt hashes; in demo mode (DEMO_MODE) built-in demo accounts accept the demo password published in the README and the quick role picker (X-Demo-User) works next to it; outside demo mode both are refused. Wrong login or password: 401 with the same message. The attempt is written to the action journal.
          */
         post: operations["login"];
         delete?: never;
@@ -1618,6 +1618,8 @@ export interface components {
             items: components["schemas"]["AdminUser"][];
         };
         DemoAccountList: {
+            /** @description Sent as false when demo mode is off; absent in demo mode. */
+            demoMode?: boolean;
             items: components["schemas"]["User"][];
         };
         AdminUserInput: {
@@ -1809,7 +1811,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Per-demo-user write rate limit exceeded. No mutation or history entry is applied. Wait Retry-After seconds before retrying. Limits are process-local in the MVP; a known role may still receive 429 before operation authorization when its write bucket is exhausted. */
+        /** @description Rate limit exceeded: per user for writes and the AI-backed GET routes (per client address when such a GET has no user). No mutation or history entry is applied. Wait Retry-After seconds before retrying. Limits are process-local in the MVP; a known role may still receive 429 before operation authorization when its write bucket is exhausted. */
         TooManyRequests: {
             headers: {
                 /** @description Positive integer seconds until the current write window permits a retry. */
@@ -2324,6 +2326,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Validation"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
         };
     };
@@ -2402,7 +2405,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description Reset disabled by DEMO_RESET_ENABLED=false; authorized admins receive a safe unavailable-feature response. */
+            /** @description Reset disabled by DEMO_RESET_ENABLED=false or because demo mode is off; authorized admins receive a safe unavailable-feature response. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2472,6 +2475,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Validation"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
         };
     };

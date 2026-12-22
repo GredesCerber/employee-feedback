@@ -96,7 +96,7 @@ function cardPath(pathname: string, next: Role): string | undefined {
   return match && base ? `${base}/${match[1]}` : undefined;
 }
 
-function Shell() {
+function Shell({ demo }: { demo: boolean }) {
   const { t } = useI18n();
   const { role, setRole, userId, userName, logout } = useSession();
   const navigate = useNavigate();
@@ -123,27 +123,29 @@ function Shell() {
     setRole(next);
     navigate(target, { replace: true, state: accessNotice ? { accessNotice, from: `${location.pathname}${location.search}` } : null });
   }
+  // Без демо имя даёт сервер: у встроенной учётки оно может быть другим.
+  const builtIn = demo ? demoAccounts.find(account => account.id === userId) : undefined;
   return <div className="app-shell">
     <a className="skip-link" href="#main">{t("Перейти к содержимому")}</a>
     <header className="app-header">
       <Link className="brand" to={home[role]}><span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M7 24V8l9 9 9-9v16M7 8l9 16 9-16" /></svg></span><span>{t("Модус Трейд")}<small>{t("Обратная связь сотрудников")}</small></span></Link>
-      <label className="role-selector">
+      {demo && <label className="role-selector">
         <span>{t("Демонстрационная роль")}</span>
         <select value={role} onChange={event => switchRole(event.target.value)}>
           <option value="employee">{t("Сотрудник")}</option>
           <option value="manager">{t("Руководитель")}</option>
           <option value="admin">{t("Администратор")}</option>
         </select>
-      </label>
+      </label>}
       <LanguageSelect />
-      <ImitationBadge hint={t("выбор роли — не настоящий вход, пароля и учётной записи нет")} />
+      {demo && <ImitationBadge hint={t("выбор роли — не настоящий вход, пароля и учётной записи нет")} />}
     </header>
-    <aside className="demo-notice" aria-label={t("Демонстрация")}>{t("Демонстрация · только синтетические данные. Выбор роли имитирует вход.")}</aside>
+    {demo && <aside className="demo-notice" aria-label={t("Демонстрация")}>{t("Демонстрация · только синтетические данные. Выбор роли имитирует вход.")}</aside>}
     <div className="workspace">
       <aside className="workspace-sidebar">
         <h2 className="workspace-sidebar-title">{t("Рабочее пространство")}</h2>
         <nav aria-label={t("Основное меню")}>{navigation[role].map(item => <NavLink key={item.path} to={item.path}><NavigationIcon path={item.path} /><span>{t(item.label)}</span></NavLink>)}<LastComplaintButton key={role} /></nav>
-        <div className="session-box"><span className="session-user">{demoAccounts.some(account => account.id === userId) ? t(demoAccounts.find(account => account.id === userId)!.title) : userName ?? t('Сотрудник')}</span><button type="button" className="logout-button" onClick={logout}>{t('Выйти')}</button></div>
+        <div className="session-box"><span className="session-user">{builtIn ? t(builtIn.title) : userName ?? t('Сотрудник')}</span><button type="button" className="logout-button" onClick={logout}>{t('Выйти')}</button></div>
         <div ref={setSignalSlot} className="completion-slot" />
       </aside>
       {/* Колокольчик стоит в DOM после меню (порядок Tab «шапка → меню» не меняется), а в шапку выводится стилями. */}
@@ -179,6 +181,6 @@ function Shell() {
   </div>;
 }
 
-export default function App(props: { initialUserId?: string; onUserChange?: (userId: string) => void; onLogout?: () => void }) {
-  return <I18nProvider><SessionProvider {...props}><Shell /></SessionProvider></I18nProvider>;
+export default function App({ demo = true, ...props }: { initialUserId?: string; onUserChange?: (userId: string) => void; onLogout?: () => void; demo?: boolean }) {
+  return <I18nProvider><SessionProvider {...props} demo={demo}><Shell demo={demo} /></SessionProvider></I18nProvider>;
 }

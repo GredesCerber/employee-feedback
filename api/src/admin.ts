@@ -12,6 +12,8 @@ export function registerAdmin(app: FastifyInstance) {
   // Login screen has no identity yet: public list of accounts that can be chosen (no secrets, synthetic names).
   app.get('/demo-accounts', async request => {
     queryParameters(request, []);
+    // The flag tells the login screen to offer the password form only.
+    if (!app.demoMode) return { items: [], demoMode: false };
     return { items: app.store.users.filter(user => featured.has(user.id) || !seeded.has(user.id)) };
   });
 
