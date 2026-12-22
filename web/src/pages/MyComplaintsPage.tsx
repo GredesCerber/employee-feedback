@@ -114,6 +114,7 @@ export default function MyComplaintsPage() {
       <Link className="quick-action" to="/my?status=awaiting_clarification"><strong>{t("Ждут вашего ответа")}</strong><span>{t("Уточняющие вопросы руководителя")}</span></Link>
       <Link className="quick-action" to="/about"><strong>{t("Как всё устроено")}</strong><span>{t("Что реально, что имитация")}</span></Link>
     </nav>}
+    <p className="my-category-help"><Link to="/submit#category-cards">{t("Не знаете категорию? Выберите по примерам")}</Link></p>
     {lastId && <p className="feedback-return"><Link to={lastComplaintPath(role, lastId)}>{t("Вернуться к последнему обращению")}</Link></p>}
     {showTools && <form className="my-filters" role="search" aria-label={t("Поиск и фильтр обращений")} onSubmit={submitSearch}>
       <label className="my-filter-search">{t("Поиск по номеру или тексту")}<input type="search" value={search} maxLength={MY_SEARCH_MAX} onChange={event => setSearch(event.target.value)} /></label>

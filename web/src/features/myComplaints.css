@@ -31,3 +31,5 @@
   .my-quick-actions .quick-action { transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease, transform var(--motion-fast) ease, box-shadow var(--motion-fast) ease; }
   .my-quick-actions .quick-action:is(:hover, :focus-visible) { transform: translateY(-2px); }
 }
+.my-category-help { margin: 0 0 var(--space-3); }
+.my-category-help a { display: inline-flex; align-items: center; min-height: 44px; }
