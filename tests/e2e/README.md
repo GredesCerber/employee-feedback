@@ -45,12 +45,13 @@ E2E_BASE_URL=http://localhost:8080 npm --prefix tests/e2e run e2e
 E2E_API_PORT=3301 E2E_WEB_PORT=5301 npm --prefix tests/e2e run e2e
 ```
 
-API в e2e всегда запускается с пустыми ключами ИИ (Anthropic, Gemini, xAI, Groq): платных вызовов LLM нет.
+Playwright запускает API с пустыми ключами ИИ (Anthropic, Gemini, xAI, Groq): платных вызовов LLM нет. Это не касается
+уже работающих серверов, которые он переиспользует, и стенда из `E2E_BASE_URL`: они работают со своими ключами.
 
 ## В CI
 
-Задание `e2e` в [ci.yml](../../.github/workflows/ci.yml) запускает все `*.spec.mjs` в Chromium на каждый pull request и на
-каждое изменение `main`, кроме правок только в документах. Трейсы и скриншоты упавших тестов лежат в артефакте
+Задание `e2e` в [ci.yml](../../.github/workflows/ci.yml) запускает все `*.spec.mjs` в Chromium на каждое изменение `main` и на каждый
+pull request, кроме тех, что меняют только документы. Трейсы и скриншоты упавших тестов лежат в артефакте
 `e2e-failures` этого прогона (14 дней).
 
 ## Ограничения
