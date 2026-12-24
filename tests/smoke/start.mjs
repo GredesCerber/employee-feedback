@@ -44,7 +44,7 @@ const printed = /пароль: (\S+)/;
 const runs = [];
 try {
   // Порт сайта занимают, пока API уже поднимается: запуск не удаётся, но пароль созданного администратора показан.
-  const web = createServer(); web.listen(0, '127.0.0.1'); await once(web, 'listening');
+  const web = createServer(socket => socket.destroy()); web.listen(0, '127.0.0.1'); await once(web, 'listening');
   const { port } = web.address(); await new Promise(done => web.close(done));
   const failed = launch('--no-install', '--web-port', String(port)); runs.push(failed);
   await failed.until(/vite|building/i);
