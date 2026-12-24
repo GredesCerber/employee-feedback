@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import App from '../src/App';
 import type { Complaint } from '../src/features/complaint';
 import { answerDaysLabel, myFiltersFromUrl, myFiltersToQuery, myFiltersToUrl } from '../src/features/myComplaintsFilters';
+import { TestApp } from './testApp';
 
 // #312 A7: поиск и фильтр по статусу в «Моих обращениях»; A9: пустое состояние с объяснением.
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
@@ -48,7 +48,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 function open(entry = '/my') {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={[entry]}><App /><LocationProbe /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[entry]}><TestApp /><LocationProbe /></MemoryRouter>);
   return user;
 }
 

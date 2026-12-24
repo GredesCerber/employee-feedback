@@ -13,11 +13,9 @@ export interface DatabasePersistence {
   save(item: Complaint): Promise<void>;
   /** Optional: upsert several complaints in one transaction. */
   saveMany?(items: Complaint[]): Promise<void>;
-  /** Atomically replace all stored complaints (demo reset). */
-  replaceAll(items: Complaint[]): Promise<void>;
   /** Optional: directory (users and category rules) storage. */
   loadDirectory?(): Promise<DirectorySnapshot | null>;
-  saveDirectory?(snapshot: DirectorySnapshot | null): Promise<void>;
+  saveDirectory?(snapshot: DirectorySnapshot): Promise<void>;
   /** Optional: append-only action journal. */
   appendAudit?(entry: AuditEntry): Promise<void>;
   loadAudit?(limit: number): Promise<AuditEntry[]>;
@@ -30,11 +28,10 @@ export async function createPgPersistence(connectionString: string): Promise<Dat
     connectionString,
     max: 3,
     // Neon and most hosted Postgres require TLS; local docker Postgres does not.
-    // rejectUnauthorized:false is a deliberate demo trade-off: traffic is still
-    // encrypted, but the server certificate is not checked against a CA, so the
-    // hosted demo works with any provider without shipping a CA bundle. This leaves
-    // room for a man-in-the-middle; for production pin the provider's CA
-    // (ssl: { ca }) or use sslmode=verify-full. See infra/ENV.md (DATABASE_URL).
+    // rejectUnauthorized:false: traffic is encrypted, but the server certificate is not
+    // checked against a CA, so any provider works without shipping a CA bundle. This leaves
+    // room for a man-in-the-middle; to close it pin the provider's CA (ssl: { ca }) or use
+    // sslmode=verify-full. See infra/ENV.md (DATABASE_URL).
     // Covered by api/test/pg-persistence.test.mjs.
     ssl: /sslmode=disable|localhost|127\.0\.0\.1/.test(connectionString) ? false : { rejectUnauthorized: false },
     connectionTimeoutMillis: 15_000,
@@ -58,7 +55,6 @@ export async function createPgPersistence(connectionString: string): Promise<Dat
       return rows[0]?.data ?? null;
     },
     async saveDirectory(snapshot) {
-      if (snapshot === null) { await pool.query(`DELETE FROM app_state WHERE key = 'directory'`); return; }
       await pool.query(
         `INSERT INTO app_state (key, data) VALUES ('directory', $1::jsonb)
          ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
@@ -86,22 +82,6 @@ export async function createPgPersistence(connectionString: string): Promise<Dat
              ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
             [item.id, JSON.stringify(item)],
           );
-        }
-        await client.query('COMMIT');
-      } catch (error) {
-        await client.query('ROLLBACK').catch(() => undefined);
-        throw error;
-      } finally {
-        client.release();
-      }
-    },
-    async replaceAll(items) {
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        await client.query('DELETE FROM complaints');
-        for (const item of items) {
-          await client.query('INSERT INTO complaints (id, data) VALUES ($1, $2::jsonb)', [item.id, JSON.stringify(item)]);
         }
         await client.query('COMMIT');
       } catch (error) {

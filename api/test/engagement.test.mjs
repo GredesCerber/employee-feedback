@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildApp } from '../dist/app.js';
+import { buildApp, bearer } from '../../tests/fixtures/api.mjs';
 
-const call = (app, method, url, user, payload) => app.inject({ method, url, headers: { 'x-demo-user': user }, ...(payload ? { payload } : {}) });
+const call = (app, method, url, user, payload) => app.inject({ method, url, headers: { authorization: bearer(user) }, ...(payload ? { payload } : {}) });
 
 test('оценка результата: один раз, только автору и только после итога', async t => {
   const app = buildApp(); t.after(() => app.close());

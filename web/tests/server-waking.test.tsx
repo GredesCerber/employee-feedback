@@ -5,7 +5,7 @@ import ServerWakeGate from '../src/app/ServerWakeGate';
 
 // #351: бесплатный Render засыпает. Пока API не отвечает, показываем «Сервер просыпается»
 // с повтором каждые 3 с; ответил — экран исчезает сам; дольше 90 с — ошибка с «Повторить».
-const WAKING = 'Сервер просыпается, подождите до минуты';
+const WAKING = 'Сервер запускается, подождите до минуты';
 type Health = () => Promise<Response>;
 const ok: Health = () => Promise.resolve(new Response(JSON.stringify({ status: 'ok', version: '1' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
 const asleep: Health = () => Promise.reject(new TypeError('Failed to fetch'));

@@ -1,16 +1,13 @@
-// Адаптивная вёрстка (#112, R10): экраны демо на 360, 768 и 1280 px без горизонтального скролла.
+// Адаптивная вёрстка (#112, R10): экраны на 360, 768 и 1280 px без горизонтального скролла.
 // Роль хранится в памяти SPA, поэтому после первого открытия ходим по ссылкам и переключателю роли.
 import { test, expect } from '@playwright/test';
+import { authHeaders, startAs, switchRole } from './session.mjs';
 
-// Условный вход (#288): каждый переход в тесте начинается сотрудником, как раньше; экран входа проверяет login.spec.mjs.
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem('demo-session', 'employee-1')); });
+// Каждый переход начинается сотрудником; экран входа проверяет login.spec.mjs.
+test.beforeEach(({ page }) => startAs(page, 'employee'));
 
 const widths = [360, 768, 1280];
 const narrow = 360;
-
-async function switchRole(page, role) {
-  await page.getByLabel('Демонстрационная роль').selectOption(role);
-}
 
 function menuLink(page, name) {
   return page.getByRole('navigation', { name: 'Основное меню' }).getByRole('link', { name });
@@ -44,7 +41,7 @@ async function checkScreen(page, width, screen, heading) {
 }
 
 for (const width of widths) {
-  test(`экраны демо без горизонтального скролла на ${width} px`, async ({ page }) => {
+  test(`экраны без горизонтального скролла на ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
     await switchRole(page, 'employee');
@@ -81,11 +78,10 @@ for (const width of widths) {
   });
 }
 
-test('на узком экране шапка: навигация и переключатель роли не перекрываются', async ({ page }) => {
+test('на узком экране шапка: навигация и выбор языка не перекрываются', async ({ page }) => {
   await page.setViewportSize({ width: narrow, height: 800 });
   await page.goto('/');
-  await switchRole(page, 'employee');
-  const select = page.getByLabel('Демонстрационная роль');
+  const select = page.getByRole('group', { name: 'Language / Язык / Тіл' });
   const links = page.getByRole('navigation', { name: 'Основное меню' }).getByRole('link');
   await expect(select).toBeVisible();
   await expect(links).toHaveCount(2);
@@ -165,7 +161,7 @@ async function checkPhone(page, label) {
 /** Пары элементов шапки, чьи прямоугольники пересекаются. */
 async function overlapping(page) {
   return page.evaluate(() => {
-    const parts = [...document.querySelectorAll('.app-header .brand, .app-header .role-selector select, .app-header .language-switch, .app-header > .imitation-badge, .notification-bell > button')]
+    const parts = [...document.querySelectorAll('.app-header .brand, .app-header .language-switch, .notification-bell > button')]
       .map(element => [element.getAttribute('class') || element.tagName, element.getBoundingClientRect()]).filter(([, box]) => box.width > 0);
     return parts.flatMap(([a, x], index) => parts.slice(index + 1).filter(([, y]) => x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1).map(([b]) => `${a} × ${b}`));
   });
@@ -177,7 +173,7 @@ async function openDisclosures(page) {
 
 for (const width of phoneWidths) {
   test(`#352 вход на ${width} px`, async ({ page }) => {
-    await page.addInitScript(() => localStorage.removeItem('demo-session'));
+    await page.addInitScript(() => localStorage.removeItem('auth-session'));
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -215,7 +211,7 @@ for (const width of phoneWidths) {
     await checkPhone(page, `${width}px карточка автора`);
     // Второе такое же обращение: в очереди появляется подсказка объединения (#363), а после — общая проблема на дашборде.
     const firstId = new URL(page.url()).pathname.split('/').pop();
-    const twin = await page.request.post('/api/complaints', { headers: { 'x-demo-user': 'employee-1' }, data: { type: 'problem', categoryId: 'documents', description: longWord } });
+    const twin = await page.request.post('/api/complaints', { headers: await authHeaders(page, 'employee-1'), data: { type: 'problem', categoryId: 'documents', description: longWord } });
     expect(twin.status()).toBe(201);
 
     await switchRole(page, 'manager');
@@ -233,7 +229,7 @@ for (const width of phoneWidths) {
     await openDisclosures(page);
     await checkPhone(page, `${width}px карточка руководителя`);
 
-    const merged = await page.request.post('/api/problems', { headers: { 'x-demo-user': 'manager-1' }, data: { title: longWord.slice(0, 120), complaintIds: [firstId, (await twin.json()).id] } });
+    const merged = await page.request.post('/api/problems', { headers: await authHeaders(page, 'manager-1'), data: { title: longWord.slice(0, 120), complaintIds: [firstId, (await twin.json()).id] } });
     expect(merged.status()).toBe(201);
     await menuLink(page, 'Дашборд').click();
     await expect(page.getByRole('table', { name: 'Эффект пилота' })).toBeVisible();
@@ -252,9 +248,6 @@ for (const width of phoneWidths) {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await openDisclosures(page);
     await checkPhone(page, `${width}px пользователи и права`);
-    await page.getByRole('link', { name: 'О прототипе' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await checkPhone(page, `${width}px о прототипе`);
     await switchRole(page, 'employee');
     await menuLink(page, 'Мои обращения').click();
     await page.getByRole('link', { name: 'Вся лента улучшений' }).click();

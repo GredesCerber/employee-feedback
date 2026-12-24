@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import { I18nProvider } from '../src/i18n';
 import type { Complaint } from '../src/features/complaint';
 import { progressModel } from '../src/features/statusProgress';
 import { CopyNumber, daysUntil, WhatNext } from '../src/features/complaintFollowUp';
 import { statusTransitions } from '../src/api/policy';
+import { TestApp } from './testApp';
 
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
@@ -38,7 +38,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resto
 
 async function openCard() {
   const user = userEvent.setup();
-  render(<MemoryRouter><App /></MemoryRouter>);
+  render(<MemoryRouter><TestApp /></MemoryRouter>);
   await user.click(await screen.findByRole('link', { name: current.number }));
   await screen.findByRole('heading', { name: `Обращение ${current.number}` });
   return user;
@@ -165,7 +165,7 @@ describe('#312 A8: копирование номера', () => {
   it('экран результата: номер, кнопка копирования и «Что будет дальше»', async () => {
     current = { ...current, number: 'A-099' };
     const user = userEvent.setup();
-    render(<MemoryRouter initialEntries={['/submit']}><App /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/submit']}><TestApp /></MemoryRouter>);
     await screen.findByRole('option', { name: 'Межотдельное взаимодействие' });
     await user.selectOptions(screen.getByLabelText('Категория'), 'cross_department');
     await user.type(screen.getByLabelText('Описание'), 'Не хватает параметров.');

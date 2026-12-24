@@ -7,8 +7,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Resolve the demo user
-         * @description Returns the synthetic identity selected by X-Demo-User. Role and department are resolved server-side, never accepted from request JSON. Available to all three roles.
+         * Resolve the signed-in user
+         * @description Returns the user named by the session token. Role and department are resolved server-side, never accepted from request JSON. Available to all three roles.
          */
         get: operations["getSession"];
         put?: never;
@@ -48,7 +48,7 @@ export interface paths {
         };
         /**
          * List visible complaints with filters
-         * @description Employees see only their own complaints. Managers and admins see all synthetic complaints, including unassigned across departments. Apply access restriction before all filters, totals and pagination. Combine filters with AND; inclusive dueAfter/dueBefore bounds, UTC comparison. Inverted dates return 422. q is trimmed and split on whitespace; every search word must occur as a literal substring in at least one of number, description, proposedSolution or comments.text (AND across words, order independent). Search is case-insensitive and normalizes ё to е on both sides; no regex, SQL or morphology. Different words may match different fields. Stable order createdAt descending then id ascending. Empty results return 200 with items=[]. Optional query filter simulated=true|false (boolean, not listed in parameters to keep the established filter set unchanged): false hides complaints created by the demo simulator, true selects only them, omitted returns all.
+         * @description Employees see only their own complaints. Managers and admins see all complaints, including unassigned across departments. Apply access restriction before all filters, totals and pagination. Combine filters with AND; inclusive dueAfter/dueBefore bounds, UTC comparison. Inverted dates return 422. q is trimmed and split on whitespace; every search word must occur as a literal substring in at least one of number, description, proposedSolution or comments.text (AND across words, order independent). Search is case-insensitive and normalizes ё to е on both sides; no regex, SQL or morphology. Different words may match different fields. Stable order createdAt descending then id ascending. Empty results return 200 with items=[].
          */
         get: operations["listComplaints"];
         put?: never;
@@ -75,7 +75,7 @@ export interface paths {
         };
         /**
          * Read complaint, history and result
-         * @description Employee author only; managers/admins can read all complaints. Other employees receive the same 404 as an unknown ID. Includes ordered comments/history, responsible person, deadline, nextAction and explanation of any terminal outcome. No edit/delete operation is part of this MVP.
+         * @description Employee author only; managers/admins can read all complaints. Other employees receive the same 404 as an unknown ID. Includes ordered comments/history, responsible person, deadline, nextAction and explanation of any terminal outcome. No edit/delete operation exists.
          */
         get: operations["getComplaint"];
         put?: never;
@@ -169,7 +169,7 @@ export interface paths {
         put?: never;
         /**
          * Close with a result or motivated refusal
-         * @description Manager only. outcome implemented/rejected/closed must be allowed by x-status-transitions. Nonblank explanation is mandatory for every outcome, including refusal; blank/missing is 422. Save decision, terminal status, closedAt and history atomically and make them visible to author. First manager decision sets firstResponseAt if absent. Repeat decision or closing while awaiting clarification is 409. Terminal records are immutable in MVP.
+         * @description Manager only. outcome implemented/rejected/closed must be allowed by x-status-transitions. Nonblank explanation is mandatory for every outcome, including refusal; blank/missing is 422. Save decision, terminal status, closedAt and history atomically and make them visible to author. First manager decision sets firstResponseAt if absent. Repeat decision or closing while awaiting clarification is 409. Terminal records are immutable.
          */
         post: operations["recordDecision"];
         delete?: never;
@@ -187,7 +187,7 @@ export interface paths {
         };
         /**
          * Read administrative summary
-         * @description Admin only; employees/managers receive 403. Aggregate all synthetic complaints into one consistent snapshot. Terminal states implemented/rejected/closed all count toward closedShare. Only manager status/comment/decision actions count as first response, never registration, auto/manual assignment or author comments. Recurring topics are counts grouped by category. Empty dataset returns total=0, all three type counts=0, closedCount=0, closedShare=0, respondedCount=0, averageFirstResponseHours=null, recurringTopics=[].
+         * @description Admin only; employees/managers receive 403. Aggregate all complaints into one consistent snapshot. Terminal states implemented/rejected/closed all count toward closedShare. Only manager status/comment/decision actions count as first response, never registration, auto/manual assignment or author comments. Recurring topics are counts grouped by category. Empty dataset returns total=0, all three type counts=0, closedCount=0, closedShare=0, respondedCount=0, averageFirstResponseHours=null, recurringTopics=[].
          */
         get: operations["getSummary"];
         put?: never;
@@ -226,7 +226,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read the simulated notification feed
+         * Read the in-app notification feed
          * @description Employee authors receive clarification requests and decisions for their own complaints only. Managers receive unassigned-queue events, author clarification responses for complaints assigned to them, and due-soon events for their assigned or unassigned nonterminal complaints when 0 < dueAt-now < 24 hours. Other assigned complaints do not enter a manager feed. For due-soon events use createdAt=dueAt minus 24 hours and a stable id tied to complaint/deadline, so polling does not create duplicates. History events keep their original timestamp and stable id. since is an exclusive date-time lower bound; unreadCount counts returned events. No server read state or POST endpoint, no external delivery. Apply anonymity before serializing text, IDs and links. Admin is not a feed recipient and receives 403.
          */
         get: operations["listNotifications"];
@@ -266,8 +266,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Suggest a category from offline demo examples
-         * @description All demo roles may request a category suggestion for their submitted text. Preserve the category id/name or null response format. The baseline #121 uses recorded api/data/ai-fixtures.json examples or deterministic demo rules with source=demo-fixture. The optional #149 provider reports source=llm only after successful live inference, source=rules for local fallback without a configured key or after failure, and source=none with category=null for unknown or trimmed-short text. Never expose provider keys or raw upstream errors. The client identifies the actual source and preserves a category the user already chose. Rate limited per user like write requests (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.
+         * Suggest a category for the text
+         * @description All roles may request a category suggestion for their submitted text. Preserve the category id/name or null response format. The optional provider reports source=llm only after successful live inference, source=rules for local fallback without a configured key or after failure, and source=none with category=null for unknown or trimmed-short text. Never expose provider keys or raw upstream errors. The client identifies the actual source and preserves a category the user already chose. Rate limited per user like write requests (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.
          */
         get: operations["suggestCategory"];
         put?: never;
@@ -298,26 +298,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/demo/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Restore the original synthetic demonstration dataset
-         * @description Admin only, no request body. Replace all complaints, comments, history and undo state with the immutable seed and restart numbering after the maximum seed number. Clear derived notification state; if PERSIST_FILE is enabled, persist the reset snapshot atomically before success. Return loadedCount and log a reset event without complaint text or secrets. DEMO_RESET_ENABLED=false returns 404 NOT_FOUND without changing data; after identity/role authorization, use a safe disabled-feature message. Errors must not leave a partially reset store. This is a demo feature: outside demo mode (DEMO_MODE) it returns the same 404.
-         */
-        post: operations["resetDemo"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/health": {
         parameters: {
             query?: never;
@@ -327,7 +307,7 @@ export interface paths {
         };
         /**
          * Check local API liveness
-         * @description Public liveness endpoint available without X-Demo-User. Returns status=ok and the version from api/package.json. It does not assert database durability, external integration readiness or authenticated user access.
+         * @description Public liveness endpoint available without a session. Returns status=ok and the version from api/package.json. It does not assert database durability, external integration readiness or authenticated user access.
          */
         get: operations["getHealth"];
         put?: never;
@@ -347,7 +327,7 @@ export interface paths {
         };
         /**
          * Read a weekly digest with an honest fallback
-         * @description Manager/admin only; employees receive 403. Select complaints by createdAt in the half-open UTC period [from,to), then apply optional department. If omitted, to is the snapshot time and from is seven days before to. If only from is supplied, to defaults to now; if only to is supplied, from defaults to seven days before it. Invalid timestamps or from >= to return 422. Compute total, category/department counts and overdue count from this same selected cohort; empty input returns a readable no-complaints template and highlights=[]. Send aggregates only to the optional provider: category/department labels and counts, no raw complaint text, author data, identifiers, comments or attachments. Provider failure returns 200 with source=template, never a provider exception or secret. Successful generation alone may use source=llm. Cache identical selected aggregate facts and filters for at most 60 seconds; return the cached generatedAt/period so the snapshot age remains visible. Changes to aggregate facts invalidate reuse. This endpoint does not change permissions or fields of GET /summary. Rate limited per user like write requests (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.
+         * @description Manager/admin only; employees receive 403. Select complaints by createdAt in the half-open UTC period [from,to), then apply optional department. If omitted, to is the snapshot time and from is seven days before to. If only from is supplied, to defaults to now; if only to is supplied, from defaults to seven days before it. Invalid timestamps or from >= to return 422. Compute total, category/department counts and overdue count from this same selected cohort; empty input returns a readable no-complaints template and highlights=[]. Send aggregates only to the optional provider: category/department labels and counts, no raw complaint text, author data, identifiers or comments. Provider failure returns 200 with source=template, never a provider exception or secret. Successful generation alone may use source=llm. Cache identical selected aggregate facts and filters for at most 60 seconds; return the cached generatedAt/period so the snapshot age remains visible. Changes to aggregate facts invalidate reuse. This endpoint does not change permissions or fields of GET /summary. Rate limited per user like write requests (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.
          */
         get: operations["getSummaryDigest"];
         put?: never;
@@ -409,7 +389,7 @@ export interface paths {
         put?: never;
         /**
          * Translate one selected message without changing its original
-         * @description Explicit user action only. Check session and complaint visibility before contacting the provider. Send only selected text (1–5000 characters) and targetLocale. Never send identity, IDs, attachments or other messages. No key or provider failure returns 503; no fabricated translation or local template fallback. Per-user write rate limit applies. Missing/foreign complaint returns the same 404.
+         * @description Explicit user action only. Check session and complaint visibility before contacting the provider. Send only selected text (1–5000 characters) and targetLocale. Never send identity, IDs or other messages. No key or provider failure returns 503; no fabricated translation or local template fallback. Per-user write rate limit applies. Missing/foreign complaint returns the same 404.
          */
         post: operations["translateComplaintText"];
         delete?: never;
@@ -427,7 +407,7 @@ export interface paths {
         };
         /**
          * Check API readiness
-         * @description Public readiness endpoint available without X-Demo-User. Returns status=ready and the number of loaded complaints once the seed or stored data is loaded. It does not assert external integration readiness or authenticated user access.
+         * @description Public readiness endpoint available without a session. Returns status=ready and the number of loaded complaints once stored data is loaded. It does not assert external integration readiness or authenticated user access.
          */
         get: operations["getHealthReady"];
         put?: never;
@@ -525,26 +505,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/demo-accounts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Accounts offered on the login screen
-         * @description Public (no identity yet: this feeds the login screen). Active built-in demo accounts plus users added by an administrator; synthetic data, no secrets. Deactivated users are not listed. Outside demo mode (DEMO_MODE) the list is empty, demoMode is false and the login screen offers the password form only.
-         */
-        get: operations["listDemoAccounts"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/users": {
         parameters: {
             query?: never;
@@ -560,7 +520,7 @@ export interface paths {
         put?: never;
         /**
          * Register a new user
-         * @description Admin only. Adds a user (name, department, role); id is generated. 409 when a user with the same name exists, 422 for an unknown department or invalid fields. The user appears on the login screen. In-memory demo directory: a demo reset restores the seed.
+         * @description Admin only. Adds a user (name, department, role); id is generated. 409 when a user with the same name exists, 422 for an unknown department or invalid fields. With a password the user can sign in at once; without one, after an administrator sets it.
          */
         post: operations["createAdminUser"];
         delete?: never;
@@ -626,7 +586,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with login and password
-         * @description Public. Returns a signed bearer token (12 hours). Passwords are stored as scrypt hashes; in demo mode (DEMO_MODE) built-in demo accounts accept the demo password published in the README and the quick role picker (X-Demo-User) works next to it; outside demo mode both are refused. Wrong login or password: 401 with the same message. The attempt is written to the action journal.
+         * @description Public. Returns a signed bearer token (12 hours). Passwords are stored as scrypt hashes; a user without a password cannot sign in. Wrong login or password: 401 with the same message. The attempt is written to the action journal.
          */
         post: operations["login"];
         delete?: never;
@@ -692,7 +652,7 @@ export interface components {
         Priority: "low" | "medium" | "high";
         User: {
             id: string;
-            /** @description Synthetic display name */
+            /** @description Display name */
             name: string;
             role: components["schemas"]["Role"];
             departmentId: string;
@@ -726,8 +686,8 @@ export interface components {
          *           "dueInDays": 7
          *         },
          *         {
-         *           "id": "no_rule_demo",
-         *           "name": "Категория без ответственного (демо)",
+         *           "id": "no_rule",
+         *           "name": "Категория без ответственного",
          *           "assigneeId": null,
          *           "dueInDays": 7
          *         }
@@ -748,16 +708,6 @@ export interface components {
             /** @description Only manager users eligible for assignment. Employees receive an empty array. */
             assignees: components["schemas"]["User"][];
         };
-        /** @description MVP attachment metadata only. No bytes, URLs, download, antivirus or external fetching. UI must label it as a test-file placeholder, not an uploaded file. */
-        Attachment: {
-            /** @description Synthetic placeholder filename; display as plain text, never interpret as a filesystem path. */
-            name: string;
-            /** @enum {string} */
-            mediaType: "text/plain" | "application/pdf" | "image/png" | "image/jpeg";
-            sizeBytes: number;
-            /** @constant */
-            isPlaceholder: true;
-        };
         /** @description Author and department come from the server-resolved session, never from this body. Unknown fields are rejected. Category must exist; a category without an assignee is valid. */
         CreateComplaint: {
             type: components["schemas"]["ComplaintType"];
@@ -767,8 +717,6 @@ export interface components {
             /** @description Optional proposed solution; omit when blank */
             proposedSolution?: string;
             priority?: components["schemas"]["Priority"];
-            /** @default [] */
-            attachments?: components["schemas"]["Attachment"][];
             location?: components["schemas"]["GeoPoint"];
             /**
              * @description Optional author redaction from managers and admins, including comments/history. Ownership is still stored internally. Omitted or false preserves existing identified behavior; no real authentication or protection against clues in text is promised.
@@ -848,8 +796,6 @@ export interface components {
             toStatus: components["schemas"]["Status"] | null;
             /** @description Readable event text, without private/internal notes */
             text: string;
-            /** @description true when the action was made by the demo simulator. Always false otherwise. */
-            simulated?: boolean;
         };
         Complaint: {
             /** @description Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. Current level: the higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 only while the time since the last activity is ESCALATION_INACTIVITY_H hours or more, default 120; waiting for clarification does not count). Inactivity warns before the deadline and the overdue ladder rules after it: an inactivity crossing counts only when it falls strictly before dueAt. The next action ends the inactivity level; past crossings remain in history and notifications. 0 for implemented, rejected and closed; on a complaint the field is absent instead of 0. Not stored: changing the variable also changes past derived events. */
@@ -857,7 +803,7 @@ export interface components {
             /** @description Russian text explaining escalationLevel; absent together with it. */
             escalationReason?: string;
             id: string;
-            /** @description Unique human-readable registration number; synthetic seed uses A-001..A-020. */
+            /** @description Unique human-readable registration number. */
             number: string;
             type: components["schemas"]["ComplaintType"];
             categoryId: string;
@@ -870,7 +816,6 @@ export interface components {
             priority: components["schemas"]["Priority"];
             /** @description Optional chosen point on the map. Absent when the author did not choose one; null is never used. */
             location?: components["schemas"]["GeoPoint"];
-            attachments: components["schemas"]["Attachment"][];
             status: components["schemas"]["Status"];
             assignee: components["schemas"]["User"] | null;
             routing: components["schemas"]["Routing"];
@@ -884,7 +829,7 @@ export interface components {
             closedAt: string | null;
             /** @description True iff dueAt < server now and status is not implemented, rejected or closed. Terminal complaints are never overdue. */
             overdue: boolean;
-            /** @description Ascending createdAt then id; no hidden comments in MVP. */
+            /** @description Ascending createdAt then id; no hidden comments. */
             comments: components["schemas"]["Comment"][];
             history: components["schemas"]["HistoryEvent"][];
             decision: components["schemas"]["Decision"] | null;
@@ -902,8 +847,6 @@ export interface components {
              * @description Optional manager-view deadline for the action described by canUndo. Non-null iff canUndo=true; null when no action is available. Computed by the server with UNDO_WINDOW_S; UI may hide the button at this time but API rechecks eligibility.
              */
             undoExpiresAt?: string | null;
-            /** @description true when created by the demo simulator (X-Demo-Source: simulator with DEMO_SIMULATION_ENABLED=true). Always false otherwise. */
-            simulated?: boolean;
             /** @description Author's rating after the final decision. Absent until given; null is never used. */
             feedback?: components["schemas"]["Feedback"];
             /** @description Shared problem the complaint is linked to. Absent when not linked. */
@@ -1026,7 +969,7 @@ export interface components {
             /** @description Mean (closedAt-createdAt) / 3600000 for terminal complaints in this category with a closedAt. null if no completed records; unfinished records are excluded. closedCount is the denominator. */
             averageResolutionHours: number | null;
         };
-        /** @description Deterministic stable id per event, without an author identifier. Simulated internal feed, not actual email or Bitrix delivery. */
+        /** @description Deterministic stable id per event, without an author identifier. In-app feed only: nothing is sent by email or to other systems. */
         Notification: {
             id: string;
             /**
@@ -1035,7 +978,7 @@ export interface components {
              */
             kind: "clarification_requested" | "decision_recorded" | "unassigned" | "clarification_received" | "due_soon" | "status_changed" | "overdue" | "escalated";
             complaintId: string;
-            /** @description Unique human-readable registration number; synthetic seed uses A-001..A-020. */
+            /** @description Unique human-readable registration number. */
             complaintNumber: string;
             /** Format: date-time */
             createdAt: string;
@@ -1043,10 +986,6 @@ export interface components {
             message: string;
             /** @description Relative UI link to the complaint: /my/id for its employee author, /queue/id for a manager. Never an external URL. */
             href: string;
-            /** @constant */
-            simulated: true;
-            /** @constant */
-            disclaimer: "Имитация: в промышленной версии email / Битрикс24";
         };
         /** @description Only events with createdAt strictly greater than since are included; omitted since includes all eligible events. unreadCount equals returned items.length, since is a client-owned lastSeen marker, no read-state mutation/storage. Stable order createdAt descending then id ascending. */
         NotificationList: {
@@ -1057,7 +996,7 @@ export interface components {
         };
         SimilarComplaint: {
             id: string;
-            /** @description Unique human-readable registration number; synthetic seed uses A-001..A-020. */
+            /** @description Unique human-readable registration number. */
             number: string;
             categoryId: string;
             /** @description Category label */
@@ -1076,17 +1015,13 @@ export interface components {
             name: string;
         };
         CategorySuggestion: {
-            /** @description Recognized existing category; null when there is no confident demo match. */
+            /** @description Recognized existing category; null when there is no confident match. */
             category: components["schemas"]["SuggestedCategory"] | null;
             /**
-             * @description Actual provenance: llm is a successful live provider response; demo-fixture is a recorded demo example; rules is deterministic local matching, including fallback without a key or after provider failure; none means no suggestion. The client labels the source honestly.
+             * @description Actual provenance: llm is a successful live provider response; rules is deterministic local matching, including fallback without a key or after provider failure; none means no suggestion. The client labels the source honestly.
              * @enum {string}
              */
-            source: "llm" | "demo-fixture" | "rules" | "none";
-        };
-        /** @description Number of complaints loaded from the immutable seed after a successful reset. */
-        DemoResetResult: {
-            loadedCount: number;
+            source: "llm" | "rules" | "none";
         };
         Health: {
             /** @constant */
@@ -1102,7 +1037,7 @@ export interface components {
             to: string;
         };
         /**
-         * @description No authors, complaint IDs, descriptions, comments or attachments. Text must report the supplied aggregate counts faithfully and stay readable as text. Cached responses retain the original generatedAt and period, up to 60 seconds old.
+         * @description No authors, complaint IDs, descriptions or comments. Text must report the supplied aggregate counts faithfully and stay readable as text. Cached responses retain the original generatedAt and period, up to 60 seconds old.
          * @example {
          *       "text": "Обращений за период нет.",
          *       "highlights": [],
@@ -1169,7 +1104,7 @@ export interface components {
             /** @description Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. Current level: the higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 only while the time since the last activity is ESCALATION_INACTIVITY_H hours or more, default 120; waiting for clarification does not count). Inactivity warns before the deadline and the overdue ladder rules after it: an inactivity crossing counts only when it falls strictly before dueAt. The next action ends the inactivity level; past crossings remain in history and notifications. 0 for implemented, rejected and closed. Not stored: changing the variable also changes past derived events. */
             escalationLevel?: number;
             id: string;
-            /** @description Unique human-readable registration number; synthetic seed uses A-001..A-020. */
+            /** @description Unique human-readable registration number. */
             number: string;
             categoryId: string;
             /** @description Category label. */
@@ -1189,7 +1124,7 @@ export interface components {
             averageResolutionHours: number | null;
         };
         /**
-         * @description Every block uses the same department filter and generatedAt. Time series use their fixed chart windows; other aggregates and overdue use the whole filtered store. Zero-filled time buckets coexist with empty category/department/theme/overdue arrays. Illustrative examples below are not totals from the seed dataset.
+         * @description Every block uses the same department filter and generatedAt. Time series use their fixed chart windows; other aggregates and overdue use the whole filtered store. Zero-filled time buckets coexist with empty category/department/theme/overdue arrays. The examples below are illustrative.
          * @example {
          *       "generatedAt": "2026-11-10T09:00:00.000Z",
          *       "byDay": [
@@ -1617,11 +1552,6 @@ export interface components {
         AdminUserList: {
             items: components["schemas"]["AdminUser"][];
         };
-        DemoAccountList: {
-            /** @description Sent as false when demo mode is off; absent in demo mode. */
-            demoMode?: boolean;
-            items: components["schemas"]["User"][];
-        };
         AdminUserInput: {
             name: string;
             role: components["schemas"]["Role"];
@@ -1691,7 +1621,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Missing or unknown demo identity. */
+        /** @description Missing, invalid or expired session. */
         Unauthorized: {
             headers: {
                 [name: string]: unknown;
@@ -1700,7 +1630,7 @@ export interface components {
                 /**
                  * @example {
                  *       "code": "UNAUTHENTICATED",
-                 *       "message": "Missing or unknown demo identity."
+                 *       "message": "Missing, invalid or expired session."
                  *     }
                  */
                 "application/json": components["schemas"]["Error"];
@@ -1766,7 +1696,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Request or attachment metadata exceeds documented limits. */
+        /** @description Request exceeds documented limits. */
         TooLarge: {
             headers: {
                 [name: string]: unknown;
@@ -1775,7 +1705,7 @@ export interface components {
                 /**
                  * @example {
                  *       "code": "PAYLOAD_TOO_LARGE",
-                 *       "message": "Request or attachment metadata exceeds documented limits."
+                 *       "message": "Request exceeds documented limits."
                  *     }
                  */
                 "application/json": components["schemas"]["Error"];
@@ -1811,7 +1741,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Rate limit exceeded: per user for writes and the AI-backed GET routes (per client address when such a GET has no user). No mutation or history entry is applied. Wait Retry-After seconds before retrying. Limits are process-local in the MVP; a known role may still receive 429 before operation authorization when its write bucket is exhausted. */
+        /** @description Rate limit exceeded: per user for writes and the AI-backed GET routes (per client address when such a GET has no user). No mutation or history entry is applied. Wait Retry-After seconds before retrying. Limits are process-local; a known role may still receive 429 before operation authorization when its write bucket is exhausted. */
         TooManyRequests: {
             headers: {
                 /** @description Positive integer seconds until the current write window permits a retry. */
@@ -1907,7 +1837,7 @@ export interface operations {
                 overdue?: boolean;
                 /** @description Filter routing queue; assignment state is independent of status. */
                 queue?: "assigned" | "unassigned";
-                /** @description Manager only. me resolves to the current authenticated server-side session user, including the demo identity in MVP; a client-supplied user ID is not accepted. Select complaints assigned to that manager, before totals and pagination, combined with other filters using AND. Other roles with assignee=me receive 403; unsupported values receive 422. Omitted means no assignee restriction. CSV applies the same filter without pagination. */
+                /** @description Manager only. me resolves to the current authenticated server-side session user; a client-supplied user ID is not accepted. Select complaints assigned to that manager, before totals and pagination, combined with other filters using AND. Other roles with assignee=me receive 403; unsupported values receive 422. Omitted means no assignee restriction. CSV applies the same filter without pagination. */
                 assignee?: "me";
                 /** @description Trimmed case-insensitive search words separated by whitespace, AND across words in number, description, proposedSolution and comments.text. Normalize ё and е to the same letter. Blank-only or more than 200 characters returns 422. Authorization, other filters and stable date/id ordering still apply. */
                 q?: string;
@@ -1941,10 +1871,7 @@ export interface operations {
     createComplaint: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Optional. simulator marks the request as made by the background demo simulator: the complaint and the history events it creates get simulated=true. Honored only when DEMO_SIMULATION_ENABLED=true, otherwise ignored. Grants no extra rights; roles, validation and rate limits are unchanged. */
-                "X-Demo-Source"?: "simulator";
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1955,15 +1882,7 @@ export interface operations {
                  *       "type": "problem",
                  *       "categoryId": "cross_department",
                  *       "description": "В заявках не хватает назначения изделия и параметров.",
-                 *       "proposedSolution": "Добавить обязательные поля в форму заявки.",
-                 *       "attachments": [
-                 *         {
-                 *           "name": "sample-request.txt",
-                 *           "mediaType": "text/plain",
-                 *           "sizeBytes": 120,
-                 *           "isPlaceholder": true
-                 *         }
-                 *       ]
+                 *       "proposedSolution": "Добавить обязательные поля в форму заявки."
                  *     }
                  */
                 "application/json": components["schemas"]["CreateComplaint"];
@@ -2021,10 +1940,7 @@ export interface operations {
     assignComplaint: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Optional. simulator marks the request as made by the background demo simulator: the complaint and the history events it creates get simulated=true. Honored only when DEMO_SIMULATION_ENABLED=true, otherwise ignored. Grants no extra rights; roles, validation and rate limits are unchanged. */
-                "X-Demo-Source"?: "simulator";
-            };
+            header?: never;
             path: {
                 /** @description Opaque complaint ID (not its displayed registration number). */
                 complaintId: string;
@@ -2061,10 +1977,7 @@ export interface operations {
     changeComplaintStatus: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Optional. simulator marks the request as made by the background demo simulator: the complaint and the history events it creates get simulated=true. Honored only when DEMO_SIMULATION_ENABLED=true, otherwise ignored. Grants no extra rights; roles, validation and rate limits are unchanged. */
-                "X-Demo-Source"?: "simulator";
-            };
+            header?: never;
             path: {
                 /** @description Opaque complaint ID (not its displayed registration number). */
                 complaintId: string;
@@ -2101,10 +2014,7 @@ export interface operations {
     addComment: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Optional. simulator marks the request as made by the background demo simulator: the complaint and the history events it creates get simulated=true. Honored only when DEMO_SIMULATION_ENABLED=true, otherwise ignored. Grants no extra rights; roles, validation and rate limits are unchanged. */
-                "X-Demo-Source"?: "simulator";
-            };
+            header?: never;
             path: {
                 /** @description Opaque complaint ID (not its displayed registration number). */
                 complaintId: string;
@@ -2141,10 +2051,7 @@ export interface operations {
     recordDecision: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Optional. simulator marks the request as made by the background demo simulator: the complaint and the history events it creates get simulated=true. Honored only when DEMO_SIMULATION_ENABLED=true, otherwise ignored. Grants no extra rights; roles, validation and rate limits are unchanged. */
-                "X-Demo-Source"?: "simulator";
-            };
+            header?: never;
             path: {
                 /** @description Opaque complaint ID (not its displayed registration number). */
                 complaintId: string;
@@ -2206,10 +2113,7 @@ export interface operations {
     undoLastAction: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Optional. simulator marks the request as made by the background demo simulator: the complaint and the history events it creates get simulated=true. Honored only when DEMO_SIMULATION_ENABLED=true, otherwise ignored. Grants no extra rights; roles, validation and rate limits are unchanged. */
-                "X-Demo-Source"?: "simulator";
-            };
+            header?: never;
             path: {
                 /** @description Opaque complaint ID (not its displayed registration number). */
                 complaintId: string;
@@ -2304,7 +2208,7 @@ export interface operations {
     suggestCategory: {
         parameters: {
             query: {
-                /** @description Text for an offline demo suggestion; omitted or more than 5000 characters returns 422. Trimmed length <10 returns category=null and source=none. */
+                /** @description Text for a suggestion; omitted or more than 5000 characters returns 422. Trimmed length <10 returns category=null and source=none. */
                 text: string;
             };
             header?: never;
@@ -2351,7 +2255,7 @@ export interface operations {
                 overdue?: boolean;
                 /** @description Filter routing queue; assignment state is independent of status. */
                 queue?: "assigned" | "unassigned";
-                /** @description Manager only. me resolves to the current authenticated server-side session user, including the demo identity in MVP; a client-supplied user ID is not accepted. Select complaints assigned to that manager, before totals and pagination, combined with other filters using AND. Other roles with assignee=me receive 403; unsupported values receive 422. Omitted means no assignee restriction. CSV applies the same filter without pagination. */
+                /** @description Manager only. me resolves to the current authenticated server-side session user; a client-supplied user ID is not accepted. Select complaints assigned to that manager, before totals and pagination, combined with other filters using AND. Other roles with assignee=me receive 403; unsupported values receive 422. Omitted means no assignee restriction. CSV applies the same filter without pagination. */
                 assignee?: "me";
                 /** @description Trimmed case-insensitive search words separated by whitespace, AND across words in number, description, proposedSolution and comments.text. Normalize ё and е to the same letter. Blank-only or more than 200 characters returns 422. Authorization, other filters and stable date/id ordering still apply. */
                 q?: string;
@@ -2381,47 +2285,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Validation"];
-            500: components["responses"]["Internal"];
-        };
-    };
-    resetDemo: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful response. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DemoResetResult"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            /** @description Reset disabled by DEMO_RESET_ENABLED=false or because demo mode is off; authorized admins receive a safe unavailable-feature response. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "Сброс демо недоступен в этой среде."
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            422: components["responses"]["Validation"];
-            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
         };
     };
@@ -2571,7 +2434,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Missing demo session */
+            /** @description Missing session */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -2798,30 +2661,6 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["TooLarge"];
             415: components["responses"]["Unsupported"];
-            422: components["responses"]["Validation"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["Internal"];
-        };
-    };
-    listDemoAccounts: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Accounts. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DemoAccountList"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
             422: components["responses"]["Validation"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];

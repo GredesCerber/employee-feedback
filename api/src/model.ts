@@ -9,14 +9,13 @@ export interface ReferenceData {
   categories: Category[];
   assignees: User[];
 }
-export interface Attachment { name: string; mediaType: string; sizeBytes: number; isPlaceholder: true }
 export interface Comment {
   id: string; author: User; kind: 'comment' | 'clarification_request' | 'clarification_response';
   text: string; createdAt: string;
 }
 export interface HistoryEvent {
   id: string; kind: 'created' | 'assigned' | 'status_changed' | 'commented' | 'decided' | 'undone' | 'escalated';
-  actor: User | null; createdAt: string; fromStatus: Status | null; toStatus: Status | null; text: string; simulated?: boolean;
+  actor: User | null; createdAt: string; fromStatus: Status | null; toStatus: Status | null; text: string;
 }
 export interface Decision {
   outcome: 'implemented' | 'rejected' | 'closed'; explanation: string; actions: string | null;
@@ -27,13 +26,11 @@ export interface ProblemRef { id: string; title: string; plan: string | null; cr
 export interface Complaint {
   id: string; number: string; type: ComplaintType; categoryId: string; departmentId: string;
   author: User; description: string; proposedSolution: string | null; priority: Priority;
-  attachments: Attachment[]; status: Status; assignee: User | null;
+  status: Status; assignee: User | null;
   routing: { queue: 'assigned' | 'unassigned'; reason: 'category_rule' | 'no_rule' | 'manual_assignment' };
   createdAt: string; updatedAt: string; dueAt: string; firstResponseAt: string | null;
   closedAt: string | null; overdue: boolean; comments: Comment[]; history: HistoryEvent[];
   decision: Decision | null; nextAction: string;
-  /** Created by the demo simulator (X-Demo-Source header, DEMO_SIMULATION_ENABLED=true). */
-  simulated?: boolean;
   canUndo?: boolean; undoExpiresAt?: string | null;
   anonymous?: boolean;
   /** Author's rating after the final decision. */

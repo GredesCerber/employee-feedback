@@ -79,7 +79,6 @@
 .queue-list .complaint-number::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .queue-list .complaint-number:focus-visible { outline: none; }
 .queue-list .complaint-number:focus-visible::after { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.queue-list .imitation-badge { position: relative; margin-inline-start: 6px; }
 .queue-list .item-description {
   display: -webkit-box;
   -webkit-box-orient: vertical;

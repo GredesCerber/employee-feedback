@@ -23,10 +23,6 @@ for (const file of sources(root)) {
   }
 }
 
-// The "About" table rows are passed to t() as data, not as literals.
-const about = readFileSync(join(root, 'features/demo.tsx'), 'utf8');
-for (const match of about.matchAll(/\b(?:feature|done|plan|imitation|build): '([^']+)'/g)) keys.set(match[1]!, 'features/demo.tsx');
-
 // Server texts shown as is: plain-literal API errors and audit-log labels are translated on the client by exact match.
 const api = join(__dirname, '../../api/src');
 for (const name of readdirSync(api).filter(file => file.endsWith('.ts'))) {

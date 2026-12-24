@@ -67,7 +67,6 @@ legend { font-weight: 600; padding: 0 8px; }
   button, select, input:not([type=checkbox]):not([type=radio]), textarea, .primary-link, nav a { min-height: 44px; }
   .primary-link, nav a { display: inline-flex; align-items: center; }
   .checkbox-label { min-height: 44px; }
-  .role-selector, .role-selector select { width: 100%; }
   .filter-toggle { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; }
   .filter-form:not(.is-open) { display: none; }
   .actions > button, .actions > .primary-link { flex: 1 1 auto; justify-content: center; }

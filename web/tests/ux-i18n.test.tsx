@@ -37,6 +37,7 @@ describe('localization', () => {
 import { vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { SessionProvider } from '../src/app/session';
+import { roleSession } from './testApp';
 import QueuePage from '../src/pages/QueuePage';
 import { ManagerActions } from '../src/features/ComplaintActions';
 import { StatusBadge, type Complaint } from '../src/features/complaint';
@@ -58,7 +59,7 @@ describe('localized queue and actions', () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
   it('translates an empty search and formats its count when the language changes', async () => {
     const user = userEvent.setup();
-    render(<MemoryRouter initialEntries={['/queue?q=missing']}><I18nProvider><SessionProvider><LanguageControl /><QueuePage /></SessionProvider></I18nProvider></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/queue?q=missing']}><I18nProvider><SessionProvider session={roleSession('manager')} onLogout={() => undefined}><LanguageControl /><QueuePage /></SessionProvider></I18nProvider></MemoryRouter>);
     expect(await screen.findByText('По запросу «missing» обращений нет.')).toBeTruthy();
     await user.selectOptions(screen.getByLabelText('Language'), 'en');
     expect(screen.getByText('No requests match “missing”.')).toBeTruthy();
@@ -68,7 +69,7 @@ describe('localized queue and actions', () => {
   it('translates manager actions and status while preserving typed text', async () => {
     const user = userEvent.setup();
     const item = { id: 'id-1', status: 'in_review', assignee: null, comments: [] } as unknown as Complaint;
-    render(<I18nProvider><SessionProvider><LanguageControl /><StatusBadge status="in_review" /><ManagerActions item={item} onUpdated={() => {}} /></SessionProvider></I18nProvider>);
+    render(<I18nProvider><SessionProvider session={roleSession('manager')} onLogout={() => undefined}><LanguageControl /><StatusBadge status="in_review" /><ManagerActions item={item} onUpdated={() => {}} /></SessionProvider></I18nProvider>);
     await user.type(screen.getByLabelText('Комментарий или вопрос'), 'User text');
     await user.selectOptions(screen.getByLabelText('Language'), 'en');
     expect(screen.getByText(catalog.en['На рассмотрении']!)).toBeTruthy();

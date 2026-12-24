@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { Complaint } from '../src/features/complaint';
 import { commentKindLabels, routingReasonLabels } from '../src/features/complaintMeta';
+import { TestApp, signInAs } from './testApp';
 
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
@@ -28,8 +28,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 async function openCard(role: 'employee' | 'manager') {
   const user = userEvent.setup();
-  render(<MemoryRouter><App /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), role);
+  render(<MemoryRouter><TestApp /></MemoryRouter>);
+  await signInAs(role);
   await user.click(await screen.findByRole('link', { name: current.number }));
   await screen.findByRole('heading', { name: `Обращение ${current.number}` });
 }

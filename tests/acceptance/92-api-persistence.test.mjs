@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
+import { buildApp as buildEmptyApp } from '../../api/dist/app.js';
 
 function setup(t, enabled = true) {
   const dir = mkdtempSync(join(tmpdir(), 'ef-persist-'));
@@ -19,7 +20,7 @@ function setup(t, enabled = true) {
   });
   return { dir, path };
 }
-const create = app => app.inject({ method: 'POST', url: '/complaints', headers: { 'x-demo-user': 'employee-1' },
+const create = app => app.inject({ method: 'POST', url: '/complaints', headers: { authorization: bearer('employee-1') },
   payload: { type: 'problem', categoryId: 'cross_department', description: 'Сохранить между перезапусками.' } });
 
 test('#92 file storage preserves new records and unique next numbers across new buildApp instances', async t => {
@@ -35,7 +36,7 @@ test('#92 file storage preserves new records and unique next numbers across new 
   assert.equal(disk.length, 22);
 });
 
-test('#92 no flag keeps isolated memory plus seed and creates no persistence file', async t => {
+test('#92 no flag keeps isolated memory plus dataset and creates no persistence file', async t => {
   const { dir } = setup(t, false);
   const app = buildApp(); t.after(() => app.close());
   await create(app);
@@ -44,19 +45,19 @@ test('#92 no flag keeps isolated memory plus seed and creates no persistence fil
   assert.deepEqual(readdirSync(dir), []);
 });
 
-test('#92 empty, malformed and invalid-record files warn and recover the seed', async t => {
+test('#92 empty, malformed and invalid-record files warn and start without complaints', async t => {
   const { path } = setup(t);
   const initial = buildApp(); await initial.close();
   const warnings = t.mock.method(process, 'emitWarning', () => {});
   for (const text of ['', '{broken', '[{"id":"bad"}]']) {
     writeFileSync(path, text, 'utf8');
-    const app = buildApp();
-    assert.equal(app.store.list().length, 20);
-    assert.equal(JSON.parse(readFileSync(path, 'utf8')).length, 20);
+    const app = buildEmptyApp();
+    assert.deepEqual(app.store.list(), []);
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), []);
     await app.close();
   }
   assert.equal(warnings.mock.calls.length, 3);
-  assert.ok(warnings.mock.calls.every(call => String(call.arguments[0]).includes('seed')));
+  assert.ok(warnings.mock.calls.every(call => String(call.arguments[0]).includes('starting without complaints')));
 });
 
 test('#92 rapid writes leave valid complete JSON and no temporary files', async t => {

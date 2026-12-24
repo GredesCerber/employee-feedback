@@ -2,9 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
+import { TestApp, signInAs } from './testApp';
 
 // #197: подписи диаграмм сводки читаются (≥ 14 px на экране) на 1280 px и на 360 px, без горизонтальной прокрутки.
 const src = existsSync(resolve('src/pages')) ? resolve('src') : resolve('web/src');
@@ -14,7 +13,7 @@ const summary = {
   closedCount: 38, closedShare: 0.7, averageFirstResponseHours: 0.3, respondedCount: 49,
   recurringTopics: [
     { categoryId: 'cross_department', categoryName: 'Межотдельное взаимодействие', count: 18 },
-    { categoryId: 'no_rule_demo', categoryName: 'Категория без ответственного (демо)', count: 17 },
+    { categoryId: 'no_rule', categoryName: 'Категория без ответственного', count: 17 },
     { categoryId: 'training', categoryName: 'Обучение', count: 2 },
   ],
   generatedAt: '2026-11-10T10:00:00Z',
@@ -38,9 +37,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 async function charts() {
-  const user = userEvent.setup();
-  render(<MemoryRouter><App /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'admin');
+  render(<MemoryRouter><TestApp /></MemoryRouter>);
+  await signInAs('admin');
   await screen.findByRole('heading', { name: 'Сводка', level: 1 });
   // Столбчатые диаграммы; кольцо по типам проверяется в summary-charts.test.tsx.
   return (await screen.findAllByRole('img')).filter(element => element.classList.contains('bar-chart'));
@@ -70,10 +68,10 @@ describe('#197 readable summary charts', () => {
   it('on a wide container long labels fit inside the chart (no text before x=0)', async () => {
     containerWidth(1100);
     const [topics] = await charts();
-    const label = within(topics as unknown as HTMLElement).getByText('Категория без ответственного (демо)');
+    const label = within(topics as unknown as HTMLElement).getByText('Категория без ответственного');
     const x = Number(label.getAttribute('x'));
     expect(label.getAttribute('text-anchor')).toBe('end');
-    expect(x).toBeGreaterThanOrEqual('Категория без ответственного (демо)'.length * 7.5);
+    expect(x).toBeGreaterThanOrEqual('Категория без ответственного'.length * 7.5);
   });
 
   it('at 360 px (≈300 px container) labels move above bars, chart fits the width, nothing overlaps', async () => {
@@ -99,7 +97,7 @@ describe('#197 readable summary charts', () => {
       }
     }
     // Длинные названия категорий на узком экране переносятся над столбцами.
-    expect(svgs[0]!.querySelector('[data-bar="Категория без ответственного (демо)"] .bar-label')!.getAttribute('text-anchor')).toBe('start');
+    expect(svgs[0]!.querySelector('[data-bar="Категория без ответственного"] .bar-label')!.getAttribute('text-anchor')).toBe('start');
   });
 
   it('the chart never sets a percentage width or a horizontal scroller', () => {

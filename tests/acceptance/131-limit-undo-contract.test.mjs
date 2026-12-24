@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 // Public HTTP behavior only: no store access, route internals or external services.
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
@@ -16,7 +16,7 @@ const resolve = ref => ref.slice(2).split('/').reduce((value, part) => value[par
 
 async function request(app, method, route, { id, payload, user = 'manager-1', expected = 200, code } = {}) {
   const response = await app.inject({ method, url: route.replace('{complaintId}', id ?? ''),
-    headers: { 'x-demo-user': user }, ...(payload === undefined ? {} : { payload }) });
+    headers: { authorization: bearer(user) }, ...(payload === undefined ? {} : { payload }) });
   assert.equal(response.statusCode, expected, response.body);
   let definition = contract.paths[route.split('?')[0]][method.toLowerCase()].responses[String(expected)];
   assert.ok(definition, `Undocumented response: ${method} ${route} ${expected}`);
@@ -46,7 +46,7 @@ function setup(t, env = {}) {
 }
 async function create(app, user = 'employee-1') {
   return (await request(app, 'POST', '/complaints', { user, expected: 201,
-    payload: { type: 'problem', categoryId: 'no_rule_demo', description: 'Синтетический сценарий приёмки лимита и отката.' } })).body;
+    payload: { type: 'problem', categoryId: 'no_rule', description: 'Синтетический сценарий приёмки лимита и отката.' } })).body;
 }
 const read = async (app, id, user = 'manager-1') => (await request(app, 'GET', '/complaints/{complaintId}', { id, user })).body;
 const status = (app, id, value, user = 'manager-1') => request(app, 'PATCH', '/complaints/{complaintId}/status', { id, user, payload: { status: value } });

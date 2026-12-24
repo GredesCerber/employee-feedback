@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { ReferenceData } from '../model.js';
-import { MIN_SUGGESTION_LENGTH, suggestDemoCategory } from '../discovery.js';
+import { MIN_SUGGESTION_LENGTH } from '../discovery.js';
 import { createAnthropicClassifier, createAnthropicJson, describeFailure, type CategoryClassifier } from './anthropic.js';
 import { ADVICE_JSON_SCHEMA, ADVICE_SYSTEM_PROMPT, adviceByRules, parseAdvice, type Advice, type AdviceContext } from './advice.js';
 import { suggestByRules } from './rules.js';
@@ -12,8 +12,8 @@ export const DEFAULT_AI_TIMEOUT_MS = 15_000;
 
 export interface CategorySuggestion {
   category: { id: string; name: string } | null;
-  /** llm: live model answer; demo-fixture: recorded example; rules: keyword table; none: no suggestion. */
-  source: 'llm' | 'demo-fixture' | 'rules' | 'none';
+  /** llm: live model answer; rules: keyword table; none: no suggestion. */
+  source: 'llm' | 'rules' | 'none';
 }
 
 export interface AiProviderOptions {
@@ -57,10 +57,8 @@ export function aiChainConfigFromEnv(): Pick<AiProviderOptions, 'compat' | 'time
   return { compat: compatConfigsFromEnv(), ...(timeoutMs ? { timeoutMs } : {}) };
 }
 
-/** Local answer without any model: recorded demo examples first (#121), then keyword rules. */
+/** Local answer without any model: keyword rules. */
 function suggestLocally(text: string, references: ReferenceData): CategorySuggestion {
-  const recorded = suggestDemoCategory(text, references);
-  if (recorded.category) return recorded;
   const category = suggestByRules(text, references);
   return category ? { category, source: 'rules' } : { category: null, source: 'none' };
 }

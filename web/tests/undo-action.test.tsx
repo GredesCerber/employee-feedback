@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { Complaint } from '../src/features/complaint';
+import { TestApp, signInAs } from './testApp';
 
 let item: Complaint;
 let conflict: string;
@@ -12,7 +12,7 @@ beforeEach(() => {
   conflict = ''; undoCalls = 0;
   item = { id: 'cmp-1', number: 'A-001', type: 'problem', categoryId: 'training', departmentId: 'procurement',
     author: { id: 'employee-1', name: 'Сотрудник', role: 'employee', departmentId: 'procurement' },
-    description: 'Нужны занятия', proposedSolution: null, priority: 'medium', attachments: [], status: 'in_review', assignee: null,
+    description: 'Нужны занятия', proposedSolution: null, priority: 'medium', status: 'in_review', assignee: null,
     routing: { queue: 'unassigned', reason: 'no_rule' }, createdAt: '2026-11-01T09:00:00Z', updatedAt: '2026-11-11T09:00:00Z',
     dueAt: '2026-11-20T09:00:00Z', firstResponseAt: null, closedAt: null, overdue: false, comments: [], history: [], decision: null,
     nextAction: 'Рассмотреть обращение', canUndo: true, undoExpiresAt: new Date(Date.now() + 3000).toISOString() };
@@ -35,8 +35,8 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAl
 
 async function openCard(manager = true) {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={[manager ? '/queue/cmp-1' : '/my/cmp-1']}><App /></MemoryRouter>);
-  if (manager) await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+  render(<MemoryRouter initialEntries={[manager ? '/queue/cmp-1' : '/my/cmp-1']}><TestApp /></MemoryRouter>);
+  if (manager) await signInAs('manager');
   await screen.findByRole('heading', { name: 'Обращение A-001' });
   return user;
 }

@@ -7,7 +7,9 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Root from '../src/app/Root';
 import { LOCALE_STORAGE_KEY } from '../src/i18n/locale';
-import { SESSION_STORAGE_KEY } from '../src/app/session';
+import { writeAuthSession } from '../src/api/client';
+import { people, roleSession } from './testApp';
+import type { Role } from '../src/app/session';
 import type { Complaint } from '../src/features/complaint';
 
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
@@ -21,7 +23,7 @@ function strings(value: unknown): string[] {
   if (value && typeof value === 'object') return Object.values(value).flatMap(strings);
   return [];
 }
-const data = [...new Set([...strings(example), ...strings(reference)])].filter(text => text.length > 1).sort((a, b) => b.length - a.length);
+const data = [...new Set([...strings(example), ...strings(reference), ...strings(people)])].filter(text => text.length > 1).sort((a, b) => b.length - a.length);
 
 beforeEach(() => {
   localStorage.clear(); sessionStorage.clear();
@@ -36,9 +38,9 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-function open(path: string, user: string | null, locale: 'en' | 'ru') {
+function open(path: string, role: Role | null, locale: 'en' | 'ru') {
   localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-  if (user) localStorage.setItem(SESSION_STORAGE_KEY, user);
+  if (role) writeAuthSession(roleSession(role));
   return render(<MemoryRouter initialEntries={[path]}><Root /></MemoryRouter>);
 }
 
@@ -58,11 +60,11 @@ const languageNames = new Set(['Русский', 'Қазақша', 'RU · Рус
 
 const screens = [
   { name: 'sign-in', path: '/', user: null, en: 'Sign in', ru: 'Вход в систему' },
-  { name: 'my requests', path: '/my', user: 'employee-1', en: 'My requests', ru: 'Мои обращения' },
-  { name: 'submit', path: '/submit', user: 'employee-1', en: 'New request', ru: 'Новое обращение' },
-  { name: 'request card', path: `/my/${example.id}`, user: 'employee-1', en: `Request ${example.number}`, ru: `Обращение ${example.number}` },
-  { name: 'queue', path: '/queue', user: 'manager-1', en: 'Request queue', ru: 'Очередь обращений' },
-  { name: 'manager card', path: `/queue/${example.id}`, user: 'manager-1', en: `Request ${example.number}`, ru: `Обращение ${example.number}` },
+  { name: 'my requests', path: '/my', user: 'employee', en: 'My requests', ru: 'Мои обращения' },
+  { name: 'submit', path: '/submit', user: 'employee', en: 'New request', ru: 'Новое обращение' },
+  { name: 'request card', path: `/my/${example.id}`, user: 'employee', en: `Request ${example.number}`, ru: `Обращение ${example.number}` },
+  { name: 'queue', path: '/queue', user: 'manager', en: 'Request queue', ru: 'Очередь обращений' },
+  { name: 'manager card', path: `/queue/${example.id}`, user: 'manager', en: `Request ${example.number}`, ru: `Обращение ${example.number}` },
 ] as const;
 
 describe('#451 key screens in English and Russian', () => {

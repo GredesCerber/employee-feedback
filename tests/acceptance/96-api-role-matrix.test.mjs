@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const contract = JSON.parse(readFileSync(new URL('../../contracts/api.yaml', import.meta.url), 'utf8'));
 const methods = new Set(['get', 'post', 'patch', 'put', 'delete', 'head', 'options']);
@@ -20,11 +20,11 @@ const fixtures = {
   translateComplaintText: { payload: { field: 'description', targetLocale: 'en' } },
   getComplaintAdvice: {},
   recordDecision: { payload: { outcome: 'rejected', explanation: 'Синтетическое обоснование.' } },
-  // Feedback needs a finished complaint of employee-1 (seed A-004, implemented).
+  // Feedback needs a finished complaint of employee-1 (dataset A-004, implemented).
   recordFeedback: { payload: { understood: true, solved: false }, complaintId: 'complaint-4' },
   listImprovements: {}, getImpact: {}, listProblems: {},
-  listDemoAccounts: {}, listAdminUsers: {},
-  login: { payload: { login: 'employee-1', password: 'demo1234' } }, logout: {}, listAuditLog: {},
+  listAdminUsers: {},
+  login: { payload: { login: 'employee-1', password: 'Stored-password-96' } }, logout: {}, listAuditLog: {},
   createAdminUser: { payload: { name: 'Новый участник', role: 'employee', departmentId: 'sales' } },
   updateAdminUser: { payload: { role: 'manager' }, userId: 'employee-2' },
   updateAdminCategory: { payload: { dueInDays: 5 }, categoryId: 'training' },
@@ -35,12 +35,13 @@ for (const operation of operations) for (const [role, user] of Object.entries(id
   test(`#96 ${role} / ${operation.method.toUpperCase()} ${operation.path} follows x-roles`, async t => {
     const app = buildApp({}, { translator: { enabled: true, translate: async () => 'translated fixture' } }); t.after(() => app.close());
     assert.ok(Object.hasOwn(fixtures, operation.operationId), `Missing role-matrix fixture: ${role}/${operation.operationId}`);
-    const publicHealth = ['getHealth', 'getHealthReady', 'listDemoAccounts', 'login'].includes(operation.operationId);
+    const publicHealth = ['getHealth', 'getHealthReady', 'login'].includes(operation.operationId);
     const allowed = publicHealth || operation['x-roles'].includes(role);
     const { complaintId = 'complaint-1', userId = 'employee-2', categoryId = 'training', ...input } = fixtures[operation.operationId];
+    if (operation.operationId === 'login') app.store.setPassword(input.payload.login, input.payload.password);
     const response = await app.inject({ method: operation.method.toUpperCase(),
       url: operation.path.replace('{complaintId}', complaintId).replace('{userId}', userId).replace('{categoryId}', categoryId),
-      headers: user ? { 'x-demo-user': user } : {}, ...input });
+      headers: user ? { authorization: bearer(user) } : {}, ...input });
     // Contract and access.md distinguish missing identity (401) from a known
     // role lacking permission (403). Using 403 for both would hide that rule.
     const expected = user === null && !publicHealth ? 401 : allowed ? Number(Object.keys(operation.responses).find(code => /^2\d\d$/.test(code))) : 403;
@@ -52,7 +53,7 @@ for (const operation of operations) for (const [role, user] of Object.entries(id
 
 test('#96 employee cannot read foreign detail, author data, list counts or filtered records', async t => {
   const app = buildApp(); t.after(() => app.close());
-  const read = url => app.inject({ url, headers: { 'x-demo-user': 'employee-2' } });
+  const read = url => app.inject({ url, headers: { authorization: bearer('employee-2') } });
   const foreign = await read('/complaints/complaint-1');
   const missing = await read('/complaints/nonexistent');
   assert.equal(foreign.statusCode, 404);
@@ -68,7 +69,7 @@ test('#96 employee cannot read foreign detail, author data, list counts or filte
   const filtered = (await read('/complaints?departmentId=procurement')).json();
   assert.deepEqual(filtered.items, []); assert.equal(filtered.total, 0);
   const comments = await app.inject({ method: 'POST', url: '/complaints/complaint-1/comments',
-    headers: { 'x-demo-user': 'employee-2' }, payload: { kind: 'comment', text: 'Чужое.' } });
+    headers: { authorization: bearer('employee-2') }, payload: { kind: 'comment', text: 'Чужое.' } });
   assert.equal(comments.statusCode, 404);
 });
 
@@ -76,13 +77,13 @@ test('#96 manager sees every department and unassigned queue as access.md explic
   const app = buildApp(); t.after(() => app.close());
   const access = readFileSync(new URL('../../docs/access.md', import.meta.url), 'utf8');
   assert.match(access, /Нет разграничения по подразделениям: руководитель видит все обращения/);
-  const headers = { 'x-demo-user': 'manager-1' };
+  const headers = { authorization: bearer('manager-1') };
   const list = (await app.inject({ url: '/complaints?limit=100', headers })).json();
   assert.equal(list.total, 20);
   assert.equal(new Set(list.items.map(item => item.departmentId)).size, 6);
   assert.equal((await app.inject({ url: '/complaints/complaint-5', headers })).statusCode, 200);
-  const created = await app.inject({ method: 'POST', url: '/complaints', headers: { 'x-demo-user': 'employee-2' },
-    payload: { type: 'problem', categoryId: 'no_rule_demo', description: 'Обращение без ответственного.' } });
+  const created = await app.inject({ method: 'POST', url: '/complaints', headers: { authorization: bearer('employee-2') },
+    payload: { type: 'problem', categoryId: 'no_rule', description: 'Обращение без ответственного.' } });
   assert.equal(created.statusCode, 201);
   const queue = (await app.inject({ url: '/complaints?queue=unassigned', headers })).json();
   assert.equal(queue.total, 1);

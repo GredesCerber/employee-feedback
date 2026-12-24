@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import App from '../src/App';
 import { catalog } from '../src/i18n';
 import { chooseLanguage } from './language';
+import { TestApp, signInAs } from './testApp';
 
 const categories = [
   ['z', 'Zulu', 9], ['b', 'Bravo', 4], ['a', 'Alpha', 4], ['c', 'Charlie', 3],
@@ -30,8 +30,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 async function open(path = '/dashboard') {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={[path]}><App /><Location /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+  render(<MemoryRouter initialEntries={[path]}><TestApp /><Location /></MemoryRouter>);
+  await signInAs('manager');
   await screen.findByRole('table', { name: 'Обращения по категориям' });
   return user;
 }

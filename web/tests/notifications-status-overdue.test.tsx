@@ -5,14 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import { notificationText } from '../src/i18n';
+import { TestApp, signInAs, requestUser } from './testApp';
 
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
 const reference = contract.components.schemas.ReferenceData.examples[0];
-const DISCLAIMER = 'Имитация: в промышленной версии email / Битрикс24';
-const base = { complaintId: 'c1', complaintNumber: 'A-001', createdAt: '2026-11-10T10:00:00.000Z', simulated: true, disclaimer: DISCLAIMER };
+const base = { complaintId: 'c1', complaintNumber: 'A-001', createdAt: '2026-11-10T10:00:00.000Z' };
 const feeds: Record<string, unknown[]> = {
   'employee-1': [{ ...base, id: 'status-changed-1', kind: 'status_changed', message: 'Обращение A-001 взято в работу.', href: '/my/c1' }],
   'manager-1': [{ ...base, id: 'overdue-1', kind: 'overdue', complaintId: 'c2', complaintNumber: 'A-002',
@@ -25,7 +24,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const url = new URL(request.url);
     if (url.pathname === '/notifications') {
-      const items = feeds[request.headers.get('X-Demo-User') ?? ''] ?? [];
+      const items = feeds[requestUser(request) ?? ''] ?? [];
       return Response.json({ items, unreadCount: items.length, generatedAt: '2026-11-11T00:00:00.000Z' });
     }
     if (url.pathname === '/reference-data') return Response.json(reference);
@@ -41,7 +40,7 @@ describe('#312 уведомления о смене статуса и проср
 
   it('автор видит, что обращение взято в работу, со ссылкой на карточку', async () => {
     const user = userEvent.setup();
-    render(<MemoryRouter initialEntries={['/my']}><App /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/my']}><TestApp /></MemoryRouter>);
     await user.click(await screen.findByRole('button', { name: /Уведомления.*1/ }));
     expect(screen.getByRole('link', { name: 'Обращение A-001 взято в работу.' }).getAttribute('href')).toBe('/my/c1');
     expect(screen.queryByText('Просрочено')).toBeNull();
@@ -49,9 +48,9 @@ describe('#312 уведомления о смене статуса и проср
 
   it('руководитель видит просрочку с пометкой «Просрочено»', async () => {
     const user = userEvent.setup();
-    render(<MemoryRouter initialEntries={['/my']}><App /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/my']}><TestApp /></MemoryRouter>);
     await screen.findByRole('button', { name: /Уведомления/ });
-    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+    await signInAs('manager');
     await user.click(await screen.findByRole('button', { name: /Уведомления.*1/ }));
     expect(screen.getByRole('link', { name: 'Срок рассмотрения обращения A-002 истёк.' }).getAttribute('href')).toBe('/queue/c2');
     expect(screen.getByText('Просрочено').className).toBe('notification-kind-overdue');

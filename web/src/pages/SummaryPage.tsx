@@ -1,7 +1,6 @@
 import { useI18n, localeNames, referenceLabel, type Locale } from '../i18n';
 import { useCallback, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ApiError } from '../api/client';
 import { useSession } from '../app/session';
 import { requireData, useResource } from '../features/data';
 import { dateLabel, Loading, LoadError, typeLabels } from '../features/complaint';
@@ -105,25 +104,11 @@ export default function SummaryPage() {
   const percent = new Intl.NumberFormat(localeNames[locale], { style: 'percent', maximumFractionDigits: 1 });
   const count = (value: number) => number.format(Math.round(value));
   const hourUnit = { ru: 'ч', en: 'h', kk: 'сағ' }[locale];
-  // Сброс данных есть только в режиме демо.
-  const { api, role, demo = true } = useSession();
+  const { api, role } = useSession();
   const queueHint = { ru: 'Очередь доступна руководителю', en: 'The queue is available to managers', kk: 'Кезек басшыға қолжетімді' }[locale];
   const load = useCallback(async () => requireData((await api.GET('/summary')).data), [api]);
   const result = useResource(load);
   const summary = result.data;
-  const [resetStep, setResetStep] = useState<'idle' | 'confirm' | 'busy' | 'unavailable'>('idle');
-  const [resetMessage, setResetMessage] = useState<{ text: string; error: boolean } | null>(null);
-  const resetDemo = async () => {
-    setResetStep('busy'); setResetMessage(null);
-    try {
-      const done = requireData((await api.POST('/demo/reset')).data);
-      setResetStep('idle'); setResetMessage({ text: t('Демо сброшено: загружено {count} обращений.', { count: number.format(done.loadedCount) }), error: false });
-      result.reload();
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) { setResetStep('unavailable'); return; }
-      setResetStep('idle'); setResetMessage({ text: error instanceof ApiError ? error.message : 'Не удалось сбросить демо. Повторите попытку.', error: true });
-    }
-  };
   const [exportMessage, setExportMessage] = useState<string | null>(null);
   const emptyExport = t('Нет данных для выгрузки: обращений пока нет.');
   const downloadCsv = () => {
@@ -163,16 +148,6 @@ export default function SummaryPage() {
       <CompletionSignal total={summary.total} closed={summary.closedCount} />
       <div className="summary-toolbar"><p className="muted">{t("Сводка на")} <time dateTime={summary.generatedAt}>{dateLabel(summary.generatedAt, locale)}</time></p><div className="summary-actions" role="group" aria-label={t("Экспорт сводки")}><button type="button" onClick={downloadCsv}>{t("Скачать CSV")}</button><button type="button" onClick={printSummary}>{t("Печать")}</button><button onClick={result.reload}>{t("Обновить сводку")}</button></div></div>
       {exportMessage && <p className="summary-export-message" role="status">{exportMessage}</p>}
-      {demo && <div className="summary-reset">
-        {resetStep === 'unavailable' ? <p className="muted">{t("Недоступно в этой среде")}</p>
-          : resetStep === 'idle' ? <button type="button" className="danger-button" onClick={() => setResetStep('confirm')}>{t("Сбросить демо")}</button>
-          : <div role="group" aria-label={t("Подтверждение сброса демо")} className="summary-reset-confirm">
-            <p>{t("Все изменения будут потеряны, данные вернутся к исходным. Продолжить?")}</p>
-            <button type="button" className="danger-button" onClick={resetDemo} disabled={resetStep === 'busy'} aria-busy={resetStep === 'busy'}>{t("Подтвердить сброс")}</button>{' '}
-            <button type="button" onClick={() => setResetStep('idle')} disabled={resetStep === 'busy'}>{t("Отмена")}</button>
-          </div>}
-        {resetMessage && (resetMessage.error ? <p role="alert">{resetMessage.text}</p> : <p role="status" className="muted">{resetMessage.text}</p>)}
-      </div>}
       <div ref={revealPanel} className="summary-metrics reveal-panel">
         <section className="metric-card" aria-labelledby="summary-total"><h2 id="summary-total">{t("Всего обращений")}</h2><p className="metric-value"><CountUp value={summary.total} format={count} /></p><p className="muted">{t("За всё время")}</p></section>
         <section className="metric-card" aria-labelledby="summary-closed"><h2 id="summary-closed">{t("Доля закрытых")}</h2><p className="metric-value"><CountUp value={summary.closedShare} format={percent.format} /></p><p className="muted">{t("Завершено")} {number.format(summary.closedCount)} {t("из")} {number.format(summary.total)}{t(". Включены реализованные, отклонённые и закрытые.")}</p></section>

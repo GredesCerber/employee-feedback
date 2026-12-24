@@ -1,6 +1,6 @@
 // Г8: PostgreSQL storage without a real database. pg.Pool is replaced by an
 // in-memory fake that understands exactly the statements pg-persistence.ts sends
-// and stages writes inside BEGIN..COMMIT, so a failed replaceAll can be checked
+// and stages writes inside BEGIN..COMMIT, so a failed saveMany can be checked
 // for rollback.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -19,7 +19,6 @@ function installFakePool(t, { failInsertId } = {}) {
       if (text === 'BEGIN') { this.tx = new Map(state.rows); return { rows: [] }; }
       if (text === 'COMMIT') { state.rows = this.tx; this.tx = null; return { rows: [] }; }
       if (text === 'ROLLBACK') { this.tx = null; return { rows: [] }; }
-      if (text === 'DELETE FROM complaints') { target.clear(); return { rows: [] }; }
       if (text === 'SELECT data FROM complaints') return { rows: [...target.values()].map(data => ({ data: structuredClone(data) })) };
       if (text.startsWith('INSERT INTO complaints (id, data) VALUES ($1, $2::jsonb)')) {
         const [id, json] = params;
@@ -67,28 +66,6 @@ test('save upserts: the second save of the same id replaces the row', async t =>
   assert.equal(rows[0].status, 'resolved');
 });
 
-test('replaceAll swaps the whole set inside one transaction', async t => {
-  const state = installFakePool(t);
-  const db = await createPgPersistence('postgres://u:p@db.example.com/app');
-  await db.save(complaint('old-1'));
-  await db.replaceAll([complaint('seed-1'), complaint('seed-2')]);
-  assert.deepEqual((await db.load()).map(row => row.id).sort(), ['seed-1', 'seed-2']);
-  const tx = state.statements.slice(state.statements.indexOf('BEGIN'), state.statements.indexOf('COMMIT') + 1);
-  assert.deepEqual(tx.map(s => s.split(' (')[0]), ['BEGIN', 'DELETE FROM complaints', 'INSERT INTO complaints', 'INSERT INTO complaints', 'COMMIT']);
-  assert.equal(state.released, 1);
-});
-
-test('failed replaceAll rolls back, keeps prior rows and releases the client', async t => {
-  const state = installFakePool(t, { failInsertId: 'seed-2' });
-  const db = await createPgPersistence('postgres://u:p@db.example.com/app');
-  await db.save(complaint('old-1'));
-  await assert.rejects(db.replaceAll([complaint('seed-1'), complaint('seed-2')]), /simulated insert failure/);
-  assert.deepEqual((await db.load()).map(row => row.id), ['old-1']);
-  assert.ok(state.statements.includes('ROLLBACK'));
-  assert.ok(!state.statements.includes('COMMIT'));
-  assert.equal(state.released, 1);
-});
-
 test('TLS: hosted URLs use encryption without CA pinning, local ones skip TLS', async t => {
   const state = installFakePool(t);
   const cases = [
@@ -112,6 +89,8 @@ test('saveMany writes a group in one transaction and rolls it back on a failure'
   await db.save(complaint('group-1'));
   await assert.rejects(db.saveMany([complaint('group-1', { status: 'resolved' }), complaint('group-2')]), /simulated insert failure/);
   assert.equal((await db.load())[0].status, 'new');
+  assert.ok(state.statements.includes('ROLLBACK'));
+  assert.ok(!state.statements.includes('COMMIT'));
   assert.equal(state.released, 1);
   await db.saveMany([complaint('group-1', { status: 'resolved' }), complaint('group-3')]);
   assert.deepEqual((await db.load()).map(row => [row.id, row.status]), [['group-1', 'resolved'], ['group-3', 'new']]);

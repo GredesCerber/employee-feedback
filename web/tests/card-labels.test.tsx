@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { Complaint } from '../src/features/complaint';
+import { TestApp, signInAs } from './testApp';
 
 // #204: согласованные подписи в карточке обращения.
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
@@ -26,11 +26,10 @@ function stub() {
 beforeEach(() => { try { localStorage.clear(); } catch { /* ignore */ } });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-async function openCard(role: 'employee' | 'manager', hints = false) {
+async function openCard(role: 'employee' | 'manager') {
   const user = userEvent.setup();
-  render(<MemoryRouter><App /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), role);
-  if (hints && !(screen.getByRole('checkbox', { name: 'Подсказки демо' }) as HTMLInputElement).checked) await user.click(screen.getByRole('checkbox', { name: 'Подсказки демо' }));
+  render(<MemoryRouter><TestApp /></MemoryRouter>);
+  await signInAs(role);
   await user.click(await screen.findByRole('link', { name: current.number }));
   await screen.findByRole('heading', { name: `Обращение ${current.number}` });
   return user;
@@ -66,14 +65,4 @@ describe('#204 подписи карточки', () => {
     expect(screen.getByLabelText('Обоснование решения')).toBeTruthy();
   });
 
-  it('подсказка демо на /my/:id: шаг 2 без итога и шаг 4 с решением', async () => {
-    current = { ...structuredClone(example), status: 'new' };
-    stub();
-    await openCard('employee', true);
-    await waitFor(() => expect(screen.getByRole('note', { name: 'Подсказка демо' }).textContent).toMatch(/Шаг 2 из 6/));
-    cleanup();
-    current = { ...structuredClone(example), status: 'rejected', decision: { outcome: 'rejected', explanation: 'Причина', author: { id: 'u', name: 'Руководитель' }, createdAt: '2026-11-10T10:00:00Z' } } as Complaint;
-    await openCard('employee', true);
-    expect((await screen.findByRole('note', { name: 'Подсказка демо' })).textContent).toMatch(/Шаг 4 из 6/);
-  });
 });

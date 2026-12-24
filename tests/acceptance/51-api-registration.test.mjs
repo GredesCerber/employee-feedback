@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
 const Ajv = requireApi('ajv/dist/2020.js').default;
@@ -14,7 +14,7 @@ ajv.addSchema(spec, 'contract');
 const complaintSchema = ajv.compile({ $ref: 'contract#/components/schemas/Complaint' });
 const payload = { type: 'problem', categoryId: 'cross_department', description: 'Нужна ясная заявка.' };
 const request = (app, method, url, body, user = 'employee-1') => app.inject({ method, url,
-  headers: user ? { 'x-demo-user': user } : {}, ...(body === undefined ? {} : { payload: body }) });
+  headers: user ? { authorization: bearer(user) } : {}, ...(body === undefined ? {} : { payload: body }) });
 function setup(t) { const app = buildApp(); t.after(() => app.close()); return app; }
 
 test('#51 creation returns contract-valid 201 with number, new status and configured owner', async (t) => {
@@ -39,7 +39,7 @@ test('#51 creation returns contract-valid 201 with number, new status and config
 
 test('#51 missing routing rule registers in manager-visible unassigned queue', async (t) => {
   const app = setup(t);
-  const response = await request(app, 'POST', '/complaints', { ...payload, categoryId: 'no_rule_demo' });
+  const response = await request(app, 'POST', '/complaints', { ...payload, categoryId: 'no_rule' });
   assert.equal(response.statusCode, 201);
   const item = response.json();
   assert.ok(complaintSchema(item), JSON.stringify(complaintSchema.errors));

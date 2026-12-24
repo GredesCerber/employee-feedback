@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { components } from '../src/api/client';
+import { TestApp, signInAs } from './testApp';
 
 // #285: плитка «Просрочено» на дашборде руководителя ведёт в очередь с фильтром overdue=1.
 type Trends = components['schemas']['AnalyticsTrends'];
@@ -37,8 +37,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 async function openDashboard(role: 'manager' | 'admin') {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={['/dashboard']}><App /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), role);
+  render(<MemoryRouter initialEntries={['/dashboard']}><TestApp /></MemoryRouter>);
+  await signInAs(role);
   await screen.findByRole('heading', { name: 'Дашборд', level: 1 });
   return user;
 }
@@ -64,9 +64,8 @@ describe('#285 dashboard tile links', () => {
       if (pathname === '/reference-data') return Response.json(reference);
       return Response.json({ items: [], total: 0, limit: 20, offset: 0 });
     }));
-    const user = userEvent.setup();
-    render(<MemoryRouter initialEntries={['/dashboard?department=engineering']}><App /></MemoryRouter>);
-    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+    render(<MemoryRouter initialEntries={['/dashboard?department=engineering']}><TestApp /></MemoryRouter>);
+    await signInAs('manager');
     const link = await screen.findByRole('link', { name: 'Открыть очередь' });
     expect(link.getAttribute('href')).toBe('/queue?status_group=open&departmentId=engineering');
   });

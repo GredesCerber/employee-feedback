@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildApp } from '../dist/app.js';
+import { buildApp, bearer } from '../../tests/fixtures/api.mjs';
 
 // #363: a status change of a common problem is visible in all linked requests.
-const call = (app, method, url, user, payload) => app.inject({ method, url, headers: { 'x-demo-user': user }, ...(payload ? { payload } : {}) });
+const call = (app, method, url, user, payload) => app.inject({ method, url, headers: { authorization: bearer(user) }, ...(payload ? { payload } : {}) });
 const get = async (app, id, user = 'manager-1') => (await call(app, 'GET', `/complaints/${id}`, user)).json();
 const setStatus = (app, id, status) => call(app, 'PATCH', `/complaints/${id}/status`, 'manager-1', { status });
 const comment = (app, id, user, kind) => call(app, 'POST', `/complaints/${id}/comments`, user, { kind, text: 'Уточните, пожалуйста.' });

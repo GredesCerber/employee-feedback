@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Complaint, ComplaintView, User } from './model.js';
 import { terminalStatuses } from './model.js';
 import type { ComplaintStore } from './store.js';
-import { ApiError, identity, present, queryParameters, isSimulated, visibleComplaint } from './http.js';
+import { ApiError, identity, present, queryParameters, visibleComplaint } from './http.js';
 
 const DEFAULT_WINDOW_S = 600;
 
@@ -21,7 +21,6 @@ interface Entry { actorId: string; at: number; before: Before; linked: LinkedCha
 interface State { entries: Entry[]; expectedLength: number }
 
 const states = new WeakMap<ComplaintStore, Map<string, State>>();
-export function clearUndoHistory(store: ComplaintStore): void { states.delete(store); }
 function stateOf(app: FastifyInstance, id: string): State | undefined { return states.get(app.store)?.get(id); }
 
 export function snapshot(item: Complaint): Before {
@@ -81,7 +80,7 @@ export function registerUndo(app: FastifyInstance) {
       target.updatedAt = at;
       target.history.push({ id: `${target.id}-event-${String(target.history.length + 1).padStart(6, '0')}`,
         kind: 'undone', actor: user, createdAt: at, fromStatus: previousStatus, toStatus: target.status,
-        text: 'Руководитель отменил последнее действие.', simulated: isSimulated(request) });
+        text: 'Руководитель отменил последнее действие.' });
       return target;
     };
     app.store.saveMany([restore(item, entry.before, now), ...entry.linked.map(change => {

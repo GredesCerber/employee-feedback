@@ -1,4 +1,4 @@
-// #412: createPgPersistence against a real PostgreSQL. replaceAll deletes rows, so the test never
+// #412: createPgPersistence against a real PostgreSQL. The test writes rows, so it never
 // reads DATABASE_URL: it needs TEST_DATABASE_URL and works inside its own temporary schema.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -14,7 +14,7 @@ const skip = url || required ? false : 'TEST_DATABASE_URL is not set: the real P
 const complaint = (id, extra = {}) => ({ id, number: id, status: 'new', description: `текст ${id}`, history: [], ...extra });
 const byId = items => [...items].sort((a, b) => a.id < b.id ? -1 : 1);
 
-test('real PostgreSQL: save, load and replaceAll', { skip }, async t => {
+test('real PostgreSQL: save, load, saveMany and rollback', { skip }, async t => {
   assert.ok(url, 'TEST_DATABASE_URL is not set, but CI requires the real PostgreSQL check (see infra/ENV.md).');
   const schema = `ef_test_${randomUUID().replaceAll('-', '')}`;
   const admin = new pg.Client({ connectionString: url });
@@ -44,11 +44,11 @@ test('real PostgreSQL: save, load and replaceAll', { skip }, async t => {
   await db.save({ ...first, status: 'closed' });
   assert.deepEqual(await db.load(), [{ ...first, status: 'closed' }]);
 
-  const next = [complaint('seed-1'), complaint('seed-2')];
-  await db.replaceAll(next);
-  assert.deepEqual(byId(await db.load()), next);
+  const group = [complaint('complaint-1', { status: 'in_review' }), complaint('complaint-2')];
+  await db.saveMany(group);
+  assert.deepEqual(byId(await db.load()), group);
 
-  // A duplicate key fails the second insert: the whole replacement is rolled back.
-  await assert.rejects(db.replaceAll([complaint('other-1'), complaint('other-1')]), /duplicate key/);
-  assert.deepEqual(byId(await db.load()), next);
+  // A row without an id fails the second insert: the first change of the group is rolled back too.
+  await assert.rejects(db.saveMany([complaint('complaint-1', { status: 'rejected' }), { ...complaint('complaint-3'), id: null }]), /null value/);
+  assert.deepEqual(byId(await db.load()), group);
 });

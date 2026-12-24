@@ -12,29 +12,23 @@ const ajv = new Ajv2020({ strict: false, allErrors: true, formats: fullFormats }
 ajv.addSchema(contract, 'contract');
 const validators = new Map<string, ReturnType<typeof ajv.compile>>();
 const listParameters = contract.paths['/complaints'].get.parameters as { name: string; schema: Record<string, unknown> }[];
-// `simulated` is an additive filter documented in the operation description, outside the fixed parameter list.
-const extraListFilters = ['simulated'];
 const listQueryValidator = ajv.compile({ type: 'object', additionalProperties: false,
-  properties: Object.fromEntries([...listParameters.map(parameter => [parameter.name,
-    parameter.schema.$ref ? { $ref: `contract${parameter.schema.$ref}` } : parameter.schema]),
-    ...extraListFilters.map(name => [name, { type: 'boolean' }])]) });
+  properties: Object.fromEntries(listParameters.map(parameter => [parameter.name,
+    parameter.schema.$ref ? { $ref: `contract${parameter.schema.$ref}` } : parameter.schema])) });
 
 export interface ListQuery {
   departmentId?: string; categoryId?: string; status?: string; type?: string;
   dueAfter?: string; dueBefore?: string; overdue?: boolean; queue?: string; q?: string;
-  limit?: number; offset?: number; simulated?: boolean; status_group?: 'open'; assignee?: 'me';
+  limit?: number; offset?: number; status_group?: 'open'; assignee?: 'me';
 }
 export function listQuery(request: FastifyRequest, paginated = true): ListQuery {
-  const params = queryParameters(request, [...listParameters.map(parameter => parameter.name), ...extraListFilters]
+  const params = queryParameters(request, listParameters.map(parameter => parameter.name)
     .filter(name => paginated || (name !== 'limit' && name !== 'offset')));
   const value: Record<string, unknown> = {};
   for (const [key, input] of params) {
     if (key === 'limit' || key === 'offset') {
       if (!/^\d+$/.test(input) || !Number.isSafeInteger(Number(input))) invalid('Некорректная пагинация.');
       value[key] = Number(input);
-    } else if (key === 'simulated') {
-      if (!['true', 'false'].includes(input)) invalid('Фильтр simulated задаётся true или false.');
-      value[key] = input === 'true';
     } else if (key === 'overdue') {
       if (!['true', 'false'].includes(input)) invalid('Просрочка задаётся true или false.');
       value[key] = input === 'true';
@@ -73,11 +67,10 @@ export function validateBody<T>(name: string, value: unknown): T {
 }
 export function identity(app: FastifyInstance, request: FastifyRequest, roles?: Role[]): User {
   const bearer = /^Bearer (\S+)$/.exec(String(request.headers.authorization ?? ''))?.[1];
-  // Without demo mode only a signed token names the user; the demo header is ignored.
-  const id = bearer ? verifyToken(bearer) : app.demoMode ? request.headers['x-demo-user'] : undefined;
-  const user = typeof id === 'string' ? app.store.users.find(user => user.id === id) : undefined;
+  const id = bearer ? verifyToken(bearer) : null;
+  const user = id === null ? undefined : app.store.users.find(user => user.id === id);
   if (!user) throw new ApiError(401, 'UNAUTHENTICATED', bearer ? 'Сессия недействительна, войдите снова.'
-    : app.demoMode ? 'Выберите известного демо-пользователя.' : 'Войдите по логину и паролю.');
+    : 'Войдите по логину и паролю.');
   if (roles && !roles.includes(user.role)) throw new ApiError(403, 'FORBIDDEN', 'Роль не разрешает это действие.');
   return user;
 }
@@ -89,15 +82,11 @@ export function visibleComplaint(app: FastifyInstance, id: string, user: User): 
   }
   return item;
 }
-/** Simulator marker is retained independently of response redaction. */
-export function isSimulated(request: FastifyRequest): boolean {
-  return request.server.demoMode && process.env.DEMO_SIMULATION_ENABLED === 'true' && request.headers['x-demo-source'] === 'simulator';
-}
 /** Redact only response views; the stored author remains available for access checks. */
 export function present(item: Complaint, now = Date.now(), viewer?: User): ComplaintView {
-  const history = withEscalations(item, item.history.map(event => ({ ...event, simulated: event.simulated ?? false })), now);
+  const history = withEscalations(item, item.history, now);
   const { level, reason } = escalationOf(item, now);
-  const view = { ...item, simulated: item.simulated ?? false, history,
+  const view = { ...item, history,
     // Sent only when escalated, so an untouched request reads exactly as it is stored.
     ...(level > 0 ? { escalationLevel: level, escalationReason: reason! } : {}),
     overdue: !terminalStatuses.includes(item.status) && Date.parse(item.dueAt) < now };
@@ -117,7 +106,7 @@ function withEscalations(item: Complaint, history: HistoryEvent[], now: number):
     const later = merged.findIndex(entry => Date.parse(entry.createdAt) > at);
     merged.splice(later === -1 ? merged.length : later, 0, {
       id: `${item.id}-escalation-${event.level}-${at}`, kind: 'escalated', actor: null, createdAt: event.at,
-      fromStatus: null, toStatus: null, text: event.reason, simulated: false });
+      fromStatus: null, toStatus: null, text: event.reason });
   }
   return merged;
 }

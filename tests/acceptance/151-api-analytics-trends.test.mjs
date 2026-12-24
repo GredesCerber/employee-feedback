@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
 const Ajv = requireApi('ajv/dist/2020.js').default;
@@ -24,7 +24,7 @@ function setup(t) {
   return app;
 }
 async function trends(app, query = '', user = 'manager-1') {
-  const response = await app.inject({ url: '/analytics/trends' + query, headers: user ? { 'x-demo-user': user } : {} });
+  const response = await app.inject({ url: '/analytics/trends' + query, headers: user ? { authorization: bearer(user) } : {} });
   assert.equal(response.statusCode, 200, response.body);
   const body = response.json();
   assert.ok(validTrends(body), JSON.stringify(validTrends.errors));
@@ -43,18 +43,18 @@ test('#151 manager и admin получают снимок, employee и анон�
     const body = await trends(app, '', user);
     assert.equal(body.generatedAt, instant.toISOString());
   }
-  const forbidden = await app.inject({ url: '/analytics/trends', headers: { 'x-demo-user': 'employee-1' } });
+  const forbidden = await app.inject({ url: '/analytics/trends', headers: { authorization: bearer('employee-1') } });
   assert.equal(forbidden.statusCode, 403);
   assert.ok(validError(forbidden.json()));
   const anonymous = await app.inject({ url: '/analytics/trends' });
   assert.equal(anonymous.statusCode, 401);
-  const unknown = await app.inject({ url: '/analytics/trends?foo=1', headers: { 'x-demo-user': 'manager-1' } });
+  const unknown = await app.inject({ url: '/analytics/trends?foo=1', headers: { authorization: bearer('manager-1') } });
   assert.ok([400, 422].includes(unknown.statusCode));
-  const bad = await app.inject({ url: '/analytics/trends?department=a%20b', headers: { 'x-demo-user': 'manager-1' } });
+  const bad = await app.inject({ url: '/analytics/trends?department=a%20b', headers: { authorization: bearer('manager-1') } });
   assert.ok([400, 422].includes(bad.statusCode));
 });
 
-test('#151 seed: числа совпадают с независимым пересчётом', async t => {
+test('#151 набор данных: числа совпадают с независимым пересчётом', async t => {
   const app = setup(t);
   const items = app.store.list();
   const body = await trends(app);

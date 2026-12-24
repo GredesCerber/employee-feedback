@@ -1,0 +1,138 @@
+{
+  "departments": [
+    {
+      "id": "procurement",
+      "name": "Закупки"
+    },
+    {
+      "id": "accounting",
+      "name": "Бухгалтерия"
+    },
+    {
+      "id": "engineering",
+      "name": "Проектирование"
+    },
+    {
+      "id": "sales",
+      "name": "Продажи"
+    },
+    {
+      "id": "projects",
+      "name": "Проекты"
+    },
+    {
+      "id": "administration",
+      "name": "Администрация"
+    }
+  ],
+  "categories": [
+    {
+      "id": "cross_department",
+      "name": "Межотдельное взаимодействие",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "transparency",
+      "name": "Информационная прозрачность",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "catalog",
+      "name": "Каталог и данные",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "training",
+      "name": "Обучение",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "documents",
+      "name": "Документооборот",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "regulations",
+      "name": "Регламенты",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "it",
+      "name": "Интеграции и IT",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "mentoring",
+      "name": "Знания и наставничество",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "contracts",
+      "name": "Договорная работа",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "tasks",
+      "name": "Задачи и коммуникации",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "responsiveness",
+      "name": "Оперативность",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "communication",
+      "name": "Коммуникации",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "projects",
+      "name": "Проектная деятельность",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "resources",
+      "name": "Планирование ресурсов",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "task_definition",
+      "name": "Постановка задач",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "environment",
+      "name": "Корпоративная среда",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "document_storage",
+      "name": "Хранение документов",
+      "dueInDays": 7,
+      "assigneeId": null
+    },
+    {
+      "id": "results",
+      "name": "Прозрачность результатов",
+      "dueInDays": 7,
+      "assigneeId": null
+    }
+  ]
+}

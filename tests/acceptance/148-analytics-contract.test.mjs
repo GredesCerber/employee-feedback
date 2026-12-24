@@ -17,7 +17,7 @@ test('#148 новые аналитические GET имеют явные пр�
     assert.ok(operation, path);
     assert.equal(operation.operationId, id);
     assert.deepEqual(operation['x-roles'], ['manager', 'admin']);
-    assert.deepEqual(operation.security, [{ DemoIdentity: [] }]);
+    assert.deepEqual(operation.security, [{ bearerAuth: [] }]);
     assert.ok(operation.description.length > 30);
     if (operation['x-implementation-issue'] !== undefined) assert.equal(operation['x-implementation-issue'], issue);
     assert.equal(operation.responses['200'].content['application/json'].schema.$ref, ref(schema));
@@ -56,7 +56,7 @@ test('#148 сводка и тренды определяют период, пу�
 test('#148 источники категории расширены без потери старого формата', () => {
   const suggestion = schemas.CategorySuggestion;
   assert.deepEqual(suggestion.required, ['category', 'source']);
-  for (const source of ['llm', 'demo-fixture', 'rules', 'none']) assert.ok(suggestion.properties.source.enum.includes(source));
+  assert.deepEqual(suggestion.properties.source.enum, ['llm', 'rules', 'none']);
   assert.ok(suggestion.properties.category.oneOf.some(option => option.type === 'null'));
   assert.ok(suggestion.properties.category.oneOf.some(option => option.$ref === ref('SuggestedCategory')));
   assert.equal(api.paths['/complaints/suggest-category'].get.responses['200'].content['application/json'].schema.$ref, ref('CategorySuggestion'));
@@ -77,6 +77,6 @@ test('#148 примеры пустых и заполненных ответов 
     }
   }
   const validate = ajv.compile({ $ref: `contract${ref('CategorySuggestion')}` });
-  for (const source of ['llm', 'demo-fixture', 'rules']) assert.ok(validate({ category: { id: 'cross_department', name: 'Межотдельное взаимодействие' }, source }));
+  for (const source of ['llm', 'rules']) assert.ok(validate({ category: { id: 'cross_department', name: 'Межотдельное взаимодействие' }, source }));
   assert.ok(validate({ category: null, source: 'none' }));
 });

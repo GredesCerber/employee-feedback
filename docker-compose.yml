@@ -1,6 +1,7 @@
 # Запуск всего решения одной командой: docker compose up --build
 # Фронтенд: http://localhost:8080 (порт меняется переменной WEB_PORT), API за прокси: /api/*.
-# Данные демо: синтетический seed из api/data/seed.json, хранится в памяти и сбрасывается при перезапуске.
+# Данные лежат в томе api-data и переживают перезапуск; docker compose down --volumes их удаляет.
+# Для первого запуска задайте ADMIN_PASSWORD (не меньше 8 знаков): с ним создаётся администратор admin-1. Дальше переменная не нужна.
 name: employee-feedback
 
 services:
@@ -11,10 +12,13 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: "3000"
-      # Образ собран с NODE_ENV=production, поэтому локальное демо включается явно.
-      DEMO_MODE: "${DEMO_MODE:-true}"
+      PERSIST_FILE: /app/data/feedback.json
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      SESSION_SECRET: "${SESSION_SECRET:-}"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       AI_MODEL: "${AI_MODEL:-}"
+    volumes:
+      - api-data:/app/data
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
       interval: 5s
@@ -30,7 +34,7 @@ services:
       api:
         condition: service_healthy
     ports:
-      # Только этот компьютер: в демо вход не требует пароля.
+      # Только этот компьютер: наружу открывайте через свой прокси с HTTPS.
       - "127.0.0.1:${WEB_PORT:-8080}:80"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
@@ -38,3 +42,6 @@ services:
       timeout: 3s
       retries: 20
     restart: unless-stopped
+
+volumes:
+  api-data:

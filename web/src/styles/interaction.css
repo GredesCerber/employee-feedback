@@ -32,9 +32,9 @@ button[aria-busy="true"]::before { content: ''; display: inline-block; width: .9
 :where(button, .primary-link, .workspace-sidebar nav a, .brand):focus-visible { outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-focus-halo); }
 
 /* Ссылки в тексте */
-:where(main, .demo-controls, .notification-panel) a:not([class]) { text-underline-offset: 3px; text-decoration-thickness: 1px; }
-:where(main, .demo-controls, .notification-panel) a:not([class]):hover { color: var(--color-text-strong); text-decoration-thickness: 2px; }
-:where(main, .demo-controls, .notification-panel) a:not([class]):active { color: var(--color-text-muted); }
+:where(main, .app-footer, .notification-panel) a:not([class]) { text-underline-offset: 3px; text-decoration-thickness: 1px; }
+:where(main, .app-footer, .notification-panel) a:not([class]):hover { color: var(--color-text-strong); text-decoration-thickness: 2px; }
+:where(main, .app-footer, .notification-panel) a:not([class]):active { color: var(--color-text-muted); }
 
 /* Меню: текущий раздел (aria-current="page") залит, остальные подсвечиваются при наведении и нажатии */
 .workspace-sidebar nav a:active:not([aria-current="page"]) { background: var(--color-surface-pressed); }
@@ -58,7 +58,7 @@ button[aria-busy="true"]::before { content: ''; display: inline-block; width: .9
   .complaint-list:not(.queue-list) > .complaint-item:is(:hover, :focus-within) { transform: translateY(-2px); box-shadow: var(--shadow-card-hover); }
 
   /* Появление сообщений и панелей */
-  :is(.load-error, .demo-hint, .suggestion-note, .similar-box, .summary-reset-confirm, .translation-result, .notification-panel, .field-error, p.muted[aria-live]) { animation: notice-in var(--motion-medium) var(--motion-ease) both; }
+  :is(.load-error, .notice-box, .suggestion-note, .similar-box, .translation-result, .notification-panel, .field-error, p.muted[aria-live]) { animation: notice-in var(--motion-medium) var(--motion-ease) both; }
 
   /* Короткая подсветка строки, к которой вернулись из карточки */
   .queue-list .complaint-item.is-last-opened { animation: row-flash 1.6s ease-out both; }

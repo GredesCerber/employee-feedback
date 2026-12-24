@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 import { escalationEvents, escalationOf } from '../../api/dist/escalation.js';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
@@ -149,7 +149,7 @@ test('#413 closed requests have level 0 and no crossings after closing', t => {
 });
 
 const req = (app, method, url, payload, user = 'manager-1') => app.inject({ method, url,
-  headers: { 'x-demo-user': user }, ...(payload === undefined ? {} : { payload }) });
+  headers: { authorization: bearer(user) }, ...(payload === undefined ? {} : { payload }) });
 /** An app with one request that is `ageHours` old, untouched, and overdue by `overdueHours`. */
 async function stale(t, ageHours, overdueHours, categoryId = 'cross_department') {
   env(t, 'ESCALATION_INACTIVITY_H', undefined);
@@ -185,7 +185,7 @@ test('#413 the API returns the level and merged history events without storing t
   for (const entry of events) {
     assert.match(entry.id, new RegExp(`^${id}-escalation-2-\\d+$`));
     assert.equal(entry.actor, null);
-    assert.equal(entry.simulated, false);
+    assert.ok(!('simulated' in entry));
   }
   assert.equal(new Set(body.history.map(entry => entry.id)).size, body.history.length);
   const times = body.history.map(entry => Date.parse(entry.createdAt));
@@ -214,8 +214,7 @@ test('#413 managers get one notification per crossing, employees get none', asyn
   assert.deepEqual(events.map(e => e.createdAt).sort(), history.map(e => e.createdAt).sort());
   assert.equal(new Set(events.map(e => e.id)).size, 3);
   for (const entry of events) {
-    assert.equal(entry.simulated, true);
-    assert.equal(entry.disclaimer, 'Имитация: в промышленной версии email / Битрикс24');
+    assert.ok(!('simulated' in entry) && !('disclaimer' in entry));
     assert.equal(entry.href, `/queue/${id}`);
   }
   assert.deepEqual(await feed('manager-1'), events);
@@ -226,7 +225,7 @@ test('#413 managers get one notification per crossing, employees get none', asyn
 });
 
 test('#413 an unassigned escalation reaches every manager; a closed request notifies nobody', async t => {
-  const { app, id } = await stale(t, 200, -100, 'no_rule_demo');
+  const { app, id } = await stale(t, 200, -100, 'no_rule');
   const escalated = async () => (await req(app, 'GET', '/notifications', undefined, 'manager-2')).json()
     .items.filter(entry => entry.complaintId === id && entry.kind === 'escalated');
   assert.equal((await escalated()).length, 1);

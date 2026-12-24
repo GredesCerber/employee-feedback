@@ -1,18 +1,21 @@
-// Снимает скриншоты для README.md (английский интерфейс) и README.ru.md (русский) с уже запущенного демо.
-// Запуск: демо с данными нужного языка, затем съёмка в том же языке:
-//   npm run demo -- --web-port 5173 --seed-lang en   →  node infra/screenshots/capture.mjs --lang en --base-url http://127.0.0.1:5173
-//   npm run demo -- --web-port 5173 --seed-reset     →  node infra/screenshots/capture.mjs --lang ru --base-url http://127.0.0.1:5173
+// Снимает скриншоты для README.md (английский интерфейс) и README.ru.md (русский) на синтетических данных из tests/fixtures.
+// Сначала сборка и два процесса (API тестовый, с временным файлом), затем съёмка:
+//   npm --prefix api run build && npm --prefix web run build
+//   E2E_LANG=en E2E_RELATIVE_DATES=1 PORT=3000 WEB_ROOT=web/dist node tests/e2e/start-api.mjs
+//   node infra/screenshots/capture.mjs --lang en --base-url http://127.0.0.1:3000
+// Для русских снимков то же с E2E_LANG=ru и --lang ru.
 // Нужен Playwright из tests/e2e: `npm --prefix tests/e2e ci && npm --prefix tests/e2e run e2e:install`.
-// Скрипт проходит демо-путь на синтетических данных и сохраняет PNG в docs/screenshots/<lang>/.
+// Скрипт проходит основной путь и сохраняет PNG в docs/screenshots/<lang>/.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { logins, PASSWORD } from '../../tests/e2e/accounts.mjs';
 
 const require = createRequire(new URL('../../tests/e2e/package.json', import.meta.url));
 const { chromium } = require('@playwright/test');
 
 const arg = (name, fallback) => { const index = process.argv.indexOf(name); return (index > 0 ? process.argv[index + 1] : '') || fallback; };
-const base = arg('--base-url', 'http://127.0.0.1:5173');
+const base = arg('--base-url', 'http://127.0.0.1:3000');
 const lang = arg('--lang', 'ru');
 if (!['ru', 'en'].includes(lang)) throw new Error(`--lang must be ru or en, got ${lang}`);
 const out = name => fileURLToPath(new URL(`../../docs/screenshots/${lang}/${name}.png`, import.meta.url));
@@ -32,7 +35,13 @@ const context = await browser.newContext({
 await context.addInitScript(value => localStorage.setItem('employee-feedback.locale', value), lang);
 const page = await context.newPage();
 const menu = () => page.getByRole('navigation', { name: L('Основное меню') });
-const role = value => page.getByLabel(L('Демонстрационная роль')).selectOption(value);
+const signIn = async login => {
+  await page.getByLabel(L('Логин (код или ФИО)')).fill(login);
+  await page.getByLabel(L('Пароль'), { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: L('Войти'), exact: true }).click();
+  await menu().waitFor();
+};
+const role = async value => { await page.getByRole('button', { name: L('Выйти') }).click(); await signIn(logins[value]); };
 const shot = async (name, options = {}) => {
   await page.waitForLoadState('load');
   await page.waitForTimeout(700);
@@ -59,10 +68,10 @@ const texts = {
 }[lang];
 
 await page.goto('/');
-// 0. Экран входа: быстрый выбор демо-роли или вход по учётной записи.
+// 0. Экран входа.
 await page.getByRole('heading', { name: L('Вход в систему') }).waitFor();
 await shot('00-login');
-await page.getByRole('button', { name: new RegExp(L('Сотрудник закупок')) }).click();
+await signIn(logins.employee);
 await page.getByRole('heading', { name: L('Мои обращения') }).waitFor();
 
 // 1. Подача обращения (форма заполнена, до отправки).
@@ -71,7 +80,6 @@ await page.getByLabel(L('Тип обращения')).selectOption('problem');
 await page.getByLabel(L('Категория')).selectOption('cross_department');
 await page.getByLabel(L('Описание')).fill(texts.description);
 await page.getByLabel(new RegExp(L('Предлагаемое решение'))).fill(texts.solution);
-await page.getByLabel(L('Добавить тестовое вложение')).check();
 await shot('01-submit', { fullPage: true });
 await page.getByRole('button', { name: L('Отправить обращение') }).click();
 await page.getByRole('heading', { name: L('Обращение зарегистрировано') }).waitFor();
@@ -131,10 +139,6 @@ await shot('05-manager-queue');
 
 // 5. Сводка администратора и дашборд.
 await role('admin');
-await page.getByRole('heading', { name: L('Сводка'), exact: true }).waitFor();
-// Переход по меню убирает подсказку о смене роли, оставшуюся после редиректа с очереди.
-await menu().getByRole('link', { name: L('Дашборд') }).click();
-await menu().getByRole('link', { name: L('Сводка') }).click();
 await page.getByRole('heading', { name: L('Сводка'), exact: true }).waitFor();
 await page.locator('section[aria-labelledby="summary-total"] .metric-value').waitFor();
 await shot('06-admin-summary');

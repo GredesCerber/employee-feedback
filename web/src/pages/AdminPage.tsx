@@ -10,13 +10,15 @@ import './admin.css';
 const roles: Role[] = ['employee', 'manager', 'admin'];
 const roleTitle: Record<Role, string> = { employee: 'Сотрудник', manager: 'Руководитель', admin: 'Администратор' };
 
-/** Раздел администратора: пользователи, роли, активность и маршрутизация категорий. Данные демо хранятся в памяти сервера. */
+/** Раздел администратора: пользователи, роли, активность и маршрутизация категорий. */
 export default function AdminPage() {
   const { t, locale } = useI18n();
   const { api, userId } = useSession();
   const [version, setVersion] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Кому сейчас меняют пароль: поле открыто в строке этого пользователя. */
+  const [passwordFor, setPasswordFor] = useState<{ id: string; value: string } | null>(null);
   const [form, setForm] = useState({ name: '', departmentId: '', role: 'employee' as Role, password: '' });
   const load = useCallback(async () => {
     const [users, reference, audit] = await Promise.all([api.GET('/admin/users'), api.GET('/reference-data'), api.GET('/admin/audit', { params: { query: { limit: 100 } } })]);
@@ -36,14 +38,14 @@ export default function AdminPage() {
   function create(event: FormEvent) {
     event.preventDefault();
     void run(async () => {
-      await api.POST('/admin/users', { body: { name: form.name.trim(), role: form.role, departmentId: form.departmentId || departments[0]?.id || '', ...(form.password ? { password: form.password } : {}) } });
+      await api.POST('/admin/users', { body: { name: form.name.trim(), role: form.role, departmentId: form.departmentId || departments[0]?.id || '', password: form.password } });
       setForm({ name: '', departmentId: form.departmentId, role: 'employee', password: '' });
-    }, 'Участник добавлен: он появился на экране входа.');
+    }, 'Участник добавлен. Его логин — код из таблицы «Пользователи» или ФИО.');
   }
 
   return <section className="section admin-page" aria-labelledby="admin-title">
     <h1 id="admin-title">{t('Пользователи и права')}</h1>
-    <p className="muted">{t('Добавляйте участников, меняйте роли и права, деактивируйте учётки и настраивайте, кому уходят обращения. Новые участники сразу появляются на экране входа. Данные демо хранятся в памяти сервера и возвращаются к исходным при сбросе демо.')}</p>
+    <p className="muted">{t('Добавляйте участников, меняйте роли и права, деактивируйте учётки и настраивайте, кому уходят обращения. Новым участникам передайте логин и пароль.')}</p>
     <div className="admin-messages" aria-live="polite">
       {notice && <p className="admin-notice" role="status">{t(notice)}</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
@@ -57,9 +59,9 @@ export default function AdminPage() {
           {departments.map(item => <option key={item.id} value={item.id}>{departmentName(item.id)}</option>)}</select></label>
         <label>{t('Роль')}<select value={form.role} onChange={event => setForm({ ...form, role: event.target.value as Role })}>
           {roles.map(role => <option key={role} value={role}>{t(roleTitle[role])}</option>)}</select></label>
-        <label>{t('Пароль (не меньше 8 знаков)')}<input type="password" autoComplete="new-password" value={form.password} minLength={8} maxLength={100}
+        <label>{t('Пароль (не меньше 8 знаков)')}<input type="password" autoComplete="new-password" value={form.password} required minLength={8} maxLength={100}
           onChange={event => setForm({ ...form, password: event.target.value })} /></label>
-        <button type="submit" disabled={!form.name.trim() || departments.length === 0 || (form.password.length > 0 && form.password.length < 8)}>{t('Добавить')}</button>
+        <button type="submit" disabled={!form.name.trim() || departments.length === 0 || form.password.length < 8}>{t('Добавить')}</button>
       </div>
     </form>
 
@@ -69,9 +71,10 @@ export default function AdminPage() {
       <section className="summary-table-panel" aria-labelledby="admin-users-title">
         <h2 id="admin-users-title">{t('Пользователи')} ({data.users.length})</h2>
         <div className="admin-table-wrap"><table aria-label={t('Пользователи')}>
-          <thead><tr><th scope="col">{t('ФИО')}</th><th scope="col">{t('Подразделение')}</th><th scope="col">{t('Роль')}</th><th scope="col">{t('Статус')}</th><th scope="col">{t('Действие')}</th></tr></thead>
+          <thead><tr><th scope="col">{t('ФИО')}</th><th scope="col">{t('Логин')}</th><th scope="col">{t('Подразделение')}</th><th scope="col">{t('Роль')}</th><th scope="col">{t('Статус')}</th><th scope="col">{t('Действие')}</th></tr></thead>
           <tbody>{data.users.map(user => <tr key={user.id} className={user.active ? undefined : 'admin-inactive'}>
             <th scope="row">{user.name}{user.id === userId && <small className="muted"> · {t('это вы')}</small>}</th>
+            <td>{user.id}</td>
             <td>{departmentName(user.departmentId)}</td>
             <td><select aria-label={`${t('Роль')}: ${user.name}`} value={user.role} disabled={user.id === userId}
               onChange={event => void run(async () => { await api.PATCH('/admin/users/{userId}', { params: { path: { userId: user.id } }, body: { role: event.target.value as Role } }); }, 'Роль изменена.')}>
@@ -79,7 +82,17 @@ export default function AdminPage() {
             <td>{user.active ? t('Активен') : t('Деактивирован')}</td>
             <td><button type="button" disabled={user.id === userId}
               onClick={() => void run(async () => { await api.PATCH('/admin/users/{userId}', { params: { path: { userId: user.id } }, body: { active: !user.active } }); }, user.active ? 'Пользователь деактивирован.' : 'Пользователь снова активен.')}>
-              {user.active ? t('Деактивировать') : t('Активировать')}</button></td>
+              {user.active ? t('Деактивировать') : t('Активировать')}</button>{' '}
+              {passwordFor?.id === user.id ? <form className="admin-password" onSubmit={event => {
+                event.preventDefault();
+                const { id, value } = passwordFor;
+                void run(async () => { await api.PATCH('/admin/users/{userId}', { params: { path: { userId: id } }, body: { password: value } }); setPasswordFor(null); }, 'Пароль изменён.');
+              }}>
+                <input type="password" autoFocus autoComplete="new-password" required minLength={8} maxLength={100} aria-label={`${t('Новый пароль (не меньше 8 знаков)')}: ${user.name}`}
+                  value={passwordFor.value} onChange={event => setPasswordFor({ id: user.id, value: event.target.value })} />
+                <button type="submit" disabled={passwordFor.value.length < 8}>{t('Сохранить')}</button>{' '}
+                <button type="button" onClick={() => setPasswordFor(null)}>{t('Отмена')}</button>
+              </form> : <button type="button" onClick={() => setPasswordFor({ id: user.id, value: '' })}>{t('Сменить пароль')}</button>}</td>
           </tr>)}</tbody>
         </table></div>
       </section>

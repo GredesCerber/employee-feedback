@@ -3,7 +3,7 @@ import { runVitest } from './run-vitest.mjs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-test('#130 summary: slices by department and category, overdue card, demo reset', async () => {
+test('#130 summary: slices by department and category, overdue card', async () => {
   const result = await runVitest(['web/node_modules/vitest/vitest.mjs', 'run', '--root', 'web', 'tests/summary-slices.test.tsx'], {
     cwd: fileURLToPath(new URL('../../', import.meta.url)), encoding: 'utf8', timeout: 120_000,
   });

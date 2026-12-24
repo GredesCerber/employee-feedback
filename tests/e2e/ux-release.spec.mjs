@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { authHeaders, startAs, switchRole } from './session.mjs';
 
-// Условный вход (#288): каждый переход в тесте начинается сотрудником, как раньше; экран входа проверяет login.spec.mjs.
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem('demo-session', 'employee-1')); });
+// Каждый переход начинается сотрудником; экран входа проверяет login.spec.mjs.
+test.beforeEach(({ page }) => startAs(page, 'employee'));
 
 test('UX: optional point, invalid draft, saved map, resume and honest translation failure', async ({ page }) => {
   await page.route('**://tile.openstreetmap.org/**', route => route.abort());
@@ -22,7 +23,7 @@ test('UX: optional point, invalid draft, saved map, resume and honest translatio
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   const path = new URL(page.url()).pathname;
   const id = path.split('/').pop();
-  const response = await page.request.get(`/api/complaints/${id}`, { headers: { 'X-Demo-User': 'employee-1' } });
+  const response = await page.request.get(`/api/complaints/${id}`, { headers: await authHeaders(page, 'employee-1') });
   expect((await response.json()).location).toEqual({ latitude: 55.01, longitude: 73.37 });
   await expect(page.locator('summary').filter({ hasText: 'Место на карте' })).toContainText('55.01, 73.37');
   await page.locator('nav a[href="/my"]').click();
@@ -50,7 +51,7 @@ test('UX: interface languages preserve form values, role changes and reload; the
   await expect(page.locator('html')).toHaveAttribute('lang', 'kk');
   await expect(page.locator('#description')).toHaveValue('Текст не должен исчезнуть при смене языка.');
   await language('EN · English').click();
-  await page.locator('.role-selector select').first().selectOption('manager');
+  await switchRole(page, 'manager');
   await expect(page.getByRole('heading', { name: 'Request queue', exact: true })).toBeVisible();
   await page.reload();
   await expect(language('EN · English')).toHaveAttribute('aria-pressed', 'true');
@@ -59,6 +60,6 @@ test('UX: interface languages preserve form values, role changes and reload; the
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const duration = await page.locator('.role-selector select').first().evaluate(element => getComputedStyle(element).transitionDuration);
+  const duration = await page.locator('.logout-button').evaluate(element => getComputedStyle(element).transitionDuration);
   expect(duration.split(',').every(value => Number.parseFloat(value) <= 0.00001)).toBe(true);
 });

@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import { CATEGORY_CARDS_COLLAPSED, CATEGORY_EXAMPLES } from '../src/features/submitForm';
+import { TestApp } from './testApp';
 
 // #445: на форме подачи видны 6 карточек категорий, остальные раскрываются кнопкой; радиокнопки остаются в DOM.
 const ids = Object.keys(CATEGORY_EXAMPLES);
@@ -22,7 +22,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); sessionS
 
 async function openForm() {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={['/submit']}><App /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/submit']}><TestApp /></MemoryRouter>);
   const group = await screen.findByRole('group', { name: 'На что похожа ситуация?' });
   return { user, group };
 }

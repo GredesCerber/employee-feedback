@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
+import { TestApp, signInAs } from './testApp';
 
 afterEach(cleanup);
-const open = (path = '/') => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+const open = (path = '/') => render(<MemoryRouter initialEntries={[path]}><TestApp /></MemoryRouter>);
 const menuLabels = () => within(screen.getByRole('navigation', { name: 'Основное меню' }))
   .getAllByRole('link').map(link => link.textContent);
 
@@ -16,16 +16,15 @@ describe('role navigation acceptance', () => {
     expect(menuLabels()).toEqual(['Мои обращения', 'Новое обращение']);
     await user.click(screen.getByRole('link', { name: 'Новое обращение' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Новое обращение');
-    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+    await signInAs('manager');
     expect(menuLabels()).toEqual(['Очередь обращений', 'Дашборд']);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Очередь обращений');
-    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'admin');
+    await signInAs('admin');
     expect(menuLabels()).toEqual(['Сводка', 'Дашборд', 'Пользователи и права']);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Сводка');
-    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'employee');
+    await signInAs('employee');
     expect(menuLabels()).toEqual(['Мои обращения', 'Новое обращение']);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Мои обращения');
-    expect(screen.getByText(/только синтетические данные/i)).toBeTruthy();
   });
 
   it('does not expose manager content through a direct employee URL', () => {

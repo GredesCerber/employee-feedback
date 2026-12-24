@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
+import { TestApp, signInAs } from './testApp';
 
 const digest = { text: 'За неделю 12 обращений, просрочено 3.', highlights: ['Всего: 12.', 'Просрочено: 3.'],
   source: 'template', period: { from: '2026-11-04T12:00:00Z', to: '2026-11-11T12:00:00Z' }, generatedAt: '2026-11-11T12:00:00Z' };
@@ -33,8 +33,8 @@ afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 async function openDashboard() {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={['/dashboard']}><App /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+  render(<MemoryRouter initialEntries={['/dashboard']}><TestApp /></MemoryRouter>);
+  await signInAs('manager');
   await screen.findByRole('heading', { name: 'Дашборд' });
   return user;
 }

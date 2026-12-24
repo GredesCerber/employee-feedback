@@ -5,15 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
+import { TestApp, signInAs, requestUser } from './testApp';
 
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
 const reference = JSON.parse(readFileSync(contractPath, 'utf8')).components.schemas.ReferenceData.examples[0];
-const DISCLAIMER = 'Имитация: в промышленной версии email / Битрикс24';
-type Item = { id: string; kind: string; complaintId: string; complaintNumber: string; createdAt: string; message: string; href: string; simulated: true; disclaimer: string };
+const NOTE = 'Уведомления приходят только внутри приложения.';
+type Item = { id: string; kind: string; complaintId: string; complaintNumber: string; createdAt: string; message: string; href: string };
 const item = (id: string, over: Partial<Item> = {}): Item => ({
   id, kind: 'clarification_requested', complaintId: 'c1', complaintNumber: 'A-001', createdAt: '2026-11-10T10:00:00.000Z',
-  message: 'По обращению A-001 запрошено уточнение', href: '/my/c1', simulated: true, disclaimer: DISCLAIMER, ...over,
+  message: 'По обращению A-001 запрошено уточнение', href: '/my/c1', ...over,
 });
 const managerItem = item('n-unassigned', { kind: 'unassigned', complaintId: 'c2', complaintNumber: 'A-002', message: 'Обращение A-002 без ответственного', href: '/queue/c2' });
 
@@ -31,7 +31,7 @@ beforeEach(() => {
     if (url.pathname === '/notifications') {
       calls.push(url);
       const since = url.searchParams.get('since');
-      const items = (feeds[request.headers.get('X-Demo-User') ?? ''] ?? []).filter(entry => !since || Date.parse(entry.createdAt) > Date.parse(since));
+      const items = (feeds[requestUser(request) ?? ''] ?? []).filter(entry => !since || Date.parse(entry.createdAt) > Date.parse(since));
       return Response.json({ items, unreadCount: items.length, generatedAt: '2026-11-11T00:00:00.000Z' });
     }
     if (url.pathname === '/reference-data') return Response.json(reference);
@@ -42,7 +42,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstu
 
 const open = () => {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  render(<MemoryRouter initialEntries={['/my']}><App /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/my']}><TestApp /></MemoryRouter>);
   return user;
 };
 const bell = (name: RegExp | string) => screen.findByRole('button', { name });
@@ -61,7 +61,7 @@ describe('#127 колокольчик уведомлений', () => {
   it('руководитель видит обращение без ответственного', async () => {
     const user = open();
     await bell(/Уведомления/);
-    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+    await signInAs('manager');
     const button = await bell(/Уведомления.*1/);
     await user.click(button);
     expect(screen.getByRole('link', { name: /без ответственного/ }).getAttribute('href')).toBe('/queue/c2');
@@ -124,11 +124,11 @@ describe('#127 колокольчик уведомлений', () => {
     expect(screen.queryByRole('button', { name: /Уведомления.*2/ })).toBeNull();
   });
 
-  it('внизу списка пометка про имитацию', async () => {
+  it('внизу списка пометка, что письма не отправляются', async () => {
     const user = open();
     await user.click(await bell(/Уведомления/));
     const panel = screen.getByRole('region', { name: 'Уведомления' });
-    expect(panel.textContent).toContain(DISCLAIMER);
+    expect(panel.textContent).toContain(NOTE);
   });
 
   it('пустое состояние и пометка при отсутствии событий', async () => {
@@ -137,6 +137,6 @@ describe('#127 колокольчик уведомлений', () => {
     const button = await bell('Уведомления');
     await user.click(button);
     expect(screen.getByText('Новых уведомлений нет')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Уведомления' }).textContent).toContain(DISCLAIMER);
+    expect(screen.getByRole('region', { name: 'Уведомления' }).textContent).toContain(NOTE);
   });
 });

@@ -1,8 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { buildHostedApp } from './app.js';
 import { createPgPersistence } from './pg-persistence.js';
-import { startDemoBot } from './demo-bot.js';
-import { isLoopback } from './demo-mode.js';
+import { ensureFirstAdmin } from './first-admin.js';
 
 // DATABASE_URL turns on Postgres persistence; WEB_ROOT (default ../../web/dist) is served if it exists.
 const databaseUrl = process.env.DATABASE_URL;
@@ -28,13 +27,16 @@ try {
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error('PORT must be an integer between 0 and 65535');
   }
-  await app.listen({ port, host });
-  if (app.demoMode && !isLoopback(host)) {
-    app.log.warn({ event: 'demo_mode_exposed' }, 'demo mode is on beyond localhost: sign-in needs no password, use synthetic data only');
-  } else if (!app.demoMode) {
-    app.log.info({ event: 'demo_mode_off' }, 'demo mode is off: password sign-in only');
+  const admin = ensureFirstAdmin(app.store);
+  if (admin.state === 'created') {
+    // Durable before the first sign-in: a restart must not lose the account.
+    await app.store.flush();
+    if (app.store.writeError) throw app.store.writeError;
+    app.log.info({ event: 'first_admin_created', login: admin.login }, 'first administrator created from ADMIN_PASSWORD');
+  } else if (admin.state === 'missing') {
+    app.log.warn({ event: 'no_admin' }, 'no administrator can sign in: set ADMIN_PASSWORD and restart');
   }
-  startDemoBot(app, (app.server.address() as { port: number }).port);
+  await app.listen({ port, host });
 } catch (error) {
   app.log.error(error);
   process.exitCode = 1;

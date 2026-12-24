@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { Complaint } from '../src/features/complaint';
+import { TestApp, signInAs, requestUser } from './testApp';
 
 // Статус на карточке — бейдж в заголовке: те же слова есть и на шкале статуса (#312 A1).
 const cardStatus = (label: string) => waitFor(() => expect(document.querySelector('.detail-header .status-badge')?.textContent).toBe(label));
@@ -63,8 +63,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 async function openManager() {
   const user = userEvent.setup();
-  render(<MemoryRouter><App /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+  render(<MemoryRouter><TestApp /></MemoryRouter>);
+  await signInAs('manager');
   await screen.findByRole('link', { name: current.number });
   return user;
 }
@@ -72,9 +72,9 @@ async function openCard(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('link', { name: current.number }));
   await screen.findByRole('heading', { name: `Обращение ${current.number}` });
 }
-async function asAuthor(user: ReturnType<typeof userEvent.setup>) {
+async function asAuthor() {
   // После #203 смена роли с открытой карточки сразу открывает ту же карточку у автора (/queue/:id → /my/:id).
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'employee');
+  await signInAs('employee');
   await screen.findByRole('heading', { name: `Обращение ${current.number}` });
 }
 
@@ -117,7 +117,7 @@ describe('manager queue acceptance', () => {
     await user.type(screen.getByLabelText('Комментарий или вопрос'), 'Уточните номер заявки.');
     await user.click(screen.getByRole('button', { name: 'Запросить уточнение' }));
     await screen.findByText('Ожидает уточнения');
-    await asAuthor(user);
+    await asAuthor();
     expect(screen.getAllByText('Уточните номер заявки.').length).toBeGreaterThan(0);
     let finishReply!: () => void;
     replyGate = new Promise<void>(resolve => { finishReply = resolve; });
@@ -130,7 +130,7 @@ describe('manager queue acceptance', () => {
     expect(screen.getByText('Ответ на уточнение отправлен.')).toBeTruthy();
     expect(screen.queryByLabelText('Ваш ответ на уточнение')).toBeNull();
     const responseRequest = requests.filter(request => request.method === 'POST').at(-1)!;
-    expect(responseRequest.headers.get('X-Demo-User')).toBe('employee-1');
+    expect(requestUser(responseRequest)).toBe('employee-1');
     expect((await responseRequest.json()).kind).toBe('clarification_response');
   });
 
@@ -140,7 +140,7 @@ describe('manager queue acceptance', () => {
     await user.type(screen.getByLabelText(/Обоснование решения|Мотивированный отказ/), 'Результат рассмотрения с понятным объяснением.');
     await user.click(screen.getByRole('button', { name: 'Зафиксировать итог' }));
     await screen.findByRole('heading', { name: 'Итог рассмотрения' });
-    await asAuthor(user);
+    await asAuthor();
     expect(screen.getByText('Результат рассмотрения с понятным объяснением.')).toBeTruthy();
     expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Зафиксировать итог' })).toBeNull();

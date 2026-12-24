@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import { readDraft } from '../src/features/submitDraft';
+import { TestApp } from './testApp';
 
 // #312 B1: блок «Предложить идею» на главной сотрудника — тип «Предложение», категория, одно поле, ссылка на полную форму.
 const categories = [
@@ -32,7 +32,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); sessionS
 
 async function openHome() {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={['/my']}><App /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/my']}><TestApp /></MemoryRouter>);
   const block = await screen.findByRole('region', { name: 'Предложить идею' });
   await within(block).findByRole('option', { name: 'Интеграции и IT' });
   return { user, block: within(block) };
@@ -68,7 +68,7 @@ describe('#312 B1 «Предложить идею» на главной сотр
     await user.selectOptions(block.getByLabelText('Категория идеи'), 'training');
     await user.type(block.getByLabelText('Ваша идея'), 'Курс по 1С для новичков');
     await user.click(block.getByRole('button', { name: /Полная форма/ }));
-    expect(readDraft('employee')).toMatchObject({ type: 'suggestion', categoryId: 'training', description: 'Курс по 1С для новичков' });
+    expect(readDraft('employee-1')).toMatchObject({ type: 'suggestion', categoryId: 'training', description: 'Курс по 1С для новичков' });
     const description = await screen.findByLabelText('Описание') as HTMLTextAreaElement;
     expect(description.value).toBe('Курс по 1С для новичков');
     expect((screen.getByLabelText('Тип обращения') as HTMLSelectElement).value).toBe('suggestion');

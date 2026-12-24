@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 function setup(t) {
   const dir = fs.mkdtempSync(join(tmpdir(), 'ef-backup-'));
@@ -21,7 +21,7 @@ function setup(t) {
   return { dir, path, warnings, errors, backups: () => fs.readdirSync(dir).filter(name => name.startsWith(`${basename(path)}.bak-`)) };
 }
 
-test('#175 invalid JSON, empty files and invalid schemas are backed up byte-for-byte before seed recovery', async t => {
+test('#175 invalid JSON, empty files and invalid schemas are backed up byte-for-byte before recovery', async t => {
   const { dir, path, backups, warnings } = setup(t);
   const invalid = [['{private broken', 'json_parse'], ['', 'json_parse'], ['[{"id":"bad"}]', 'schema_validation'], ['{"not":"an array"}', 'schema_validation']];
   for (const [text, reason] of invalid) {
@@ -67,7 +67,7 @@ test('#175 failed backup keeps API alive and protects the original until backup 
   assert.equal(app.store.list().length, 20);
   assert.equal(fs.readFileSync(path, 'utf8'), original);
   assert.deepEqual(backups(), []);
-  const request = { method: 'POST', url: '/complaints', headers: { 'x-demo-user': 'employee-1' }, payload: { type: 'problem', categoryId: 'cross_department', description: 'Не терять исходный файл.' } };
+  const request = { method: 'POST', url: '/complaints', headers: { authorization: bearer('employee-1') }, payload: { type: 'problem', categoryId: 'cross_department', description: 'Не терять исходный файл.' } };
   assert.equal((await app.inject(request)).statusCode, 500);
   assert.equal(app.store.list().length, 20);
   assert.equal(fs.readFileSync(path, 'utf8'), original);

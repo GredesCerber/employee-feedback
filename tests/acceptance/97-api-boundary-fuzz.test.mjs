@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
 const Ajv = requireApi('ajv/dist/2020.js').default;
@@ -30,7 +30,7 @@ const mutations = [
   { operationId: 'getComplaintAdvice', method: 'POST', path: '/complaints/complaint-1/advice', user: 'manager-1', body: {} },
   { operationId: 'recordDecision', method: 'POST', path: '/complaints/complaint-1/decision', user: 'manager-1', body: { outcome: 'rejected', explanation: 'Причина.' } },
   { operationId: 'recordFeedback', method: 'POST', path: '/complaints/complaint-4/feedback', user: 'employee-1', body: { understood: true, solved: true } },
-  { operationId: 'login', method: 'POST', path: '/auth/login', user: null, body: { login: 'employee-1', password: 'demo1234' } },
+  { operationId: 'login', method: 'POST', path: '/auth/login', user: null, body: { login: 'employee-1', password: 'Stored-password-97' } },
   { operationId: 'logout', method: 'POST', path: '/auth/logout', user: 'manager-1', body: {} },
   { operationId: 'createAdminUser', method: 'POST', path: '/admin/users', user: 'admin-1', body: { name: 'Новый участник', role: 'employee', departmentId: 'sales' } },
   { operationId: 'updateAdminUser', method: 'PATCH', path: '/admin/users/employee-2', user: 'admin-1', body: { role: 'manager', active: true } },
@@ -39,8 +39,10 @@ const mutations = [
 ];
 async function invoke(operation, payload) {
   const app = buildApp({}, { translator: { enabled: true, translate: async () => 'translated fixture' } });
+  // The unmutated sign-in body must be able to succeed, or the fuzz never gets past the password check.
+  if (operation.operationId === 'login') app.store.setPassword(operation.body.login, operation.body.password);
   try { return await app.inject({ method: operation.method, url: operation.path,
-    headers: { 'x-demo-user': operation.user, 'content-type': 'application/json' }, payload: JSON.stringify(payload) }); }
+    headers: { authorization: bearer(operation.user), 'content-type': 'application/json' }, payload: JSON.stringify(payload) }); }
   finally { await app.close(); }
 }
 function problem(response) {
@@ -96,7 +98,7 @@ test('#97 malformed list query values stay within documented 2xx/4xx responses',
     'dueAfter=2026-12-01T00:00:00Z&dueBefore=2026-01-01T00:00:00Z'];
   const documented = contract.paths['/complaints'].get.responses;
   for (const query of queries) {
-    const response = await app.inject({ url: `/complaints?${query}`, headers: { 'x-demo-user': 'manager-1' } });
+    const response = await app.inject({ url: `/complaints?${query}`, headers: { authorization: bearer('manager-1') } });
     assert.ok(response.statusCode < 500 && Object.hasOwn(documented, String(response.statusCode)), `${query}: ${response.statusCode}`);
     assert.equal(problem(response), null, `query=${query}; ${response.body}`);
   }
@@ -105,11 +107,11 @@ test('#97 malformed list query values stay within documented 2xx/4xx responses',
 test('#97 XSS-like content is preserved as data and not transformed by the API', async t => {
   const app = buildApp(); t.after(() => app.close());
   const description = '<script>alert("demo")</script><img src=x onerror=alert(1)>🙂\0';
-  const created = await app.inject({ method: 'POST', url: '/complaints', headers: { 'x-demo-user': 'employee-1' },
+  const created = await app.inject({ method: 'POST', url: '/complaints', headers: { authorization: bearer('employee-1') },
     payload: { type: 'problem', categoryId: 'cross_department', description } });
   assert.equal(created.statusCode, 201);
   assert.equal(created.json().description, description);
-  const read = await app.inject({ url: `/complaints/${created.json().id}`, headers: { 'x-demo-user': 'employee-1' } });
+  const read = await app.inject({ url: `/complaints/${created.json().id}`, headers: { authorization: bearer('employee-1') } });
   assert.equal(read.statusCode, 200); assert.equal(read.json().description, description);
   assert.match(read.headers['content-type'], /application\/json/);
 });

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter, MemoryRouter, useLocation } from 'react-router-dom';
-import App from '../src/App';
+import { TestApp, signInAs } from './testApp';
 
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
@@ -27,12 +27,12 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 it('keeps the employee card open after switching from manager and visiting the list', async () => {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={['/my/complaint-21']}><App /><Location /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/my/complaint-21']}><TestApp /><Location /></MemoryRouter>);
   await screen.findByRole('heading', { name: 'Обращение A-021' });
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+  await signInAs('manager');
   await screen.findByRole('heading', { name: 'Обращение A-021' });
   expect(screen.getByTestId('location').textContent).toBe('/queue/complaint-21');
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'employee');
+  await signInAs('employee');
   await screen.findByRole('heading', { name: 'Обращение A-021' });
   expect(screen.getByTestId('location').textContent).toBe('/my/complaint-21');
   await user.click(within(screen.getByRole('navigation', { name: 'Основное меню' })).getByRole('link', { name: 'Мои обращения' }));
@@ -54,7 +54,7 @@ it('does not return to the card when it finishes loading while the employee leav
     return Response.json({ items: [], unreadCount: 0, total: 0 });
   }));
   window.history.replaceState(null, '', '/my/complaint-22');
-  render(<BrowserRouter><App /><Location /></BrowserRouter>);
+  render(<BrowserRouter><TestApp /><Location /></BrowserRouter>);
   await screen.findByText('Загрузка обращения…');
   const mine = within(screen.getByRole('navigation', { name: 'Основное меню' })).getByRole('link', { name: 'Мои обращения' });
   // Клик (переход в transition) и ответ сервера по карточке (срочное обновление) обрабатываются в одной пачке.

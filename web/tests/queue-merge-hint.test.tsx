@@ -2,15 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import { MERGE_HINT_MIN_SCORE } from '../src/features/sharedProblems';
+import { TestApp } from './testApp';
 
 // #363: очередь руководителя подсказывает объединить похожие открытые обращения; решение принимает человек.
 const record = (n: number, extra: Record<string, unknown> = {}) => ({
   id: `complaint-${n}`, number: `A-00${n}`, type: 'problem', categoryId: 'documents', departmentId: 'procurement', description: `Не найти актуальную версию инструкции ${n}`,
   status: 'new', overdue: false, dueAt: '2026-11-08T09:00:00Z', createdAt: '2026-11-01T09:00:00Z', updatedAt: '2026-11-01T09:00:00Z',
   author: { id: 'employee-1', name: 'Сотрудник', role: 'employee', departmentId: 'procurement' }, assignee: null,
-  routing: { queue: 'unassigned', reason: 'no_rule' }, nextAction: '', comments: [], history: [], attachments: [], decision: null, proposedSolution: null, firstResponseAt: null, ...extra,
+  routing: { queue: 'unassigned', reason: 'no_rule' }, nextAction: '', comments: [], history: [], decision: null, proposedSolution: null, firstResponseAt: null, ...extra,
 });
 const similar = (n: number, score: number, status = 'new') => ({ id: `complaint-${n}`, number: `A-00${n}`, categoryId: 'documents', categoryName: 'Документооборот', status, score });
 const reference = { categories: [{ id: 'documents', name: 'Документооборот', dueInDays: 7, assigneeId: 'manager-1' }], departments: [], assignees: [] };
@@ -20,7 +20,7 @@ let matches: ReturnType<typeof similar>[];
 let problems: unknown[];
 let posts: unknown[];
 beforeEach(() => {
-  localStorage.clear(); sessionStorage.clear(); localStorage.setItem('demo-session', 'manager-1');
+  localStorage.clear(); sessionStorage.clear();
   items = [record(1), record(2), record(3)];
   matches = [similar(1, 1), similar(2, 0.6), similar(3, 0.5)];
   problems = []; posts = [];
@@ -43,7 +43,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-const open = () => render(<MemoryRouter initialEntries={["/queue"]}><App initialUserId="manager-1" /></MemoryRouter>);
+const open = () => render(<MemoryRouter initialEntries={["/queue"]}><TestApp role="manager" /></MemoryRouter>);
 const hintName = 'Похожие обращения в очереди';
 const queueShown = () => screen.findByRole('link', { name: 'A-001' });
 const settled = () => new Promise(resolve => setTimeout(resolve, 100));

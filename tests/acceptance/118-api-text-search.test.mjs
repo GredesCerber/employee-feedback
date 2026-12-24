@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
 const Ajv = requireApi('ajv/dist/2020.js').default;
@@ -26,7 +26,7 @@ function setup(t) {
 }
 async function search(app, q, filters = {}, user = 'manager-1') {
   const response = await app.inject({ url: '/complaints?' + new URLSearchParams({ q, ...filters }),
-    headers: user ? { 'x-demo-user': user } : {} });
+    headers: user ? { authorization: bearer(user) } : {} });
   assert.equal(response.statusCode, 200, response.body);
   const result = response.json(); assert.ok(listSchema(result), JSON.stringify(listSchema.errors));
   return result;
@@ -96,7 +96,7 @@ test('118 employee search cannot reveal another author through results or total'
 test('118 query length boundary follows contract: 200 accepted, 201 rejected with 422', async t => {
   const { app } = setup(t);
   assert.equal((await search(app, 'я'.repeat(200))).total, 0);
-  const response = await app.inject({ url: '/complaints?q=' + encodeURIComponent('я'.repeat(201)), headers: { 'x-demo-user': 'manager-1' } });
+  const response = await app.inject({ url: '/complaints?q=' + encodeURIComponent('я'.repeat(201)), headers: { authorization: bearer('manager-1') } });
   assert.equal(response.statusCode, 422);
   assert.ok(errorSchema(response.json()), JSON.stringify(errorSchema.errors));
 });

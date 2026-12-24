@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
 const Ajv = requireApi('ajv/dist/2020.js').default;
@@ -22,14 +22,14 @@ function setup(t) {
   return app;
 }
 async function summary(app) {
-  const response = await app.inject({ url: '/summary', headers: { 'x-demo-user': 'admin-1' } });
+  const response = await app.inject({ url: '/summary', headers: { authorization: bearer('admin-1') } });
   assert.equal(response.statusCode, 200, response.body);
   const body = response.json();
   assert.ok(validSummary(body), JSON.stringify(validSummary.errors));
   return body;
 }
 
-test('#124 seed summary includes every department/category and agrees with a hand-counted baseline', async t => {
+test('#124 dataset summary includes every department/category and agrees with a hand-counted baseline', async t => {
   const app = setup(t);
   const result = await summary(app);
   // A-005..008: 1/4; A-017..018: 2/2; A-003: 0/1;
@@ -46,7 +46,7 @@ test('#124 seed summary includes every department/category and agrees with a han
   assert.deepEqual(result.avgResolutionHoursByCategory.map(({ categoryId, closedCount, averageResolutionHours }) =>
     ({ categoryId, closedCount, averageResolutionHours })), [
     'catalog', 'communication', 'contracts', 'cross_department', 'document_storage', 'documents',
-    'environment', 'it', 'mentoring', 'no_rule_demo', 'projects', 'regulations', 'resources',
+    'environment', 'it', 'mentoring', 'no_rule', 'projects', 'regulations', 'resources',
     'responsiveness', 'results', 'task_definition', 'tasks', 'training', 'transparency',
   ].map(categoryId => ({ categoryId, closedCount: completed[categoryId] ?? 0,
     averageResolutionHours: completed[categoryId] ? 24 : null })));
@@ -64,7 +64,7 @@ test('#124 seed summary includes every department/category and agrees with a han
     ], generatedAt: instant.toISOString(),
   });
   for (const user of ['employee-1', 'manager-1']) {
-    assert.equal((await app.inject({ url: '/summary', headers: { 'x-demo-user': user } })).statusCode, 403);
+    assert.equal((await app.inject({ url: '/summary', headers: { authorization: bearer(user) } })).statusCode, 403);
   }
 });
 

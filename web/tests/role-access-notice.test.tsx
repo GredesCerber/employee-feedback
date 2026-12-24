@@ -2,12 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import App from '../src/App';
+import { TestApp, signInAs } from './testApp';
 
 function LocationProbe() { const location = useLocation(); return <output data-testid="location">{location.pathname}{location.search}</output>; }
-const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /><LocationProbe /></MemoryRouter>);
+const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><TestApp /><LocationProbe /></MemoryRouter>);
 const location = () => screen.getByTestId('location').textContent;
-const role = () => screen.getByLabelText('Демонстрационная роль');
 const notice = () => screen.queryByRole('status', { name: 'Ограничение доступа' });
 beforeEach(() => {
   sessionStorage.clear(); // черновик формы подачи (#312 A2) не переходит между тестами
@@ -35,16 +34,16 @@ describe('#283 access redirect notice', () => {
     await user.click(within(panel).getByRole('button', { name: 'Перейти к моим обращениям' }));
     expect(location()).toBe('/my'); expect(notice()).toBeNull();
   });
-  it('keeps the requested filtered address on role switch and clears the notice', async () => {
-    const user = userEvent.setup(); open('/queue?status=new');
+  it('opens the requested filtered address for the user who may see it', async () => {
+    open('/queue?status=new');
     expect(await screen.findByRole('status', { name: 'Ограничение доступа' })).toBeTruthy();
-    await user.selectOptions(role(), 'manager');
+    await signInAs('manager');
     expect(location()).toBe('/queue?status=new'); expect(notice()).toBeNull();
   });
-  it.each([['/queue', 'manager'], ['/summary', 'admin']])('does not show a notice when returning to allowed home %s', async (path, nextRole) => {
-    const user = userEvent.setup(); open(path);
+  it.each([['/queue', 'manager'], ['/summary', 'admin']] as const)('does not show a notice when returning to allowed home %s', async (path, nextRole) => {
+    open(path);
     expect(await screen.findByRole('status', { name: 'Ограничение доступа' })).toBeTruthy();
-    await user.selectOptions(role(), nextRole);
+    await signInAs(nextRole);
     expect(location()).toBe(path);
     expect(notice()).toBeNull();
   });
@@ -54,31 +53,20 @@ describe('#283 access redirect notice', () => {
     await user.click(screen.getByRole('link', { name: 'Новое обращение' }));
     expect(location()).toBe('/submit'); expect(notice()).toBeNull();
   });
-  it('explains when a role switch leaves a protected page', async () => {
+  it('explains when the next user cannot open the current page', async () => {
     const user = userEvent.setup(); open('/submit');
     expect(notice()).toBeNull();
-    await user.selectOptions(role(), 'manager');
+    await signInAs('manager');
     expect(location()).toBe('/queue');
     const panel = await screen.findByRole('status', { name: 'Ограничение доступа' });
     expect(within(panel).getByText('Эта страница доступна сотруднику.')).toBeTruthy();
     await user.click(within(panel).getByRole('button', { name: 'Перейти к очереди обращений' }));
     expect(notice()).toBeNull();
   });
-  it('returns to the filtered queue after switching manager to employee and back', async () => {
-    const user = userEvent.setup(); open('/queue?status=new');
-    await user.selectOptions(role(), 'manager');
-    expect(location()).toBe('/queue?status=new');
-    await user.selectOptions(role(), 'employee');
-    expect(location()).toBe('/my');
-    expect(await screen.findByRole('status', { name: 'Ограничение доступа' })).toBeTruthy();
-    await user.selectOptions(role(), 'manager');
-    expect(location()).toBe('/queue?status=new');
-    expect(notice()).toBeNull();
-  });
   it('preserves the complaint card on role switch', async () => {
-    const user = userEvent.setup(); open('/my/complaint-1');
+    open('/my/complaint-1');
     expect(location()).toBe('/my/complaint-1'); expect(notice()).toBeNull();
-    await user.selectOptions(role(), 'manager');
+    await signInAs('manager');
     expect(location()).toBe('/queue/complaint-1'); expect(notice()).toBeNull();
   });
   it.each([

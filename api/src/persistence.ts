@@ -4,6 +4,20 @@ import { dirname, resolve } from 'node:path';
 import { validateBody } from './http.js';
 import type { Complaint } from './model.js';
 
+/** Fields of earlier versions that no longer exist: old files and rows stay readable. */
+export function withoutRemovedFields<T>(stored: T): T {
+  if (typeof stored !== 'object' || stored === null) return stored;
+  const { simulated: _simulated, attachments: _attachments, ...item } = stored as Record<string, unknown>;
+  if (Array.isArray(item.history)) {
+    item.history = item.history.map((event: unknown) => {
+      if (typeof event !== 'object' || event === null) return event;
+      const { simulated: _event, ...rest } = event as Record<string, unknown>;
+      return rest;
+    });
+  }
+  return item as T;
+}
+
 type RecoveryReason = 'json_parse' | 'schema_validation';
 
 /** Optional single-writer JSON snapshot; no database or migration contract. */
@@ -27,7 +41,7 @@ export class FilePersistence {
     catch { return this.recover('json_parse'); }
     try {
       if (!Array.isArray(data)) throw new Error('Expected an array');
-      const records = data.map(item => validateBody<Complaint>('Complaint', item));
+      const records = data.map(item => validateBody<Complaint>('Complaint', withoutRemovedFields(item)));
       if (new Set(records.map(item => item.id)).size !== records.length
         || new Set(records.map(item => item.number)).size !== records.length
         || records.some(item => !Number.isSafeInteger(Number(item.number.slice(2))))) {
@@ -60,12 +74,12 @@ export class FilePersistence {
     }
     // Do not include malformed JSON or validation values: they may contain private text.
     process.emitWarning(JSON.stringify({ level: 'warn', path: this.path, backupPath, reason,
-      backupCreated: created, message: 'Invalid snapshot; recovering synthetic seed.' }), { code: 'PERSIST_FILE_INVALID' });
+      backupCreated: created, message: 'Invalid snapshot; starting without complaints.' }), { code: 'PERSIST_FILE_INVALID' });
     return created;
   }
 
-  /** Recovery may serve the seed in memory, but must never erase an unbacked original. */
-  saveSeed(records: Complaint[]): void {
+  /** Recovery may start empty in memory, but must never erase an unbacked original. */
+  saveInitial(records: Complaint[]): void {
     if (this.pendingRecovery) return;
     this.save(records);
   }

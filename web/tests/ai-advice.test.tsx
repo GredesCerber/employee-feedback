@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { Complaint } from '../src/features/complaint';
+import { TestApp, signInAs } from './testApp';
 
 // «Помощь ИИ» на карточке: компактная кнопка, 2–3 варианта с плюсами и минусами, источник ответа виден.
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
@@ -35,8 +35,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 async function openCard(role: 'employee' | 'manager') {
   const user = userEvent.setup();
-  render(<MemoryRouter><App /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), role);
+  render(<MemoryRouter><TestApp /></MemoryRouter>);
+  await signInAs(role);
   await user.click(await screen.findByRole('link', { name: example.number }));
   await screen.findByRole('heading', { name: `Обращение ${example.number}` });
   return user;

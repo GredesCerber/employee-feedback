@@ -5,7 +5,7 @@
   .app-shell :is(.app-header, .workspace-sidebar) :is(button, select, nav a),
   .login-language button { min-height: 44px; min-width: 44px; }
   /* Одиночные ссылки (не внутри строки текста). */
-  .app-shell :is(.demo-controls, .actions, .feedback-return, .item-header, .queue-record, .dashboard-panel > p, .improvements-teaser > p) > a,
+  .app-shell :is(.app-footer, .actions, .feedback-return, .item-header, .queue-record, .dashboard-panel > p, .improvements-teaser > p) > a,
   .app-shell a.complaint-number,
   .app-shell :is(.overdue-list a, .routing-rules p > a, .metric-card > a:not(.metric-card-link), .summary-table-panel li a, .problem-list p a),
   .app-shell main > section > p > a:only-child,
@@ -30,14 +30,9 @@
   .app-shell .problem-list li { min-width: 0; }
 }
 
-/* #352: три кнопки языка по 44 px не помещаются в прежний ряд: метка «Имитация» уходит в ряд с названием. */
+/* #352: три кнопки языка по 44 px не помещаются рядом с названием: на телефоне они стоят второй строкой. */
 @media (max-width: 480px) {
-  .app-shell .app-header { grid-template-columns: minmax(0, 1fr) auto; }
-  .app-shell .app-header > .brand { grid-row: 1; grid-column: 1; padding-inline-end: 0; }
-  .app-shell .app-header > .imitation-badge { grid-row: 1; grid-column: 2; justify-self: start; align-self: center; }
-}
-/* На самых узких экранах название занимает всю первую строку, а метка переходит в третью. */
-@media (max-width: 360px) {
-  .app-shell .app-header > .brand { grid-column: 1 / -1; margin-inline-end: 52px; }
-  .app-shell .app-header > .imitation-badge { grid-row: 3; grid-column: 1 / -1; }
+  .app-shell:has(.notification-bell) .app-header { padding-inline-end: 16px; }
+  .app-shell .app-header > .brand { flex: 1 1 100%; }
+  .app-shell:has(.notification-bell) .app-header > .brand { flex-basis: calc(100% - 52px); margin-inline-end: 52px; }
 }

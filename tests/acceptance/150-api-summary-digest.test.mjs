@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { Writable } from 'node:stream';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer, dataset } from '../fixtures/api.mjs';
 import { createAiProvider } from '../../api/dist/ai/provider.js';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
@@ -17,19 +17,18 @@ const KEY = 'fake-test-key-150-no-real-secret';
 const response = text => Response.json({ ...fixture, content: [{ type: 'text', text }] });
 
 function setup(t, clock = true) {
-  for (const key of ['PERSIST_FILE', 'ANTHROPIC_API_KEY', 'SEED_RELATIVE_DATES']) {
+  for (const key of ['PERSIST_FILE', 'ANTHROPIC_API_KEY']) {
     const before = process.env[key]; delete process.env[key];
     t.after(() => { if (before === undefined) delete process.env[key]; else process.env[key] = before; });
   }
-  process.env.SEED_RELATIVE_DATES = '1';
   if (clock) t.mock.timers.enable({ apis: ['Date'], now: NOW });
   let log = '';
   const stream = new Writable({ write(chunk, _enc, done) { log += chunk; done(); } });
-  const app = buildApp({ logger: { level: 'info', stream } });
+  const app = buildApp({ logger: { level: 'info', stream } }, { initialData: dataset({ relative: true }) });
   t.after(() => app.close());
   return { app, log: () => log };
 }
-const request = (app, query = '', user = 'manager-1') => app.inject({ url: `/summary/digest${query}`, headers: user ? { 'x-demo-user': user } : {} });
+const request = (app, query = '', user = 'manager-1') => app.inject({ url: `/summary/digest${query}`, headers: user ? { authorization: bearer(user) } : {} });
 async function digest(app, query = '', user) {
   const r = await request(app, query, user);
   assert.equal(r.statusCode, 200, r.body);
@@ -38,7 +37,7 @@ async function digest(app, query = '', user) {
   return body;
 }
 
-test('#150 without a key reports correct seed counts for the default seven-day cohort without network', async t => {
+test('#150 without a key reports correct dataset counts for the default seven-day cohort without network', async t => {
   const { app } = setup(t);
   const network = t.mock.method(globalThis, 'fetch', () => { throw new Error('network forbidden'); });
   const rows = app.store.list().filter(item => Date.parse(item.createdAt) >= NOW - 7 * 86400000 && Date.parse(item.createdAt) < NOW);

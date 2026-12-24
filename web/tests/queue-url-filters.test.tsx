@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import App from '../src/App';
 import type { Complaint } from '../src/features/complaint';
+import { TestApp, signInAs } from './testApp';
 
 // #115: фильтры очереди в адресной строке, «Сбросить», счётчик «Найдено: N из M», мусор в query.
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
@@ -14,8 +14,8 @@ const example: Complaint = contract.paths['/complaints'].post.responses['201'].c
 const reference = contract.components.schemas.ReferenceData.examples[0];
 const all: Complaint[] = [
   { ...structuredClone(example), status: 'in_review' },
-  { ...structuredClone(example), id: 'complaint-other', number: 'A-999', categoryId: 'no_rule_demo', status: 'in_progress' },
-  { ...structuredClone(example), id: 'complaint-third', number: 'A-998', categoryId: 'no_rule_demo', status: 'new' },
+  { ...structuredClone(example), id: 'complaint-other', number: 'A-999', categoryId: 'no_rule', status: 'in_progress' },
+  { ...structuredClone(example), id: 'complaint-third', number: 'A-998', categoryId: 'no_rule', status: 'new' },
 ];
 let requests: URL[];
 
@@ -45,14 +45,14 @@ function LocationProbe() {
 }
 function renderAt(entry: string) {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={[entry]}><App /><LocationProbe /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[entry]}><TestApp /><LocationProbe /></MemoryRouter>);
   return user;
 }
-/** Открыть ссылку на очередь: демо стартует у сотрудника, после выбора роли «Руководитель» открывается запрошенный адрес. */
+/** Открыть ссылку на очередь: сотруднику она недоступна, вошедшему руководителю открывается запрошенный адрес. */
 async function openLink(entry: string) {
   const user = renderAt(entry);
   await screen.findByRole('heading', { level: 1, name: 'Мои обращения' });
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+  await signInAs('manager');
   await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(entry));
   return user;
 }
@@ -62,37 +62,37 @@ const search = () => new URLSearchParams(screen.getByTestId('location').textCont
 describe('#115 queue filters in the address bar', () => {
   it('writes applied filters into the query string', async () => {
     const user = renderAt('/');
-    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+    await signInAs('manager');
     await screen.findByRole('link', { name: 'A-999' });
     await user.selectOptions(screen.getByLabelText('Подразделение'), 'procurement');
-    await user.selectOptions(screen.getByLabelText('Категория'), 'no_rule_demo');
+    await user.selectOptions(screen.getByLabelText('Категория'), 'no_rule');
     await user.selectOptions(screen.getByLabelText('Статус'), 'in_progress');
     await user.type(screen.getByLabelText('Срок до'), '2026-11-20');
     await user.click(screen.getByRole('button', { name: 'Применить фильтры' }));
     await waitFor(() => expect(search().get('departmentId')).toBe('procurement'));
-    expect(search().get('categoryId')).toBe('no_rule_demo');
+    expect(search().get('categoryId')).toBe('no_rule');
     expect(search().get('status')).toBe('in_progress');
     expect(search().get('dueBefore')).toBe('2026-11-20');
   });
 
   it('opens a shared link with filters already set and the list filtered', async () => {
-    await openLink('/queue?categoryId=no_rule_demo&status=in_progress');
+    await openLink('/queue?categoryId=no_rule&status=in_progress');
     expect(await screen.findByRole('link', { name: 'A-999' })).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('link', { name: 'A-998' })).toBeNull());
-    expect((screen.getByLabelText('Категория') as HTMLSelectElement).value).toBe('no_rule_demo');
+    expect((screen.getByLabelText('Категория') as HTMLSelectElement).value).toBe('no_rule');
     expect((screen.getByLabelText('Статус') as HTMLSelectElement).value).toBe('in_progress');
-    expect(lastListQuery().get('categoryId')).toBe('no_rule_demo');
+    expect(lastListQuery().get('categoryId')).toBe('no_rule');
     expect(lastListQuery().get('status')).toBe('in_progress');
   });
 
   it('shows "Найдено: N из M" for the filtered result', async () => {
-    await openLink('/queue?categoryId=no_rule_demo');
+    await openLink('/queue?categoryId=no_rule');
     expect(await screen.findByText('Найдено: 2')).toBeTruthy();
     expect(screen.getByText('из 3')).toBeTruthy();
   });
 
   it('clears the query string and shows the full list on «Сбросить»', async () => {
-    const user = await openLink('/queue?departmentId=procurement&categoryId=no_rule_demo');
+    const user = await openLink('/queue?departmentId=procurement&categoryId=no_rule');
     await screen.findByText('Найдено: 2');
     await user.click(screen.getByRole('button', { name: 'Сбросить' }));
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/queue'));
@@ -102,7 +102,7 @@ describe('#115 queue filters in the address bar', () => {
   });
 
   it('ignores unknown values and keys in the query without an error', async () => {
-    await openLink('/queue?departmentId=nope&categoryId=%3Cscript%3E&status=bogus&queue=x&overdue=maybe&dueAfter=yesterday&foo=bar&categoryId=no_rule_demo');
+    await openLink('/queue?departmentId=nope&categoryId=%3Cscript%3E&status=bogus&queue=x&overdue=maybe&dueAfter=yesterday&foo=bar&categoryId=no_rule');
     expect(await screen.findByRole('link', { name: 'A-999' })).toBeTruthy();
     await waitFor(() => expect(lastListQuery().get('departmentId')).toBeNull());
     const params = lastListQuery();
@@ -115,12 +115,12 @@ describe('#115 queue filters in the address bar', () => {
 describe('UX-03 поиск не стирает неприменённый выбор в форме фильтров', () => {
   it('keeps the chosen category while the search text is applied', async () => {
     const user = renderAt('/');
-    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+    await signInAs('manager');
     await screen.findByRole('link', { name: 'A-999' });
-    await user.selectOptions(screen.getByLabelText('Категория'), 'no_rule_demo');
+    await user.selectOptions(screen.getByLabelText('Категория'), 'no_rule');
     await user.type(screen.getByRole('searchbox'), 'A-999');
     await waitFor(() => expect(search().get('q')).toBe('A-999'), { timeout: 3000 });
-    expect((screen.getByLabelText('Категория') as HTMLSelectElement).value).toBe('no_rule_demo');
+    expect((screen.getByLabelText('Категория') as HTMLSelectElement).value).toBe('no_rule');
     expect(search().get('categoryId')).toBeNull();
   });
 });

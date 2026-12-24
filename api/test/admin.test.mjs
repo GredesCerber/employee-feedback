@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildApp } from '../dist/app.js';
+import { buildApp, bearer } from '../../tests/fixtures/api.mjs';
 
-const call = (app, method, url, user, payload) => app.inject({ method, url, ...(user ? { headers: { 'x-demo-user': user } } : {}), ...(payload ? { payload } : {}) });
+const call = (app, method, url, user, payload) => app.inject({ method, url, ...(user ? { headers: { authorization: bearer(user) } } : {}), ...(payload ? { payload } : {}) });
 
 test('разделы администратора доступны только роли admin', async t => {
   const app = buildApp(); t.after(() => app.close());
@@ -25,7 +25,6 @@ test('новый участник регистрируется, входит, п
   assert.equal((await call(app, 'POST', '/admin/users', 'admin-1', { name: 'новый участник', role: 'manager', departmentId: 'sales' })).statusCode, 409, 'дубль ФИО');
   assert.equal((await call(app, 'POST', '/admin/users', 'admin-1', { name: 'Х', role: 'boss', departmentId: 'sales' })).statusCode, 422);
   assert.equal((await call(app, 'POST', '/admin/users', 'admin-1', { name: 'Х', role: 'employee', departmentId: 'nowhere' })).statusCode, 422);
-  assert.ok((await call(app, 'GET', '/demo-accounts')).json().items.some(item => item.id === user.id), 'виден на экране входа без идентификации');
   // Новый сотрудник подаёт обращение под своим именем.
   const sent = await call(app, 'POST', '/complaints', user.id, { type: 'problem', categoryId: 'cross_department', description: 'Проверка нового участника.' });
   assert.equal(sent.statusCode, 201);
@@ -35,11 +34,10 @@ test('новый участник регистрируется, входит, п
   assert.equal(promoted.json().role, 'manager');
   assert.equal((await call(app, 'GET', '/complaints', user.id)).statusCode, 200);
   assert.ok((await call(app, 'GET', '/reference-data', 'manager-1')).json().assignees.some(item => item.id === user.id));
-  // Деактивация: действовать нельзя, с экрана входа пропал, в справочнике ответственных нет.
+  // Деактивация: действовать нельзя, в справочнике ответственных нет.
   const off = await call(app, 'PATCH', `/admin/users/${user.id}`, 'admin-1', { active: false });
   assert.equal(off.json().active, false);
   assert.equal((await call(app, 'GET', '/complaints', user.id)).statusCode, 401);
-  assert.equal((await call(app, 'GET', '/demo-accounts')).json().items.some(item => item.id === user.id), false);
   assert.equal((await call(app, 'GET', '/reference-data', 'manager-1')).json().assignees.some(item => item.id === user.id), false);
   assert.equal((await call(app, 'GET', '/admin/users', 'admin-1')).json().items.find(item => item.id === user.id).active, false);
   assert.equal((await call(app, 'PATCH', `/admin/users/${user.id}`, 'admin-1', { active: true })).json().active, true);
@@ -71,13 +69,4 @@ test('маршрутизация категории: ответственный 
   const categories = (await call(app, 'GET', '/reference-data', 'admin-1')).json().categories;
   assert.equal(categories.find(item => item.id === 'cross_department').assigneeId, null);
   assert.equal((await call(app, 'PATCH', '/admin/categories/cross_department', 'admin-1', { assigneeId: null })).statusCode, 200);
-});
-
-test('сброс демо возвращает исходный справочник пользователей и правил', async t => {
-  const app = buildApp(); t.after(() => app.close());
-  const user = (await call(app, 'POST', '/admin/users', 'admin-1', { name: 'Временный', role: 'employee', departmentId: 'sales' })).json();
-  await call(app, 'PATCH', '/admin/categories/cross_department', 'admin-1', { dueInDays: 2 });
-  assert.equal((await call(app, 'POST', '/demo/reset', 'admin-1')).statusCode, 200);
-  assert.equal((await call(app, 'GET', '/complaints', user.id)).statusCode, 401);
-  assert.equal((await call(app, 'GET', '/reference-data', 'admin-1')).json().categories.find(item => item.id === 'cross_department').dueInDays, 7);
 });

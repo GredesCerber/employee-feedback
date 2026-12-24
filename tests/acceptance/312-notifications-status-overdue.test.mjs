@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
 const Ajv = requireApi('ajv/dist/2020.js').default;
@@ -15,7 +15,7 @@ const validate = ajv.compile({ $ref: 'contract#/components/schemas/NotificationL
 const HOUR = 3600000;
 
 const req = (app, method, url, payload, user = 'employee-1') => app.inject({ method, url,
-  headers: { 'x-demo-user': user }, ...(payload === undefined ? {} : { payload }) });
+  headers: { authorization: bearer(user) }, ...(payload === undefined ? {} : { payload }) });
 async function feed(app, user) {
   const response = await req(app, 'GET', '/notifications', undefined, user);
   assert.equal(response.statusCode, 200, response.body);
@@ -84,7 +84,7 @@ test('#312 other employees and managers never get the author status event', asyn
 test('#312 manager sees overdue open complaints that are own or unassigned, at the due time, without duplicates', async t => {
   const app = setup(t);
   const own = await create(app, 'cross_department');
-  const unassigned = await create(app, 'no_rule_demo');
+  const unassigned = await create(app, 'no_rule');
   const soon = await create(app, 'cross_department');
   const done = await create(app, 'cross_department');
   const foreign = await create(app, 'cross_department');

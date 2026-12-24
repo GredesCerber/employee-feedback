@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import App from '../src/App';
 import { catalog } from '../src/i18n';
 import { chooseLanguage } from './language';
+import { TestApp, signInAs } from './testApp';
 
 const reference = { categories: [{ id: 'cross_department', name: 'Межотдельное взаимодействие', dueInDays: 7, assigneeId: 'manager-1' }], departments: [{ id: 'procurement', name: 'Закупки' }], assignees: [] };
 const item = (n: number, owner: string | null) => ({
@@ -12,7 +12,7 @@ const item = (n: number, owner: string | null) => ({
   status: 'new', overdue: false, dueAt: '2026-11-08T09:00:00Z', createdAt: '2026-11-01T09:00:00Z', updatedAt: '2026-11-01T09:00:00Z',
   author: { id: 'employee-1', name: 'Сотрудник', role: 'employee', departmentId: 'procurement' },
   assignee: owner ? { id: owner, name: owner, role: 'manager', departmentId: 'procurement' } : null,
-  routing: { queue: owner ? 'assigned' : 'unassigned', reason: 'rule' }, nextAction: '', comments: [], history: [], attachments: [], decision: null, proposedSolution: null, firstResponseAt: null,
+  routing: { queue: owner ? 'assigned' : 'unassigned', reason: 'rule' }, nextAction: '', comments: [], history: [], decision: null, proposedSolution: null, firstResponseAt: null,
 });
 const records = [...Array.from({ length: 25 }, (_, n) => item(n + 1, 'manager-1')), item(90, 'manager-2'), item(91, null)];
 let requests: URL[];
@@ -38,8 +38,8 @@ const params = () => new URLSearchParams(screen.getByTestId('location').textCont
 const lists = () => requests.filter(url => url.pathname === '/complaints' && url.searchParams.get('limit') === '20');
 async function open(entry = '/queue') {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={[entry]}><App /><Location /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+  render(<MemoryRouter initialEntries={[entry]}><TestApp /><Location /></MemoryRouter>);
+  await signInAs('manager');
   await screen.findByRole('link', { name: 'A-001' });
   return user;
 }
@@ -79,9 +79,8 @@ it('restores mine from URL and preserves it for quick filters, pagination and CS
 });
 
 it('does not show the manager selector to an administrator on a direct queue URL', async () => {
-  const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={['/queue']}><App /><Location /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'admin');
+  render(<MemoryRouter initialEntries={['/queue']}><TestApp /><Location /></MemoryRouter>);
+  await signInAs('admin');
   await waitFor(() => expect(screen.getByTestId('location').textContent).not.toContain('/queue'));
   expect(screen.queryByRole('group', { name: 'Назначение' })).toBeNull();
 });

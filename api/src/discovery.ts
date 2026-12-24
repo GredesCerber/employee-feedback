@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
-import type { Complaint, ReferenceData, Status, User } from './model.js';
+import type { Complaint, Status, User } from './model.js';
 import { identity, invalid, queryParameters } from './http.js';
 
 /** Fixed stop-word set (documented in api/README.md). */
@@ -14,7 +13,6 @@ export const stopWords: ReadonlySet<string> = new Set([
 export const MIN_SUGGESTION_LENGTH = 10;
 const MIN_LENGTH = MIN_SUGGESTION_LENGTH;
 const MAX_LENGTH = 5000;
-const FIXTURE_THRESHOLD = 0.3;
 
 /** Case/ё-insensitive set of Unicode letter and digit tokens without stop words. */
 export function tokenSet(text: string): Set<string> {
@@ -27,27 +25,6 @@ export function jaccard(a: ReadonlySet<string>, b: ReadonlySet<string>): number 
   let common = 0;
   for (const token of a) if (b.has(token)) common++;
   return common / (a.size + b.size - common);
-}
-
-interface Fixture { text: string; categoryId: string }
-let fixtureCache: { text: string; categoryId: string; tokens: Set<string> }[] | undefined;
-function fixtures() {
-  fixtureCache ??= (JSON.parse(readFileSync(new URL('../data/ai-fixtures.json', import.meta.url), 'utf8')) as Fixture[])
-    .map(fixture => ({ ...fixture, tokens: tokenSet(fixture.text) }));
-  return fixtureCache;
-}
-
-export function suggestDemoCategory(text: string, references: ReferenceData) {
-  const none = { category: null, source: 'none' as const };
-  if (text.trim().length < MIN_LENGTH) return none;
-  const tokens = tokenSet(text);
-  let best: { categoryId: string; score: number } | undefined;
-  for (const fixture of fixtures()) {
-    const score = jaccard(tokens, fixture.tokens);
-    if (score >= FIXTURE_THRESHOLD && (!best || score > best.score)) best = { categoryId: fixture.categoryId, score };
-  }
-  const category = best && references.categories.find(candidate => candidate.id === best.categoryId);
-  return category ? { category: { id: category.id, name: category.name }, source: 'demo-fixture' as const } : none;
 }
 
 function textParameter(app: FastifyInstance, request: Parameters<typeof queryParameters>[0]): { user: User; text: string } {

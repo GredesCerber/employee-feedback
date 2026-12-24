@@ -2,7 +2,7 @@ import { useI18n } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { ApiClient, components } from '../api/client';
 import { requireData, retryAfterOf, useCooldown } from './data';
-import { ImitationBadge } from './demo';
+import { SourceBadge } from './sourceBadge';
 import { StatusBadge } from './complaint';
 
 /**
@@ -18,10 +18,9 @@ export const SIMILAR_DELAY_MS = 500;
 export const MIN_TEXT_LENGTH = 10;
 
 const sourceBadge: Record<Source, { label: string; hint: string }> = {
-  'demo-fixture': { label: 'Демо ИИ', hint: 'записанный ответ, а не живая модель' },
   rules: { label: 'Правила (без ИИ)', hint: 'простые локальные правила, не живая модель' },
   llm: { label: 'ИИ', hint: 'ответ живой модели; проверьте категорию сами' },
-  none: { label: 'Демо ИИ', hint: 'записанный ответ, а не живая модель' },
+  none: { label: 'Правила (без ИИ)', hint: 'простые локальные правила, не живая модель' },
 };
 
 export function useSubmitAssist(options: { api: ApiClient; description: string; categories: readonly Category[]; categoryId: string; setCategory: (id: string) => void }) {
@@ -103,7 +102,7 @@ export function SuggestionNote({ assist, categoryId, categoryName, apply }: { as
     const { category, source } = suggestion;
     const badge = sourceBadge[source];
     body = <>
-      <ImitationBadge label={t(badge.label)} hint={t(badge.hint)} /> {t("Подсказка:")} <strong>{category.name}</strong>.
+      <SourceBadge label={badge.label} hint={badge.hint} /> {t("Подсказка:")} <strong>{category.name}</strong>.
       {categoryId === category.id
         ? t(" Эта категория уже выбрана.")
         : <> {t("Выбрана другая категория")}{categoryName ? ` («${categoryName}»)` : ''}{t(", мы её не меняли.")} <button type="button" onClick={() => apply(category.id)}>{t("Применить:")} {category.name}</button></>}

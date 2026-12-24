@@ -1,14 +1,14 @@
 import type { FastifyInstance } from 'fastify';
-import type { Attachment, Complaint, ComplaintType, ComplaintView, GeoPoint, Priority, User } from './model.js';
+import type { Complaint, ComplaintType, ComplaintView, GeoPoint, Priority, User } from './model.js';
 import { terminalStatuses } from './model.js';
-import { ApiError, identity, invalid, listQuery, type ListQuery, queryParameters, validateBody, isSimulated, visibleComplaint } from './http.js';
+import { ApiError, identity, invalid, listQuery, type ListQuery, queryParameters, validateBody, visibleComplaint } from './http.js';
 import { presentFor, recordAction, snapshot } from './undo.js';
 import { summarize, trends } from './analytics.js';
 import { matchesComplaintText, searchWords } from './search.js';
 
 interface CreateInput {
   type: ComplaintType; categoryId: string; description: string; proposedSolution?: string;
-  priority?: Priority; attachments?: Attachment[]; anonymous?: boolean; location?: GeoPoint;
+  priority?: Priority; anonymous?: boolean; location?: GeoPoint;
 }
 
 const typeLabels: Record<string, string> = { problem: 'Проблема', suggestion: 'Предложение', praise: 'Похвала' };
@@ -29,7 +29,6 @@ function filteredComplaints(app: FastifyInstance, user: User, query: ListQuery):
       && (query.status === undefined || item.status === query.status)
       && (query.status_group !== 'open' || !terminalStatuses.includes(item.status))
       && (query.type === undefined || item.type === query.type)
-      && (query.simulated === undefined || (item.simulated ?? false) === query.simulated)
       && (query.queue === undefined || item.routing.queue === query.queue)
       && (query.overdue === undefined || item.overdue === query.overdue)
       && (query.dueAfter === undefined || Date.parse(item.dueAt) >= Date.parse(query.dueAfter))
@@ -68,7 +67,6 @@ export function registerComplaints(app: FastifyInstance) {
     if (!category) invalid('Неизвестная категория.');
     const assignee = app.store.users.find(candidate => candidate.id === category.assigneeId && candidate.role === 'manager') ?? null;
     const now = new Date().toISOString();
-    const simulated = isSimulated(request);
     const index = app.store.nextNumber();
     const item: Complaint = {
       id: `complaint-${index}`, number: `A-${String(index).padStart(3, '0')}`, type: body.type,
@@ -76,17 +74,16 @@ export function registerComplaints(app: FastifyInstance) {
       ...(body.anonymous !== undefined ? { anonymous: body.anonymous } : {}),
       ...(body.location ? { location: { latitude: body.location.latitude, longitude: body.location.longitude } } : {}),
       description: body.description.trim(), proposedSolution: body.proposedSolution?.trim() ?? null,
-      priority: body.priority ?? 'medium', attachments: body.attachments ?? [], status: 'new', assignee,
+      priority: body.priority ?? 'medium', status: 'new', assignee,
       routing: assignee ? { queue: 'assigned', reason: 'category_rule' } : { queue: 'unassigned', reason: 'no_rule' },
       createdAt: now, updatedAt: now, dueAt: new Date(Date.parse(now) + category.dueInDays * 86400000).toISOString(),
       firstResponseAt: null, closedAt: null, overdue: false, comments: [], decision: null,
       history: [{ id: `complaint-${index}-event-000001`, kind: 'created', actor: user, createdAt: now,
-        fromStatus: null, toStatus: 'new', text: 'Обращение зарегистрировано.', simulated }],
+        fromStatus: null, toStatus: 'new', text: 'Обращение зарегистрировано.' }],
       nextAction: assignee ? 'Ответственный рассмотрит обращение до указанного срока.' : 'Ожидается назначение ответственного руководителем.',
-      simulated,
     };
     if (assignee) item.history.push({ id: `complaint-${index}-event-000002`, kind: 'assigned', actor: null,
-      createdAt: now, fromStatus: null, toStatus: null, text: 'Ответственный назначен по категории.', simulated });
+      createdAt: now, fromStatus: null, toStatus: null, text: 'Ответственный назначен по категории.' });
     app.store.save(item);
     return reply.code(201).send(item);
   });
@@ -152,8 +149,7 @@ export function registerComplaints(app: FastifyInstance) {
     item.updatedAt = now;
     item.nextAction = 'Ответственный рассмотрит обращение до указанного срока.';
     item.history.push({ id: `${item.id}-event-${String(item.history.length + 1).padStart(6, '0')}`,
-      kind: 'assigned', actor: user, createdAt: now, fromStatus: null, toStatus: null, text: 'Руководитель назначил ответственного.',
-      simulated: isSimulated(request) });
+      kind: 'assigned', actor: user, createdAt: now, fromStatus: null, toStatus: null, text: 'Руководитель назначил ответственного.' });
     app.store.save(item);
     recordAction(app, item, user, before, lengthBefore);
     return presentFor(app, item, user);

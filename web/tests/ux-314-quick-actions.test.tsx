@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { Complaint } from '../src/features/complaint';
+import { TestApp } from './testApp';
 
 // #314: четыре действия на главной сотрудника; #317: срок по категории в блоке «Что будет дальше»; B1: «Предложить идею».
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
@@ -25,14 +25,14 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-const open = (entry: string) => render(<MemoryRouter initialEntries={[entry]}><App /></MemoryRouter>);
+const open = (entry: string) => render(<MemoryRouter initialEntries={[entry]}><TestApp /></MemoryRouter>);
 
 describe('#314 быстрые действия', () => {
-  it('показывает четыре ссылки с нужными адресами', async () => {
+  it('показывает три ссылки с нужными адресами', async () => {
     open('/my');
     const nav = await screen.findByRole('navigation', { name: 'Быстрые действия' });
     const hrefs = Array.from(nav.querySelectorAll('a')).map(a => a.getAttribute('href'));
-    expect(hrefs).toEqual(['/submit', '/submit?type=suggestion', '/my?status=awaiting_clarification', '/about']);
+    expect(hrefs).toEqual(['/submit', '/submit?type=suggestion', '/my?status=awaiting_clarification']);
   });
 
   it('«Предложить идею» открывает форму с типом «Предложение»', async () => {

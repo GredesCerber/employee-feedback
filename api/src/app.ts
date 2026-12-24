@@ -4,13 +4,12 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import Fastify, { LogController, type FastifyServerOptions } from 'fastify';
 import fastifyStatic from '@fastify/static';
+import type { InitialData } from './defaults.js';
 import { ComplaintStore } from './store.js';
 import type { DatabasePersistence } from './pg-persistence.js';
 import { configureErrors } from './http.js';
-import { explicitDemoMode, serverDemoMode } from './demo-mode.js';
 import { registerComplaints } from './complaints.js';
 import { registerLifecycle } from './lifecycle.js';
-import { registerDemo } from './demo.js';
 import { registerUndo } from './undo.js';
 import { registerDiscovery } from './discovery.js';
 import { registerNotifications } from './notifications.js';
@@ -24,7 +23,7 @@ import { registerSecurity } from './security.js';
 import { aiChainConfigFromEnv, aiConfigFromEnv, createAiProvider, type AiProvider } from './ai/provider.js';
 
 declare module 'fastify' {
-  interface FastifyInstance { store: ComplaintStore; ai: AiProvider; demoMode: boolean }
+  interface FastifyInstance { store: ComplaintStore; ai: AiProvider }
 }
 
 const { version } = JSON.parse(
@@ -36,6 +35,8 @@ export interface HostedOptions {
   translator?: TextTranslator;
   /** Database storage (DATABASE_URL); omitted means in-memory or PERSIST_FILE. */
   database?: DatabasePersistence;
+  /** Data to start from; for tests, a server starts with an empty directory. */
+  initialData?: InitialData;
   /** Directory with the built frontend (web/dist). When set, the API serves it too. */
   webRoot?: string;
 }
@@ -50,7 +51,7 @@ function requestId(request: { headers: Record<string, string | string[] | undefi
 const stripApiPrefix = (url: string) => url.replace(/^\/api(?=\/|\?|$)/, '') || '/';
 const SPA_ROUTE = '/__spa';
 
-function createApp(options: FastifyServerOptions, store: ComplaintStore, demoMode: boolean, spa = false, translator?: TextTranslator) {
+function createApp(options: FastifyServerOptions, store: ComplaintStore, spa = false, translator?: TextTranslator) {
   const app = Fastify({
     bodyLimit: 64 * 1024,
     requestIdHeader: false,
@@ -70,10 +71,9 @@ function createApp(options: FastifyServerOptions, store: ComplaintStore, demoMod
     },
     ...options,
   });
-  store.seed();
+  store.saveInitial();
   app.decorate('store', store);
-  app.decorate('demoMode', demoMode);
-  // Without ANTHROPIC_API_KEY the provider never touches the network (recorded examples and keyword rules only).
+  // Without ANTHROPIC_API_KEY the provider never touches the network (keyword rules only).
   const ai = createAiProvider({ ...aiConfigFromEnv(), ...aiChainConfigFromEnv(),
     // Diagnostics for the administrator's action journal: provider, model and a short reason, never keys.
     onFailure: ({ provider, model, reason }) => store.audit({ actorId: null, actorName: 'ИИ-слой', action: `Сбой ИИ (${provider}, ${model}): ${reason}`.slice(0, 300), target: null, detail: null }) });
@@ -98,7 +98,6 @@ function createApp(options: FastifyServerOptions, store: ComplaintStore, demoMod
   registerComplaints(app);
   registerDiscovery(app);
   registerLifecycle(app);
-  registerDemo(app);
   registerAdmin(app);
   registerAuth(app);
   registerUndo(app);
@@ -110,22 +109,17 @@ function createApp(options: FastifyServerOptions, store: ComplaintStore, demoMod
   return app;
 }
 
-/**
- * Build an isolated app without opening a port, for tests and embedding.
- * Demo mode is on unless DEMO_MODE=false: a server that listens must go through buildHostedApp.
- */
-export function buildApp(options: FastifyServerOptions = {}, extra: Pick<HostedOptions, 'translator'> = {}) {
-  return createApp(options, new ComplaintStore(process.env.PERSIST_FILE), explicitDemoMode() ?? true, false, extra.translator);
+/** Build an isolated app without opening a port, for tests and embedding. */
+export function buildApp(options: FastifyServerOptions = {}, extra: Pick<HostedOptions, 'translator' | 'initialData'> = {}) {
+  return createApp(options, new ComplaintStore(process.env.PERSIST_FILE, undefined, extra.initialData), false, extra.translator);
 }
 
 /** App with database storage and optional frontend hosting (single-service deploy). */
 export async function buildHostedApp(options: FastifyServerOptions = {}, extra: HostedOptions = {}) {
-  const store = new ComplaintStore(process.env.PERSIST_FILE, extra.database);
+  const store = new ComplaintStore(process.env.PERSIST_FILE, extra.database, extra.initialData);
   await store.hydrate();
   const hosting = Boolean(extra.webRoot && existsSync(extra.webRoot));
-  // The same HOST default as server.ts.
-  const demoMode = serverDemoMode(process.env.HOST ?? '127.0.0.1');
-  const app = createApp(options, store, demoMode, hosting, extra.translator);
+  const app = createApp(options, store, hosting, extra.translator);
   app.addHook('onClose', async () => {
     await store.flush();
     await extra.database?.close();

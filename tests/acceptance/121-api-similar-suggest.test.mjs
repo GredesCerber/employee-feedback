@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
 const Ajv = requireApi('ajv/dist/2020.js').default;
@@ -11,8 +11,8 @@ ajv.addSchema(JSON.parse(readFileSync(new URL('../../contracts/api.yaml', import
 const similarSchema = ajv.compile({ $ref: 'contract#/components/schemas/SimilarComplaints' });
 const suggestionSchema = ajv.compile({ $ref: 'contract#/components/schemas/CategorySuggestion' });
 const errorSchema = ajv.compile({ $ref: 'contract#/components/schemas/Error' });
-const seed = JSON.parse(readFileSync(new URL('../../api/data/seed.json', import.meta.url), 'utf8'));
-const a001 = seed.find(row => row.number === 'A-001');
+const rows = JSON.parse(readFileSync(new URL('../fixtures/complaints.json', import.meta.url), 'utf8'));
+const a001 = rows.find(row => row.number === 'A-001');
 
 function setup(t) {
   const app = buildApp(); t.after(() => app.close());
@@ -20,7 +20,7 @@ function setup(t) {
 }
 const get = (app, path, text, user = 'manager-1') => app.inject({
   url: path + (text === undefined ? '' : '?' + new URLSearchParams({ text })),
-  headers: user ? { 'x-demo-user': user } : {},
+  headers: user ? { authorization: bearer(user) } : {},
 });
 async function similar(app, text, user) {
   const response = await get(app, '/complaints/similar', text, user);
@@ -89,7 +89,7 @@ test('121 similar validates input and identity', async t => {
   const app = setup(t);
   for (const url of ['/complaints/similar', '/complaints/similar?text=' + 'я'.repeat(5001),
     '/complaints/similar?text=aaaaaaaaaaaa&extra=1']) {
-    const response = await app.inject({ url, headers: { 'x-demo-user': 'manager-1' } });
+    const response = await app.inject({ url, headers: { authorization: bearer('manager-1') } });
     assert.equal(response.statusCode, 422, url.slice(0, 60));
     assert.ok(errorSchema(response.json()));
   }
@@ -108,13 +108,11 @@ test('121 ties are ordered by createdAt descending then id ascending', async t =
   assert.deepEqual(body.items.map(item => item.number), ['A-903', 'A-902', 'A-901']);
 });
 
-test('121 suggest-category returns the recorded fixture category with source demo-fixture', async t => {
+test('121 suggest-category returns the category of every dataset complaint with source rules', async t => {
   const app = setup(t);
-  const fixtures = JSON.parse(readFileSync(new URL('../../api/data/ai-fixtures.json', import.meta.url), 'utf8'));
-  assert.ok(Array.isArray(fixtures) ? fixtures.length > 0 : Object.keys(fixtures).length > 0);
-  for (const row of seed) {
+  for (const row of rows) {
     const body = await suggest(app, row.description, 'employee-1');
-    assert.equal(body.source, 'demo-fixture', row.number);
+    assert.equal(body.source, 'rules', row.number);
     assert.deepEqual(body.category, { id: row.categoryId, name: row.category }, row.number);
   }
 });
@@ -129,10 +127,10 @@ test('121 suggest-category for unknown or too short text gives category null and
 test('121 suggest-category works for every role and validates input', async t => {
   const app = setup(t);
   for (const user of ['employee-1', 'manager-1', 'admin-1']) {
-    assert.equal((await suggest(app, a001.description, user)).source, 'demo-fixture');
+    assert.equal((await suggest(app, a001.description, user)).source, 'rules');
   }
   for (const url of ['/complaints/suggest-category', '/complaints/suggest-category?text=' + 'я'.repeat(5001)]) {
-    const response = await app.inject({ url, headers: { 'x-demo-user': 'employee-1' } });
+    const response = await app.inject({ url, headers: { authorization: bearer('employee-1') } });
     assert.equal(response.statusCode, 422); assert.ok(errorSchema(response.json()));
   }
   assert.equal((await get(app, '/complaints/suggest-category', 'достаточно длинный текст', null)).statusCode, 401);

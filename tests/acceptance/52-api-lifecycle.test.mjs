@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
 const Ajv = requireApi('ajv/dist/2020.js').default;
 const ajv = new Ajv({ strict: false });
@@ -10,7 +10,7 @@ requireApi('ajv-formats').default(ajv);
 ajv.addSchema(JSON.parse(readFileSync(new URL('../../contracts/api.yaml', import.meta.url), 'utf8')), 'contract');
 const validate = ajv.compile({ $ref: 'contract#/components/schemas/Complaint' });
 const req = (app, method, url, payload, user = 'manager-1') => app.inject({ method, url,
-  headers: { 'x-demo-user': user }, ...(payload === undefined ? {} : { payload }) });
+  headers: { authorization: bearer(user) }, ...(payload === undefined ? {} : { payload }) });
 async function setup(t) {
   const app = buildApp(); t.after(() => app.close());
   const created = await req(app, 'POST', '/complaints', { type: 'problem', categoryId: 'cross_department', description: 'Тест процесса.' }, 'employee-1');

@@ -3,9 +3,9 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import translations from '../src/i18n/translations.json';
 import { CATEGORY_EXAMPLES, CATEGORY_MORE_EXAMPLES } from '../src/features/submitForm';
+import { TestApp } from './testApp';
 
 // #314: в каждой карточке категории 2–3 примера, select остаётся запасным; главная сотрудника ведёт к карточкам.
 const ids = Object.keys(CATEGORY_EXAMPLES);
@@ -26,7 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView; });
 
-const open = (entry: string) => render(<MemoryRouter initialEntries={[entry]}><App /></MemoryRouter>);
+const open = (entry: string) => render(<MemoryRouter initialEntries={[entry]}><TestApp /></MemoryRouter>);
 
 describe('#314 примеры в карточках категорий', () => {
   it('у каждой категории 2–3 коротких разных примера с переводами', () => {

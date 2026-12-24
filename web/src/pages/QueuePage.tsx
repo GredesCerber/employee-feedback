@@ -10,14 +10,13 @@ import type { paths } from '../api/client';
 import { requireData, useResource } from '../features/data';
 import { dateLabel, Loading, LoadError, StatusBadge, statusLabels } from '../features/complaint';
 import type { Complaint } from '../features/complaint';
-import { ImitationBadge } from '../features/demo';
 import { PageCompletionSignal } from '../features/CompletionSignal';
 import { QueueMergeHint } from '../features/sharedProblems';
 import '../styles/feedback-layout.css';
 
 type Query = NonNullable<paths['/complaints']['get']['parameters']['query']>;
-type Filters = { statusGroup: boolean; assignee: 'me' | ''; departmentId: string; categoryId: string; status: Complaint['status'] | ''; dueAfter: string; dueBefore: string; overdue: boolean; queue: 'assigned' | 'unassigned' | ''; q: string; hideSimulated: boolean };
-const emptyFilters: Filters = { statusGroup: false, assignee: '', departmentId: '', categoryId: '', status: '', dueAfter: '', dueBefore: '', overdue: false, queue: '', q: '', hideSimulated: false };
+type Filters = { statusGroup: boolean; assignee: 'me' | ''; departmentId: string; categoryId: string; status: Complaint['status'] | ''; dueAfter: string; dueBefore: string; overdue: boolean; queue: 'assigned' | 'unassigned' | ''; q: string };
+const emptyFilters: Filters = { statusGroup: false, assignee: '', departmentId: '', categoryId: '', status: '', dueAfter: '', dueBefore: '', overdue: false, queue: '', q: '' };
 const quickFilters: { label: string; filters: Pick<Filters, 'status' | 'overdue' | 'queue'> }[] = [
   { label: 'Все', filters: { status: '', overdue: false, queue: '' } },
   { label: 'Новые', filters: { status: 'new', overdue: false, queue: '' } },
@@ -43,7 +42,6 @@ function filtersFromUrl(params: URLSearchParams, reference?: Reference): Filters
     queue: queue === 'assigned' || queue === 'unassigned' ? queue : '',
     overdue: params.get('overdue') === '1' || params.get('overdue') === 'true',
     q: text('q').slice(0, 200),
-    hideSimulated: params.get('hideSimulated') === '1',
     dueAfter: isDate(dueAfter) ? dueAfter : '',
     dueBefore: isDate(dueBefore) ? dueBefore : '',
   };
@@ -62,7 +60,6 @@ function filtersToUrl(filters: Filters) {
   if (filters.queue) params.set('queue', filters.queue);
   if (filters.overdue) params.set('overdue', '1');
   if (filters.q.trim()) params.set('q', filters.q.trim());
-  if (filters.hideSimulated) params.set('hideSimulated', '1');
   if (filters.dueAfter) params.set('dueAfter', filters.dueAfter);
   if (filters.dueBefore) params.set('dueBefore', filters.dueBefore);
   return params;
@@ -93,8 +90,6 @@ function filterParams(filters: Filters) {
     ...(filters.queue ? { queue: filters.queue } : {}),
     ...(filters.overdue ? { overdue: true } : {}),
     ...(filters.q.trim() ? { q: filters.q.trim() } : {}),
-    // simulated есть в контракте, но не в списке parameters: в сгенерированном типе его нет.
-    ...(filters.hideSimulated ? { simulated: false } : {}),
     ...(filters.dueAfter ? { dueAfter: new Date(`${filters.dueAfter}T00:00:00`).toISOString() } : {}),
     ...(filters.dueBefore ? { dueBefore: new Date(`${filters.dueBefore}T23:59:59.999`).toISOString() } : {}),
   };
@@ -111,8 +106,8 @@ function exportFileName(now = new Date()) {
 export default function QueuePage() {
   const { t, locale } = useI18n();
   const number = new Intl.NumberFormat(localeNames[locale]);
-  const { api, role } = useSession();
-  const lastId = useLastComplaint(role);
+  const { api, role, userId } = useSession();
+  const lastId = useLastComplaint(userId);
   const heading = useRef<HTMLHeadingElement>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const loadReference = useCallback(async () => requireData((await api.GET('/reference-data')).data), [api]);
@@ -275,7 +270,6 @@ export default function QueuePage() {
       <label>{t("Срок до")}<input type="date" aria-invalid={Boolean(filterError)} aria-describedby={filterError ? 'filter-error' : undefined} value={filters.dueBefore} onChange={event => setFilters({ ...filters, dueBefore: event.target.value })} /></label>
       <label className="checkbox-label"><input type="checkbox" checked={filters.statusGroup} onChange={event => setFilters({ ...filters, statusGroup: event.target.checked })} />{t("Только открытые")}</label>
       <label className="checkbox-label"><input type="checkbox" checked={filters.overdue} onChange={event => setFilters({ ...filters, overdue: event.target.checked })} />{t("Только просроченные")}</label>
-      <label className="checkbox-label"><input type="checkbox" checked={filters.hideSimulated} onChange={event => setFilters({ ...filters, hideSimulated: event.target.checked })} />{t("Скрыть имитацию")}</label>
       {filterError && <p id="filter-error" role="alert" className="field-error">{t(filterError)}</p>}
       <div className="actions"><button className="primary-button" type="submit">{t("Применить фильтры")}</button><button type="button" onClick={reset}>{t("Сбросить")}</button></div>
     </form>}
@@ -292,7 +286,6 @@ export default function QueuePage() {
         <ul className="complaint-list queue-list">{shown.items.map(item => <li className={item.id === lastId ? "complaint-item is-last-opened" : "complaint-item"} key={item.id}>
           <div className="queue-record">
             <Link className="complaint-number" to={`/queue/${item.id}`} state={{ queueSearch: urlKey }}>{item.number}</Link>
-            {item.simulated && <ImitationBadge hint={t("создано демо-симулятором")} />}
             {' '}<EscalationBadge level={item.escalationLevel} />
             <p className="item-description">{item.description}</p>
           </div>
