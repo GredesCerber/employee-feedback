@@ -22,7 +22,7 @@ test('администратор создаёт сотрудника, меняе
   const name = `Новый сотрудник ${Date.now().toString(36)}`;
   await page.goto('/');
   await signIn(page, logins.admin);
-  await page.getByRole('link', { name: 'Пользователи и права' }).click();
+  await page.getByRole('navigation', { name: 'Основное меню' }).getByRole('link', { name: 'Пользователи и права' }).click();
   await page.getByLabel('ФИО').fill(name);
   await page.getByLabel('Пароль (не меньше 8 знаков)').fill('First-password');
   await page.getByRole('button', { name: 'Добавить', exact: true }).click();
