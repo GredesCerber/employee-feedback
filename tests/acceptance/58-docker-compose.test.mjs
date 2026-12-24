@@ -87,7 +87,8 @@ test('#58 docker compose up поднимает фронтенд и API, данн
   assert.equal((await post('/complaints', { type: 'problem', categoryId: 'it', description: 'Проверка запуска в Docker.' }, employee)).status, 201);
   assert.equal((await fetch(`${base}/api/summary`, { headers: { authorization: `Bearer ${employee}` } })).status, 403, 'права проверяет сервер и внутри контейнера');
 
-  const restarted = compose(['up', '--detach', '--wait', '--force-recreate'], env);
+  const { ADMIN_PASSWORD: _first, ...later } = env;
+  const restarted = compose(['up', '--detach', '--wait', '--force-recreate'], later);
   assert.equal(restarted.status, 0, `перезапуск упал: ${restarted.stdout}
 ${restarted.stderr}`);
   await waitFor(`${base}/api/health`);
@@ -95,10 +96,9 @@ ${restarted.stderr}`);
   assert.equal((await own.json()).total, 1, 'учётка и обращение пережили перезапуск');
 });
 
-test('#58 без ADMIN_PASSWORD docker compose останавливается с понятным сообщением', { skip: skipReason }, () => {
-  const result = compose(['config'], { ADMIN_PASSWORD: '' });
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /ADMIN_PASSWORD/);
+test('#58 без ADMIN_PASSWORD команды docker compose работают: пароль нужен только первому запуску', { skip: skipReason }, () => {
+  const result = compose(['config', '--quiet'], { ADMIN_PASSWORD: '' });
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test('#459 docker compose публикует сайт только на этом компьютере', () => {

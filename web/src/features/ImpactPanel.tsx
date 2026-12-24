@@ -50,7 +50,7 @@ export function ImpactPanel() {
     <div className="dashboard-panel-heading"><h2 id="impact-title">{t("Эффект пилота")}</h2>
       <label className="impact-period">{t("Период")}<select value={days} onChange={event => setDays(Number(event.target.value))}>
         {PERIODS.map(value => <option key={value} value={value}>{t("{count} дней", { count: value })}</option>)}</select></label></div>
-    <p className="muted">{t("Сравнение с предыдущим таким же периодом. Данные синтетические.")}</p>
+    <p className="muted">{t("Сравнение с предыдущим таким же периодом.")}</p>
     {result.loading && <Loading label={t("Загрузка эффекта…")} />}
     {result.error && <LoadError message={result.error} retry={result.reload} retryAfter={result.retryAfter} />}
     {data && <>

@@ -9,15 +9,17 @@ import { requestUser, roleSession } from './testApp';
 
 let loginRole: Role;
 let sessionStatus: number;
+let expired: boolean;
 let requests: Request[];
 const open = () => render(<MemoryRouter><Root /></MemoryRouter>);
 
 beforeEach(() => {
   localStorage.clear();
-  loginRole = 'manager'; sessionStatus = 200; requests = [];
+  loginRole = 'manager'; sessionStatus = 200; expired = false; requests = [];
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:3000');
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     requests.push(request);
+    if (expired) return Response.json({ code: 'UNAUTHENTICATED', message: 'Сессия недействительна, войдите снова.' }, { status: 401 });
     if (new URL(request.url).pathname === '/auth/login') return Response.json(roleSession(loginRole));
     if (sessionStatus !== 200 && new URL(request.url).pathname === '/session') return Response.json({ code: 'UNAUTHENTICATED', message: 'Сессия недействительна, войдите снова.' }, { status: sessionStatus });
     return Response.json({ items: [], page: 1, pageSize: 20, total: 0, departments: [], categories: [], assignees: [] });
@@ -76,6 +78,26 @@ describe('#288 вход и выход', () => {
     open();
     expect(await screen.findByRole('heading', { level: 1, name: 'Вход в систему' })).toBeTruthy();
     expect(readAuthSession()).toBeNull();
+  });
+
+  it('сессия истекла в открытой вкладке: следующий запрос возвращает на экран входа', async () => {
+    writeAuthSession(roleSession('employee'));
+    open();
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { level: 1, name: 'Мои обращения' });
+    expired = true;
+    await user.click(screen.getByRole('link', { name: 'Новое обращение' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Вход в систему' })).toBeTruthy();
+    expect(readAuthSession()).toBeNull();
+  });
+
+  it('переходы по страницам не перепроверяют сессию каждый раз', async () => {
+    writeAuthSession(roleSession('employee'));
+    open();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('link', { name: 'Новое обращение' }));
+    await user.click(screen.getByRole('link', { name: 'Мои обращения' }));
+    expect(requests.filter(request => new URL(request.url).pathname === '/session')).toHaveLength(1);
   });
 
   it('старые записи браузера не дают войти', () => {

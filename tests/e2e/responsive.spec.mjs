@@ -161,7 +161,7 @@ async function checkPhone(page, label) {
 /** Пары элементов шапки, чьи прямоугольники пересекаются. */
 async function overlapping(page) {
   return page.evaluate(() => {
-    const parts = [...document.querySelectorAll('.app-header .brand, .app-header .role-selector select, .app-header .language-switch, .app-header > .imitation-badge, .notification-bell > button')]
+    const parts = [...document.querySelectorAll('.app-header .brand, .app-header .language-switch, .notification-bell > button')]
       .map(element => [element.getAttribute('class') || element.tagName, element.getBoundingClientRect()]).filter(([, box]) => box.width > 0);
     return parts.flatMap(([a, x], index) => parts.slice(index + 1).filter(([, y]) => x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1).map(([b]) => `${a} × ${b}`));
   });

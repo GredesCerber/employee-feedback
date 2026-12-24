@@ -44,7 +44,7 @@ export class ComplaintStore {
   /** Password hashes by user id; a user without one cannot sign in. */
   private credentials = new Map<string, string>();
 
-  setPassword(userId: string, password: string): void { this.credentials.set(userId, hashPassword(password)); this.persistDirectory(); }
+  setPassword(userId: string, password: string): void { this.changeDirectory(() => this.credentials.set(userId, hashPassword(password))); }
   hasPassword(userId: string): boolean { return this.credentials.has(userId); }
   verifyPassword(userId: string, password: string): boolean {
     const stored = this.credentials.get(userId);
@@ -74,18 +74,26 @@ export class ComplaintStore {
     this.categoryList = structuredClone(snapshot.categories);
   }
 
-  /** Persist the directory after an administrator change. */
-  private persistDirectory(): void {
-    const snapshot: DirectorySnapshot = {
-      users: structuredClone(this.userList), inactive: [...this.inactive], categories: structuredClone(this.categoryList),
+  private directorySnapshot(): DirectorySnapshot {
+    return { users: structuredClone(this.userList), inactive: [...this.inactive], categories: structuredClone(this.categoryList),
       credentials: Object.fromEntries(this.credentials) };
+  }
+  /** One administrator change is one write. A failed file write is undone in memory and reported, never shown as success. */
+  private changeDirectory<T>(change: () => T): T {
+    const before = this.directorySnapshot();
+    const result = change();
+    const snapshot = this.directorySnapshot();
     if (this.directoryFile) {
       try {
         writeFileSync(`${this.directoryFile}.tmp`, JSON.stringify(snapshot), { mode: 0o600 });
         renameSync(`${this.directoryFile}.tmp`, this.directoryFile);
-      } catch (error) { this.writeError = error; }
+      } catch (error) {
+        this.applyDirectory(before, this.directoryFile);
+        throw error;
+      }
     }
     if (this.database?.saveDirectory) { this.directoryDirty = { snapshot }; void this.flush(); }
+    return result;
   }
 
   /** Load stored complaints from the database; call before saveInitial(). */
@@ -176,35 +184,40 @@ export class ComplaintStore {
     for (const item of this.records.values()) { ids.add(item.author.id); if (item.assignee) ids.add(item.assignee.id); }
     return ids;
   }
-  addUser(input: { name: string; role: User['role']; departmentId: string }): User & { active: boolean } {
+  addUser(input: { name: string; role: User['role']; departmentId: string; password?: string }): User & { active: boolean } {
     let n = this.userList.length + 1;
     const taken = this.knownIds();
     while (taken.has(`${input.role}-${n}`)) n += 1;
     const user: User = { id: `${input.role}-${n}`, name: input.name, role: input.role, departmentId: input.departmentId };
-    this.userList.push(user);
-    this.persistDirectory();
+    this.changeDirectory(() => {
+      this.userList.push(user);
+      if (input.password) this.credentials.set(user.id, hashPassword(input.password));
+    });
     return { ...structuredClone(user), active: true };
   }
-  updateUser(id: string, patch: { name?: string; role?: User['role']; departmentId?: string; active?: boolean }): (User & { active: boolean }) | undefined {
-    const user = this.userList.find(candidate => candidate.id === id);
-    if (!user) return undefined;
-    if (patch.name !== undefined) user.name = patch.name;
-    if (patch.role !== undefined) user.role = patch.role;
-    if (patch.departmentId !== undefined) user.departmentId = patch.departmentId;
-    if (patch.active === false) this.inactive.add(id); else if (patch.active === true) this.inactive.delete(id);
-    // A user who is no longer an active manager cannot stay responsible for a category: back to the fallback queue.
-    if (user.role !== 'manager' || this.inactive.has(id)) {
-      for (const category of this.categoryList) if (category.assigneeId === id) category.assigneeId = null;
-    }
-    this.persistDirectory();
-    return { ...structuredClone(user), active: !this.inactive.has(id) };
+  updateUser(id: string, patch: { name?: string; role?: User['role']; departmentId?: string; active?: boolean; password?: string }): (User & { active: boolean }) | undefined {
+    if (!this.userList.some(candidate => candidate.id === id)) return undefined;
+    return this.changeDirectory(() => {
+      const user = this.userList.find(candidate => candidate.id === id)!;
+      if (patch.password) this.credentials.set(id, hashPassword(patch.password));
+      if (patch.name !== undefined) user.name = patch.name;
+      if (patch.role !== undefined) user.role = patch.role;
+      if (patch.departmentId !== undefined) user.departmentId = patch.departmentId;
+      if (patch.active === false) this.inactive.add(id); else if (patch.active === true) this.inactive.delete(id);
+      // A user who is no longer an active manager cannot stay responsible for a category: back to the fallback queue.
+      if (user.role !== 'manager' || this.inactive.has(id)) {
+        for (const category of this.categoryList) if (category.assigneeId === id) category.assigneeId = null;
+      }
+      return { ...structuredClone(user), active: !this.inactive.has(id) };
+    });
   }
   updateCategory(id: string, patch: { assigneeId?: string | null; dueInDays?: number; name?: string }): Category | undefined {
-    const category = this.categoryList.find(candidate => candidate.id === id);
-    if (!category) return undefined;
-    Object.assign(category, patch);
-    this.persistDirectory();
-    return structuredClone(category);
+    if (!this.categoryList.some(candidate => candidate.id === id)) return undefined;
+    return this.changeDirectory(() => {
+      const category = this.categoryList.find(candidate => candidate.id === id)!;
+      Object.assign(category, patch);
+      return structuredClone(category);
+    });
   }
 
   /** Creates the snapshot file on the first start and adds the initial complaints, if any were passed. */

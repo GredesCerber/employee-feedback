@@ -39,7 +39,7 @@ export function writeAuthSession(session: AuthSession | null) {
   } catch { /* хранилище недоступно: вход действует до перезагрузки */ }
 }
 
-export function createApiClient(options: { token?: string; baseUrl?: string; fetch?: (request: Request) => Promise<Response> } = {}) {
+export function createApiClient(options: { token?: string; onUnauthorized?: () => void; baseUrl?: string; fetch?: (request: Request) => Promise<Response> } = {}) {
   const client = createClient<paths>({
     baseUrl: options.baseUrl ?? (import.meta.env.VITE_API_BASE_URL || '/api'),
     fetch: options.fetch,
@@ -51,6 +51,8 @@ export function createApiClient(options: { token?: string; baseUrl?: string; fet
     },
     async onResponse({ response }) {
       if (response.ok) return response;
+      // Сессия истекла или отозвана: экран входа вместо ошибок на каждой странице.
+      if (response.status === 401 && options.token) options.onUnauthorized?.();
       if (response.status === 429) {
         const seconds = parseRetryAfter(response.headers.get('Retry-After'));
         throw new ApiError(429, 'RATE_LIMITED', tooManyRequests(seconds), undefined, seconds);

@@ -108,6 +108,21 @@ test('real server: without an administrator it warns, with a short password it d
   assert.match(short.output(), /ADMIN_PASSWORD must be/);
 });
 
+test('a busy port is reported before anything is built or created', async t => {
+  const busy = createServer(); busy.listen(0, '127.0.0.1'); await once(busy, 'listening');
+  t.after(() => busy.close());
+  const port = String(busy.address().port);
+  const file = join(tempDir(t), 'feedback.json');
+  for (const flag of ['--api-port', '--web-port']) {
+    const child = spawn(process.execPath, ['infra/run.mjs', '--no-install', flag, port], { cwd: root, env: cleanEnv({ PERSIST_FILE: file }), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let output = ''; for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { output += chunk; });
+    const [code] = await once(child, 'close');
+    assert.equal(code, 1, output);
+    assert.match(output, new RegExp(`Порт ${port} занят`));
+  }
+  assert.ok(!existsSync(`${file}.directory.json`), 'администратор не создан');
+});
+
 test('#101 built web serves SPA and proxies to the selected API; closing releases ports', async t => {
   const directory = tempDir(t);
   writeFileSync(join(directory, 'index.html'), '<html>app shell</html>');

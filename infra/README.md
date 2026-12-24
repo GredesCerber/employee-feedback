@@ -29,6 +29,7 @@ ADMIN_PASSWORD='не меньше 8 знаков' docker compose up --build
 PowerShell: `$env:ADMIN_PASSWORD='не меньше 8 знаков'; docker compose up --build`.
 
 - Приложение: http://localhost:8080, проверка: http://localhost:8080/api/health. Порт открыт только на этом компьютере.
+- Пароль нужен только для первого запуска: с ним создаётся `admin-1`. Без него сервер работает, но войти некому, и в журнале есть предупреждение `no_admin`.
 - Другой порт: `WEB_PORT=9000`.
 - Остановить: `docker compose down`. Данные остаются в томе `api-data`; `docker compose down --volumes` удаляет их безвозвратно.
 

@@ -1,7 +1,7 @@
 # Запуск всего решения одной командой: docker compose up --build
 # Фронтенд: http://localhost:8080 (порт меняется переменной WEB_PORT), API за прокси: /api/*.
 # Данные лежат в томе api-data и переживают перезапуск; docker compose down --volumes их удаляет.
-# Перед первым запуском задайте ADMIN_PASSWORD: с ним создаётся администратор admin-1.
+# Для первого запуска задайте ADMIN_PASSWORD (не меньше 8 знаков): с ним создаётся администратор admin-1. Дальше переменная не нужна.
 name: employee-feedback
 
 services:
@@ -13,7 +13,7 @@ services:
       HOST: 0.0.0.0
       PORT: "3000"
       PERSIST_FILE: /app/data/feedback.json
-      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?Задайте ADMIN_PASSWORD: пароль первого администратора, не меньше 8 знаков}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
       SESSION_SECRET: "${SESSION_SECRET:-}"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       AI_MODEL: "${AI_MODEL:-}"

@@ -3,15 +3,17 @@ import { expect } from '@playwright/test';
 import { logins, PASSWORD } from './accounts.mjs';
 
 export async function signIn(page, login) {
-  await page.getByLabel('Логин (код или ФИО)').fill(login);
-  await page.getByLabel('Пароль').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Войти', exact: true }).click();
-  await expect(page.getByRole('navigation', { name: 'Основное меню' })).toBeVisible();
+  // Без подписей: этим же способом входят тесты с английским и казахским интерфейсом.
+  const form = page.locator('form.login-password');
+  await form.locator('input[autocomplete="username"]').fill(login);
+  await form.locator('input[type="password"]').fill(PASSWORD);
+  await form.locator('button[type="submit"]').click();
+  await expect(page.locator('.logout-button')).toBeVisible();
 }
 
 /** Выйти и войти под другой ролью через экран входа. */
 export async function switchRole(page, role) {
-  await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await page.locator('.logout-button').click();
   await signIn(page, logins[role]);
 }
 

@@ -62,9 +62,15 @@ async function freePort() {
   await once(server, 'listening'); const port = server.address().port;
   await new Promise(resolveClose => server.close(resolveClose)); return port;
 }
+async function assertFree(port) {
+  const server = createServer(); server.listen(port, '127.0.0.1');
+  try { await once(server, 'listening'); } catch { throw new Error(`Порт ${port} занят. Укажите другой или остановите программу, которая его использует.`); }
+  await new Promise(resolveClose => server.close(resolveClose));
+}
 async function main() {
   const apiPort = options['--api-port'] ?? (options['--dry-run'] ? 3000 : await freePort());
   let webPort = options['--web-port'] ?? (options['--dry-run'] ? 5173 : await freePort());
+  if (!options['--dry-run']) for (const port of [options['--api-port'], options['--web-port']]) if (port) await assertFree(port);
   while (webPort === apiPort && !options['--web-port']) webPort = options['--dry-run'] ? apiPort + 1 : await freePort();
   if (webPort === apiPort) throw new Error('API и веб требуют разных портов.');
   const { dataFile, adminPassword } = storage(process.env);
@@ -83,6 +89,13 @@ async function main() {
   ];
   if (options['--dry-run']) { console.log(JSON.stringify({ apiPort, webPort, apiEnv, generatesAdminPassword: Boolean(adminPassword), webEnv, webBuildEnv, commands: [...commands, ...servers] }, null, 2)); return; }
   if (adminPassword) servers[0].env = { ...apiEnv, ADMIN_PASSWORD: adminPassword };
+  // Пароль показывается, как только учётная запись сохранена, даже если запуск дальше не удался: второй раз его узнать негде.
+  let announced = false;
+  function announceAdmin() {
+    if (announced || !adminPassword || !existsSync(`${dataFile}.directory.json`)) return;
+    announced = true;
+    console.log(`\nСоздан первый администратор. Запишите: пароль больше не покажется.\n  логин:  admin-1\n  пароль: ${adminPassword}`);
+  }
   const children = new Set(); let stopping = false;
   async function stop() {
     if (stopping) return; stopping = true;
@@ -119,12 +132,12 @@ async function main() {
         if (ready) break;
         await new Promise(resolveWait => setTimeout(resolveWait, 200));
       }
-      if (!ready) throw new Error(`Сервис не готов: ${url}`);
+      if (!ready) throw new Error(stopping ? 'Запуск остановлен.' : `Сервис не готов: ${url}`);
+      announceAdmin();
     }
-    if (adminPassword) console.log(`\nСоздан первый администратор. Запишите: пароль больше не покажется.\n  логин:  admin-1\n  пароль: ${adminPassword}`);
     console.log(`\nПриложение: http://127.0.0.1:${webPort}\nAPI: http://127.0.0.1:${apiPort}/health\nCtrl+C — остановить оба сервера.`);
     await Promise.all(live.map(child => child.exitCode !== null || child.signalCode !== null ? Promise.resolve() : once(child, 'close')));
   } finally {
-    await stop(); process.removeListener('SIGINT', signal); process.removeListener('SIGTERM', signal);
+    await stop(); announceAdmin(); process.removeListener('SIGINT', signal); process.removeListener('SIGTERM', signal);
   }
 }

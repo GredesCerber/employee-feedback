@@ -47,7 +47,7 @@
 
 ## Проверка на настоящей PostgreSQL
 
-`api/test/pg-persistence-real.test.mjs` читает только `TEST_DATABASE_URL` (не `DATABASE_URL`: `replaceAll` удаляет строки)
+`api/test/pg-persistence-real.test.mjs` читает только `TEST_DATABASE_URL` (не `DATABASE_URL`, чтобы не задеть рабочие данные)
 и работает во временной схеме, которую сам создаёт и удаляет; код приложения эту переменную не читает. Без неё тест
 локально пропускается, а в CI (задана `CI`) падает; там базу `postgres:17-alpine` поднимает `.github/workflows/ci.yml`.
 Указывайте только тестовую базу с правом создавать схемы. Для не локального адреса `npm test` дополнительно требует

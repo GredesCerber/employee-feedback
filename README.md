@@ -86,6 +86,7 @@ PowerShell: `$env:ADMIN_PASSWORD='at least 8 characters'; docker compose up --bu
 
 - app: `http://localhost:8080`, health check: `http://localhost:8080/api/health` (published on this computer only)
 - another port: set `WEB_PORT`, for example `WEB_PORT=9000`
+- the password is needed only for the first start; later `docker compose up` is enough
 - stop: Ctrl+C, then `docker compose down`; the data stays in a volume
 
 ### Where data lives

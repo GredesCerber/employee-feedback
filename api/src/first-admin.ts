@@ -17,8 +17,11 @@ export function ensureFirstAdmin(store: ComplaintStore, password = process.env.A
   if (password.length < MIN_LENGTH || password.length > MAX_LENGTH) {
     throw new Error(`ADMIN_PASSWORD must be ${MIN_LENGTH} to ${MAX_LENGTH} characters long`);
   }
-  const admin = store.addUser({ name: 'Администратор', role: 'admin', departmentId: 'administration' });
-  store.setPassword(admin.id, password);
+  // Sign-in also works by name, so the new account must not share one with an older account.
+  const names = new Set(store.allUsers.map(user => user.name.toLowerCase()));
+  let name = 'Администратор';
+  for (let n = 2; names.has(name.toLowerCase()); n += 1) name = `Администратор ${n}`;
+  const admin = store.addUser({ name, role: 'admin', departmentId: 'administration', password });
   store.audit({ actorId: null, actorName: null, action: 'Создан первый администратор', target: admin.id, detail: null });
   return { state: 'created', login: admin.id };
 }

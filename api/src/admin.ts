@@ -20,8 +20,7 @@ export function registerAdmin(app: FastifyInstance) {
     if (app.store.allUsers.some(user => user.name.toLowerCase() === name.toLowerCase())) {
       throw new ApiError(409, 'CONFLICT', 'Пользователь с таким ФИО уже есть.');
     }
-    const created = app.store.addUser({ name, role: body.role, departmentId: body.departmentId });
-    if (body.password) app.store.setPassword(created.id, body.password);
+    const created = app.store.addUser({ name, role: body.role, departmentId: body.departmentId, password: body.password });
     return reply.code(201).send(created);
   });
 
@@ -45,9 +44,7 @@ export function registerAdmin(app: FastifyInstance) {
       && !app.store.allUsers.some(user => user.id !== target.id && user.role === 'admin' && user.active)) {
       throw new ApiError(409, 'CONFLICT', 'Должен остаться хотя бы один активный администратор.');
     }
-    const { password, ...profile } = body;
-    if (password) app.store.setPassword(target.id, password);
-    return app.store.updateUser(target.id, { ...profile, ...(body.name !== undefined ? { name: body.name.trim() } : {}) });
+    return app.store.updateUser(target.id, { ...body, ...(body.name !== undefined ? { name: body.name.trim() } : {}) });
   });
 
   app.patch<{ Params: { categoryId: string } }>('/admin/categories/:categoryId', async request => {

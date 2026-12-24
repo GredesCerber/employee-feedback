@@ -226,7 +226,7 @@ test('#123 «Ограничения анонимности» are documented in d
   const rest = text.slice(match.index + match[0].length);
   const next = rest.search(/^#{1,4}\s/m);
   const section = (next === -1 ? rest : rest.slice(0, next)).toLowerCase();
-  for (const word of ['вложени', 'текст', 'косвенн', 'админ']) assert.ok(section.includes(word), `section mentions "${word}"`);
+  for (const word of ['текст', 'косвенн', 'админ']) assert.ok(section.includes(word), `section mentions "${word}"`);
 });
 
 test('#123 without the anonymous field behaviour is unchanged (and false equals omitted)', async t => {

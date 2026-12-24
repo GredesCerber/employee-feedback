@@ -1,3 +1,4 @@
+import { syncBuiltinESMExports } from 'node:module';
 // A new installation is empty; the first administrator comes from ADMIN_PASSWORD. Stored data is never overwritten.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -187,4 +188,35 @@ test('database rows with removed fields load and responses do not contain them',
   const app = await buildHostedApp({}, { database: fakeDatabase({ rows: oldComplaints() }) });
   t.after(() => app.close());
   await assertNoRemovedFields(app, 'database');
+});
+
+test('file mode: a change that cannot be saved is an error and is undone', async t => {
+  const { directory } = persistFile(t);
+  const app = emptyApp(t);
+  const { login: id } = ensureFirstAdmin(app.store, PASSWORD);
+  const { token } = (await login(app, id)).json();
+  const headers = { authorization: `Bearer ${token}` };
+  const saved = fs.readFileSync(directory, 'utf8');
+  const before = app.store.allUsers;
+  const rename = fs.renameSync;
+  t.mock.method(fs, 'renameSync', (from, to) => { if (String(to) === directory) throw new Error('disk full'); return rename(from, to); });
+  syncBuiltinESMExports();
+  const created = await app.inject({ method: 'POST', url: '/admin/users', headers, payload: { name: 'Новый', role: 'manager', departmentId: 'sales', password: PASSWORD } });
+  assert.equal(created.statusCode, 500, created.body);
+  const changed = await app.inject({ method: 'PATCH', url: `/admin/users/${id}`, headers, payload: { password: 'Another-password-2', name: 'Другое имя' } });
+  assert.equal(changed.statusCode, 500);
+  assert.equal((await app.inject({ method: 'PATCH', url: '/admin/categories/it', headers, payload: { dueInDays: 3 } })).statusCode, 500);
+  t.mock.restoreAll(); syncBuiltinESMExports();
+  assert.deepEqual(app.store.allUsers, before);
+  assert.equal(app.store.referenceData.categories.find(item => item.id === 'it').dueInDays, 7);
+  assert.equal((await login(app, id)).statusCode, 200, 'прежний пароль действует');
+  assert.equal(fs.readFileSync(directory, 'utf8'), saved);
+});
+
+test('the first administrator does not share a name with an older account', async t => {
+  const app = emptyApp(t);
+  app.store.addUser({ name: 'Администратор', role: 'employee', departmentId: 'sales', password: 'Employee-password' });
+  const { login: id } = ensureFirstAdmin(app.store, PASSWORD);
+  assert.equal(app.store.users.find(user => user.id === id).name, 'Администратор 2');
+  assert.equal((await login(app, 'Администратор 2')).statusCode, 200);
 });

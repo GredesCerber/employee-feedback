@@ -108,7 +108,8 @@ jobs:
             web/package-lock.json
       - run: npm --prefix web ci --no-audit --no-fund
       - run: npm --prefix api ci --no-audit --no-fund
-      - run: npm --prefix api run build
+      - name: First start (npm start with an empty data folder)
+        run: node tests/smoke/start.mjs
       - name: Acceptance tests
         run: node --test "tests/acceptance/**/*.test.*js"
 

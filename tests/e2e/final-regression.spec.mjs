@@ -475,14 +475,14 @@ test.describe('адаптивность дашборда и шапки (R10)', (
         expect(size.scroll, `${role} ${width}px: горизонтальный скролл`).toBeLessThanOrEqual(size.inner);
       }
       // Все элементы управления шапки видимы, в пределах экрана и не перекрывают друг друга.
-      const controls = page.locator('header.app-header select, header.app-header a, footer.app-footer button');
+      const controls = page.locator('header.app-header a, header.app-header button, .notification-bell > button, footer.app-footer button');
       const boxes = [];
       for (const control of await controls.all()) {
         if (!(await control.isVisible())) continue;
         const box = await control.boundingBox();
         boxes.push({ name: (await control.getAttribute('aria-label')) ?? (await control.textContent())?.trim().slice(0, 20), ...box });
       }
-      expect(boxes.length).toBeGreaterThanOrEqual(4);
+      expect(boxes.length).toBeGreaterThanOrEqual(5); // название, три языка, тема
       for (const box of boxes) {
         expect(box.x, `${box.name}: левый край`).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width, `${box.name}: правый край`).toBeLessThanOrEqual(width + 0.5);

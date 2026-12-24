@@ -43,21 +43,25 @@ test('employee: при попытке открыть очередь CSV недо
   await expect(page.getByRole('button', { name: 'Скачать CSV' }), 'CSV не должен отображаться сотруднику').toHaveCount(0);
 });
 
-test('employee ↔ manager: открытая карточка сохраняется при переключении роли (#203)', async ({ page }) => {
+test('ссылка на карточку открывает карточку своей роли (#203)', async ({ page }) => {
+  // SPA-навигация по чужой ссылке: page.goto вернул бы сессию сотрудника.
+  const follow = path => page.evaluate(to => { history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')); }, path);
   await openAs(page, 'employee');
   const first = page.locator('.complaint-list').getByRole('link', { name: /^A-\d+$/ }).first();
   await expect(first, 'в синтетических данных сотрудника должно быть обращение').toBeVisible();
   const number = (await first.textContent()).trim();
   await first.click();
   await expect(page.getByRole('heading', { level: 1, name: `Обращение ${number}` })).toBeVisible();
-  const employeeUrl = new URL(page.url());
-  const id = employeeUrl.pathname.slice('/my/'.length);
+  const id = new URL(page.url()).pathname.slice('/my/'.length);
   expect(id, 'идентификатор карточки в адресе').toBeTruthy();
   await switchRole(page, 'manager');
+  await expect(page, 'новый пользователь начинает со своей страницы').toHaveURL(/\/queue$/);
+  await follow(`/my/${id}`);
   await expect(page, 'руководителю открыта та же карточка').toHaveURL(new RegExp(`/queue/${id}$`));
   await expect(page.getByRole('heading', { level: 1, name: `Обращение ${number}` })).toBeVisible();
   await switchRole(page, 'employee');
-  await expect(page, 'сотруднику возвращена та же карточка').toHaveURL(new RegExp(`/my/${id}$`));
+  await follow(`/queue/${id}`);
+  await expect(page, 'сотруднику открыта та же карточка').toHaveURL(new RegExp(`/my/${id}$`));
   await expect(page.getByRole('heading', { level: 1, name: `Обращение ${number}` })).toBeVisible();
 });
 

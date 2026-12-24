@@ -75,7 +75,7 @@ describe('#129 anonymous submission', () => {
     expect(ids.length).toBeGreaterThan(0);
     const text = ids.map(id => document.getElementById(id)?.textContent ?? '').join(' ');
     expect(text).toMatch(/ответственный не видит автора/i);
-    expect(text).toMatch(/по тексту и вложениям/i);
+    expect(text).toMatch(/но по тексту/i);
     expect(text).toMatch(/узнать/i);
   });
 

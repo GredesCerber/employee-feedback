@@ -103,6 +103,7 @@ PowerShell: `$env:ADMIN_PASSWORD='не меньше 8 знаков'; docker comp
 
 - Приложение: `http://localhost:8080`, проверка: `http://localhost:8080/api/health` (доступно только с этого компьютера).
 - Другой порт: переменная `WEB_PORT`, например `WEB_PORT=9000`.
+- Пароль нужен только для первого запуска, дальше достаточно `docker compose up`.
 - Остановка: Ctrl+C, затем `docker compose down`; данные остаются в томе.
 
 ### Где хранятся данные
