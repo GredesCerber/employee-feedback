@@ -103,7 +103,8 @@ describe('UX-04 list and card integration', () => {
   it('remembers a complaint after its card loads successfully', async () => {
     render(<MemoryRouter initialEntries={['/my/c-1']}><SessionProvider session={roleSession('employee')} onLogout={() => undefined}><Routes><Route path="/my/:complaintId" element={<ComplaintPage />} /></Routes></SessionProvider></MemoryRouter>);
     await screen.findByRole('heading', { name: 'Обращение A-001' });
-    expect(readLastComplaint('employee-1')).toBe('c-1');
+    // Заголовок появляется чуть раньше, чем срабатывает эффект, который запоминает обращение.
+    await waitFor(() => expect(readLastComplaint('employee-1')).toBe('c-1'));
   });
 
   it('clears the pointer when the card answers 404, and keeps it on another complaint', async () => {
