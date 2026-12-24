@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
+import { TestApp } from './testApp';
 
 const text = 'Склад не передаёт данные о приёмке отделу закупок вовремя';
 let finishSuggestion: (response: Response) => void;
@@ -28,7 +28,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 async function startSuggestion() {
-  render(<MemoryRouter initialEntries={['/submit']}><App /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/submit']}><TestApp /></MemoryRouter>);
   const description = await screen.findByLabelText('Описание');
   fireEvent.change(description, { target: { value: text } });
   fireEvent.click(screen.getByRole('button', { name: 'Подсказать категорию' }));
@@ -36,7 +36,7 @@ async function startSuggestion() {
   return description;
 }
 
-async function respond(source = 'demo-fixture') {
+async function respond(source = 'rules') {
   await act(async () => { finishSuggestion(Response.json({ category: { id: 'it_support', name: 'ИТ и доступы' }, source })); });
 }
 

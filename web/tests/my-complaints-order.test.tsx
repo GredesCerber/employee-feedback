@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
+import { TestApp } from './testApp';
 
 // #445: на странице «Мои обращения» список обращений идёт раньше блока «Предложить идею».
 beforeEach(() => {
@@ -20,7 +20,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); sessionS
 
 describe('#445 порядок блоков на «Моих обращениях»', () => {
   it('список обращений и фильтры стоят перед формой «Предложить идею»', async () => {
-    render(<MemoryRouter initialEntries={['/my']}><App /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/my']}><TestApp /></MemoryRouter>);
     const list = (await screen.findByText('MT-0001')).closest('ul')!;
     const filters = await screen.findByRole('search', { name: 'Поиск и фильтр обращений' });
     const idea = await screen.findByRole('region', { name: 'Предложить идею' });

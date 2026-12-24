@@ -43,8 +43,8 @@ function FirstComplaintIntro() {
 export default function MyComplaintsPage() {
   const reveal = useRevealOnView<HTMLLIElement>();
   const { t, locale } = useI18n();
-  const { api, role } = useSession();
-  const lastId = useLastComplaint(role);
+  const { api, role, userId } = useSession();
+  const lastId = useLastComplaint(userId);
   const [searchParams, setSearchParams] = useSearchParams();
   const urlKey = searchParams.toString();
   const applied = useMemo(() => myFiltersFromUrl(new URLSearchParams(urlKey)), [urlKey]);
@@ -112,7 +112,6 @@ export default function MyComplaintsPage() {
       <Link className="quick-action" to="/submit"><strong>{t("Подать обращение")}</strong><span>{t("Проблема, вопрос или благодарность")}</span></Link>
       <Link className="quick-action" to="/submit?type=suggestion"><strong>{t("Предложить идею")}</strong><span>{t("Как сделать работу лучше")}</span></Link>
       <Link className="quick-action" to="/my?status=awaiting_clarification"><strong>{t("Ждут вашего ответа")}</strong><span>{t("Уточняющие вопросы руководителя")}</span></Link>
-      <Link className="quick-action" to="/about"><strong>{t("Как всё устроено")}</strong><span>{t("Что реально, что имитация")}</span></Link>
     </nav>}
     <p className="my-category-help"><Link to="/submit#category-cards">{t("Не знаете категорию? Выберите по примерам")}</Link></p>
     {lastId && <p className="feedback-return"><Link to={lastComplaintPath(role, lastId)}>{t("Вернуться к последнему обращению")}</Link></p>}

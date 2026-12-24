@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
 const Ajv = requireApi('ajv/dist/2020.js').default;
@@ -10,11 +10,10 @@ const ajv = new Ajv({ strict: false });
 requireApi('ajv-formats').default(ajv);
 ajv.addSchema(JSON.parse(readFileSync(new URL('../../contracts/api.yaml', import.meta.url), 'utf8')), 'contract');
 const validate = ajv.compile({ $ref: 'contract#/components/schemas/NotificationList' });
-const DISCLAIMER = 'Имитация: в промышленной версии email / Битрикс24';
 const HOUR = 3600000;
 
 const req = (app, method, url, payload, user = 'employee-1') => app.inject({ method, url,
-  headers: { 'x-demo-user': user }, ...(payload === undefined ? {} : { payload }) });
+  headers: { authorization: bearer(user) }, ...(payload === undefined ? {} : { payload }) });
 async function feed(app, user, query = '') {
   const response = await req(app, 'GET', `/notifications${query}`, undefined, user);
   assert.equal(response.statusCode, 200, response.body);
@@ -54,7 +53,7 @@ test('#120 author sees clarification request and decision with the complaint num
     assert.equal(event.href, `/my/${item.id}`);
     assert.ok(event.message.includes(item.number) || event.message.trim());
   }
-  // seeded history is in the feed too (A-004 decision of employee-1)
+  // dataset history is in the feed too (A-004 decision of employee-1)
   const all = (await feed(app, 'employee-1')).items;
   assert.ok(all.some(event => event.kind === 'decision_recorded' && event.complaintNumber === 'A-004'));
 });
@@ -77,7 +76,7 @@ test('#120 an employee never receives events about other people complaints or ma
 
 test('#120 manager gets unassigned complaints and author clarification responses for own complaints only', async t => {
   const app = setup(t);
-  const unassigned = await create(app, 'no_rule_demo');
+  const unassigned = await create(app, 'no_rule');
   const assigned = await create(app, 'cross_department');
   assert.equal(assigned.assignee.id, 'manager-1');
   for (const manager of ['manager-1', 'manager-2']) {
@@ -104,7 +103,7 @@ test('#120 due-soon events cover 0..24h for own or unassigned open complaints, s
   const late = await create(app, 'cross_department');
   const past = await create(app, 'cross_department');
   const done = await create(app, 'cross_department');
-  const unassigned = await create(app, 'no_rule_demo');
+  const unassigned = await create(app, 'no_rule');
   const foreign = await create(app, 'cross_department');
   const soonItem = shiftDue(app, soon.id, 12);
   shiftDue(app, late.id, 30); shiftDue(app, past.id, -2);
@@ -172,15 +171,14 @@ test('#120 invalid or repeated query is 422, roles and authentication are enforc
   assert.equal((await app.inject({ method: 'GET', url: '/notifications' })).statusCode, 401);
 });
 
-test('#120 every event is simulated with the disclaimer and the feed has no read-state endpoint', async t => {
+test('#120 events carry no simulator fields and the feed has no read-state endpoint', async t => {
   const app = setup(t);
-  await create(app, 'no_rule_demo');
+  await create(app, 'no_rule');
   for (const user of ['employee-1', 'employee-2', 'manager-1']) {
     const body = await feed(app, user);
     assert.ok(body.items.length > 0, user);
     for (const event of body.items) {
-      assert.equal(event.simulated, true);
-      assert.equal(event.disclaimer, DISCLAIMER);
+      assert.ok(!('simulated' in event) && !('disclaimer' in event), JSON.stringify(event));
     }
   }
   const before = app.store.list();
@@ -194,7 +192,7 @@ test('#120 every event is simulated with the disclaimer and the feed has no read
 
 test('#120 feed text, ids and links never expose author identity', async t => {
   const app = setup(t);
-  await create(app, 'no_rule_demo');
+  await create(app, 'no_rule');
   const item = await create(app, 'cross_department');
   await req(app, 'POST', `/complaints/${item.id}/comments`, { kind: 'clarification_request', text: 'Уточните.' }, 'manager-1');
   await req(app, 'POST', `/complaints/${item.id}/comments`, { kind: 'clarification_response', text: 'Ответ.' }, 'employee-1');

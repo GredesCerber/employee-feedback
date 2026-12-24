@@ -1,18 +1,17 @@
-// Финальная регрессия демо (#301, R1-R7, R8, R10, R12): итоговое состояние глазами трёх ролей,
+// Финальная регрессия (#301, R1-R7, R8, R10): итоговое состояние глазами трёх ролей,
 // ошибки и восстановление, ИИ без ключа, console/network. Только синтетические данные, без внешних сервисов.
-// Роль хранится в памяти SPA и сбрасывается при перезагрузке: после page.goto ходим по меню и переключателю роли.
-// Пересечения с другими спеками описаны в final-regression.md.
+// После page.goto снова действует сессия сотрудника: дальше ходим по меню и меняем роль через вход.
 import { test, expect } from '@playwright/test';
+import { authHeaders, startAs, switchRole } from './session.mjs';
 
-// Условный вход (#288): каждый переход в тесте начинается сотрудником, как раньше; экран входа проверяет login.spec.mjs.
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem('demo-session', 'employee-1')); });
+// Каждый переход начинается сотрудником; экран входа проверяет login.spec.mjs.
+test.beforeEach(({ page }) => startAs(page, 'employee'));
 
 const run = `fr-${Date.now().toString(36)}`;
 const authorName = 'Сотрудник закупок';
 const localHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 const nav = page => page.getByRole('navigation', { name: 'Основное меню' });
-const switchRole = (page, role) => page.getByLabel('Демонстрационная роль').selectOption(role);
 const expectStatus = (page, label) => expect(page.locator('.detail-header .status-badge')).toHaveText(label);
 const tile = (page, id) => page.locator(`section[aria-labelledby="${id}"] .metric-value`);
 const numberOf = async locator => Number((await locator.textContent())?.replace(/\D/g, ''));
@@ -47,7 +46,6 @@ async function fillComplaint(page, { categoryId = 'cross_department', descriptio
 async function submitComplaint(page, data) {
   await nav(page).getByRole('link', { name: 'Новое обращение' }).click();
   await fillComplaint(page, data);
-  if (data.attachment) await page.getByLabel('Добавить тестовое вложение').check();
   await page.getByRole('button', { name: 'Отправить обращение' }).click();
   await expect(page.getByRole('heading', { name: 'Обращение зарегистрировано' })).toBeVisible();
   const number = (await page.locator('.registration-number').textContent())?.trim() ?? '';
@@ -103,17 +101,16 @@ test.describe('итоговое состояние глазами трёх ро�
     });
 
     await test.step('R1: сотрудник подаёт обращение и получает номер', async () => {
-      number = await submitComplaint(page, { description, solution: 'Сделать параметры обязательными.', attachment: true });
+      number = await submitComplaint(page, { description, solution: 'Сделать параметры обязательными.' });
       await page.getByRole('link', { name: 'Открыть обращение' }).click();
       await expectStatus(page, 'Новое');
       await expect(page.getByText(description)).toBeVisible();
-      await expect(page.getByText('sample-request.txt')).toBeVisible();
     });
 
     await test.step('R2: автоназначение по категории и запасная очередь без правила', async () => {
       await expect(field(page, 'Ответственный')).toHaveText('Руководитель закупок');
       await expect(field(page, 'Срок')).not.toHaveText('');
-      fallback = await submitComplaint(page, { categoryId: 'no_rule_demo', description: fallbackText });
+      fallback = await submitComplaint(page, { categoryId: 'no_rule', description: fallbackText });
       await expect(page.locator('.registration-meta')).toContainText('Ожидает назначения');
     });
 
@@ -250,7 +247,7 @@ test.describe('ошибки и восстановление', () => {
     // Даём второму клику шанс уйти на сервер, затем проверяем, что обращение одно.
     await page.waitForTimeout(500);
     expect(created).toHaveLength(1);
-    const response = await page.request.get(`/api/complaints?q=${encodeURIComponent(run)}&limit=100`, { headers: { 'X-Demo-User': 'manager-1' } });
+    const response = await page.request.get(`/api/complaints?q=${encodeURIComponent(run)}&limit=100`, { headers: await authHeaders(page, 'manager-1') });
     expect(response.ok()).toBe(true);
     const matches = (await response.json()).items.filter(item => item.description === description);
     expect(matches, 'повторный клик не дублирует обращение').toHaveLength(1);
@@ -324,7 +321,7 @@ test.describe('ошибки и восстановление', () => {
     await expect(page.getByLabel('Поиск по номеру или тексту')).toHaveValue('');
     await expect(page.locator('.complaint-list .complaint-item').first()).toBeVisible();
 
-    await page.locator('form.filter-form label').filter({ hasText: /^Категория/ }).locator('select').selectOption('no_rule_demo');
+    await page.locator('form.filter-form label').filter({ hasText: /^Категория/ }).locator('select').selectOption('no_rule');
     await page.locator('form.filter-form label').filter({ hasText: /^Статус/ }).locator('select').selectOption('implemented');
     await page.getByRole('button', { name: 'Применить фильтры' }).click();
     await expect(empty).toContainText('По выбранным фильтрам обращений нет.');
@@ -361,11 +358,11 @@ test.describe('ИИ без ключа Anthropic и без внешней сет�
     const response = await suggestion;
     expect(response.status()).toBe(200);
     const body = await response.json();
-    // contracts/api.yaml CategorySuggestion.source: без ключа допустимы demo-fixture, rules или none, но не llm.
-    expect(['demo-fixture', 'rules', 'none']).toContain(body.source);
+    // contracts/api.yaml CategorySuggestion.source: без ключа допустимы rules или none, но не llm.
+    expect(['rules', 'none']).toContain(body.source);
     const note = page.getByRole('status', { name: 'Подсказка категории' });
     if (body.category) {
-      await expect(note).toContainText(body.source === 'rules' ? 'Правила (без ИИ)' : 'Демо ИИ');
+      await expect(note).toContainText('Правила (без ИИ)');
       await expect(page.getByLabel('Категория', { exact: true })).toHaveValue(body.category.id);
     } else {
       await expect(note).toContainText('Подходящей категории не нашлось');
@@ -478,7 +475,7 @@ test.describe('адаптивность дашборда и шапки (R10)', (
         expect(size.scroll, `${role} ${width}px: горизонтальный скролл`).toBeLessThanOrEqual(size.inner);
       }
       // Все элементы управления шапки видимы, в пределах экрана и не перекрывают друг друга.
-      const controls = page.locator('header.app-header select, header.app-header a, footer.demo-controls select, footer.demo-controls a, footer.demo-controls input');
+      const controls = page.locator('header.app-header select, header.app-header a, footer.app-footer button');
       const boxes = [];
       for (const control of await controls.all()) {
         if (!(await control.isVisible())) continue;

@@ -6,7 +6,6 @@ import { escalationEvents, INACTIVITY_REASON } from './escalation.js';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { fullFormats } from 'ajv-formats/dist/formats.js';
 
-const DISCLAIMER = 'Имитация: в промышленной версии email / Битрикс24';
 const DAY = 86400000;
 const sinceValidator = new Ajv2020({ strict: false, formats: fullFormats }).compile(
   (contract.paths['/notifications'].get.parameters as { name: string; schema: Record<string, unknown> }[])
@@ -15,7 +14,7 @@ const sinceValidator = new Ajv2020({ strict: false, formats: fullFormats }).comp
 type Kind = 'clarification_requested' | 'decision_recorded' | 'unassigned' | 'clarification_received' | 'due_soon'
   | 'status_changed' | 'overdue' | 'escalated';
 interface Event { id: string; kind: Kind; complaintId: string; complaintNumber: string; createdAt: string;
-  message: string; href: string; simulated: true; disclaimer: string }
+  message: string; href: string }
 
 const safeId = (value: string) => value.replace(/[^A-Za-z0-9_-]/g, '_');
 /** Status changes the author is told about while the complaint is open; clarification and decision have their own kinds. */
@@ -28,7 +27,7 @@ const statusMessages: Partial<Record<Status, (number: string) => string>> = {
 function eventsFor(user: User, items: Complaint[], now: number): Event[] {
   const events: Event[] = [];
   const base = (item: Complaint) => ({ complaintId: item.id, complaintNumber: item.number,
-    href: `/${user.role === 'employee' ? 'my' : 'queue'}/${item.id}`, simulated: true as const, disclaimer: DISCLAIMER });
+    href: `/${user.role === 'employee' ? 'my' : 'queue'}/${item.id}` });
   for (const item of items) {
     if (user.role === 'employee') {
       if (item.author.id !== user.id) continue;

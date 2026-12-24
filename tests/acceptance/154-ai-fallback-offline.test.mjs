@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { Writable } from 'node:stream';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer, dataset } from '../fixtures/api.mjs';
 import { createAiProvider } from '../../api/dist/ai/provider.js';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
@@ -16,19 +16,18 @@ const validateTrends = ajv.compile({ $ref: 'contract#/components/schemas/Analyti
 
 const NOW = Date.parse('2026-11-11T12:00:00Z');
 const FAKE_KEY = 'fake-test-key-154-no-real-secret';
-const ALLOWED_SUGGESTION_SOURCES = ['demo-fixture', 'rules', 'none'];
+const ALLOWED_SUGGESTION_SOURCES = ['rules', 'none'];
 
 function setup(t) {
-  for (const key of ['PERSIST_FILE', 'ANTHROPIC_API_KEY', 'AI_MODEL', 'SEED_RELATIVE_DATES']) {
+  for (const key of ['PERSIST_FILE', 'ANTHROPIC_API_KEY', 'AI_MODEL']) {
     const before = process.env[key];
     delete process.env[key];
     t.after(() => { if (before === undefined) delete process.env[key]; else process.env[key] = before; });
   }
-  process.env.SEED_RELATIVE_DATES = '1';
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
   let log = '';
   const stream = new Writable({ write(chunk, _enc, done) { log += chunk; done(); } });
-  const app = buildApp({ logger: { level: 'info', stream } });
+  const app = buildApp({ logger: { level: 'info', stream } }, { initialData: dataset({ relative: true }) });
   t.after(() => app.close());
   return { app, log: () => log };
 }
@@ -41,7 +40,7 @@ function forbidNetwork(t) {
   });
 }
 
-const asUser = (user) => (user ? { 'x-demo-user': user } : {});
+const asUser = (user) => (user ? { authorization: bearer(user) } : {});
 const ask = (app, url, user = 'employee-1', init = {}) => app.inject({ url, ...init, headers: { ...asUser(user), ...(init.headers ?? {}) } });
 
 async function expectOk(response, validate) {
@@ -113,7 +112,7 @@ test('#154 K3: the fake key never appears in any response body or log line, incl
   assert.ok(!log().includes(FAKE_KEY), 'key leaked into the log');
 });
 
-test('#154 K4: the demo path works without network: create complaint, suggest category, digest, dashboard', async t => {
+test('#154 K4: the main path works without network: create complaint, suggest category, digest, dashboard', async t => {
   const { app } = setup(t);
   const network = forbidNetwork(t);
 
@@ -126,7 +125,6 @@ test('#154 K4: the demo path works without network: create complaint, suggest ca
       categoryId: 'cross_department',
       description: SUGGEST_TEXT,
       proposedSolution: 'Добавить контроль сроков поставщика в форму заявки.',
-      attachments: [],
     },
   });
   assert.ok([200, 201].includes(created.statusCode), created.body);

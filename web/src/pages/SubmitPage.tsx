@@ -7,7 +7,6 @@ import { ApiError } from '../api/client';
 import { errorMessage, requireData, retryAfterOf, useCooldown, useResource } from '../features/data';
 import { Loading, LoadError } from '../features/complaint';
 import type { Complaint } from '../features/complaint';
-import { ImitationBadge } from '../features/demo';
 import { AnonymousBadge } from '../features/complaintMeta';
 import { CopyNumber, WhatNext } from '../features/complaintFollowUp';
 import { SimilarList, SuggestionNote, useSubmitAssist } from '../features/submitAssist';
@@ -32,17 +31,17 @@ function focusFirstInvalid(errors: Record<string, string>) {
 
 const describedBy = (...ids: (string | false | undefined)[]) => ids.filter(Boolean).join(' ') || undefined;
 
-/** Черновик хранится по роли (#312 A2): при смене роли форма монтируется заново со своим черновиком. */
+/** Черновик хранится отдельно для каждого пользователя (#312 A2): при смене пользователя форма монтируется заново со своим черновиком. */
 export default function SubmitPage() {
-  const { role } = useSession();
-  return <SubmitForm key={role} role={role} />;
+  const { userId } = useSession();
+  return <SubmitForm key={userId} userId={userId} />;
 }
 
-function SubmitForm({ role }: { role: string }) {
+function SubmitForm({ userId }: { userId: string }) {
   const { t, locale } = useI18n();
   const mapLabels = mapCopy[locale];
   const { api } = useSession();
-  const [draft] = useState(() => readDraft(role));
+  const [draft] = useState(() => readDraft(userId));
   const [draftRestored, setDraftRestored] = useState(Boolean(draft));
   const [mapKey, setMapKey] = useState(0);
   const load = useCallback(async () => requireData((await api.GET('/reference-data')).data), [api]);
@@ -53,7 +52,6 @@ function SubmitForm({ role }: { role: string }) {
   const [categoryId, setCategory] = useState(draft?.categoryId ?? '');
   const [description, setDescription] = useState(draft?.description ?? '');
   const [solution, setSolution] = useState(draft?.solution ?? '');
-  const [attachment, setAttachment] = useState(false);
   const dueInDays = reference.data?.categories.find(item => item.id === categoryId)?.dueInDays;
   const [anonymous, setAnonymous] = useState(draft?.anonymous ?? false);
   const [point, setPoint] = useState<LocationPoint | undefined>(draft?.location);
@@ -83,13 +81,13 @@ function SubmitForm({ role }: { role: string }) {
   useEffect(() => { if (created) resultHeading.current?.focus(); }, [created]);
   useEffect(() => {
     if (created) return;
-    writeDraft(role, { type, categoryId, description, solution, anonymous, ...(point ? { location: point } : {}) });
-  }, [role, created, type, categoryId, description, solution, anonymous, point]);
+    writeDraft(userId, { type, categoryId, description, solution, anonymous, ...(point ? { location: point } : {}) });
+  }, [userId, created, type, categoryId, description, solution, anonymous, point]);
 
   function resetDraft() {
-    clearDraft(role);
+    clearDraft(userId);
     setType('problem'); setCategory(''); setDescription(''); setSolution('');
-    setAnonymous(false); setPoint(undefined); setAttachment(false); setLocationValid(true);
+    setAnonymous(false); setPoint(undefined); setLocationValid(true);
     setErrors({}); setFailure(''); setDraftRestored(false); setMapKey(key => key + 1);
     document.getElementById('description')?.focus();
   }
@@ -110,10 +108,9 @@ function SubmitForm({ role }: { role: string }) {
         ...(anonymous ? { anonymous: true } : {}),
         ...(point ? { location: point } : {}),
         ...(solution.trim() ? { proposedSolution: solution.trim() } : {}),
-        ...(attachment ? { attachments: [{ name: 'sample-request.txt', mediaType: 'text/plain', sizeBytes: 120, isPlaceholder: true }] } : {}),
       } });
       const complaint = requireData(result.data);
-      clearDraft(role);
+      clearDraft(userId);
       setCreated(complaint);
     } catch (error) {
       const wait = retryAfterOf(error);
@@ -180,8 +177,6 @@ function SubmitForm({ role }: { role: string }) {
         </details>
         {anonymous && point && <p className="field-hint">{mapLabels.privacy}</p>}
         {errors.location && <p role="alert" className="field-error">{errors.location}</p>}
-        <label className="checkbox-label"><input type="checkbox" checked={attachment} onChange={event => setAttachment(event.target.checked)} />{t("Добавить тестовое вложение")} <ImitationBadge hint={t("не настоящий файл: сохраняются только название, тип и размер заглушки")} /></label>
-        <p className="field-hint">{t("Файл-заглушка sample-request.txt: сохраняются только название, тип и размер, содержимое не загружается.")}</p>
       </fieldset>
       {(cooldown.active || failure) && <p role="alert" className="field-error">{cooldown.active ? cooldown.message : failure}</p>}
       <button className="primary-button" disabled={busy || cooldown.active} aria-busy={busy} type="submit">{busy ? t("Отправка…") : t("Отправить обращение")}</button>

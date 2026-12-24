@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { Complaint } from '../src/features/complaint';
+import { TestApp, signInAs } from './testApp';
 
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><TestApp /></MemoryRouter>);
 const fields = () => [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('main input, main select, main textarea')];
 const required = (element: Element) => element.hasAttribute('required') || element.getAttribute('aria-required') === 'true';
 function politeText() {
@@ -52,7 +52,7 @@ function expectDescribedByAlert(field: HTMLElement) {
   expect(described.some(element => element.closest('[role="alert"]') !== null)).toBe(true);
 }
 async function asManager(user: ReturnType<typeof userEvent.setup>) {
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+  await signInAs('manager');
   await user.click(await screen.findByRole('link', { name: current.number }));
   await screen.findByRole('heading', { level: 1, name: `Обращение ${current.number}` });
   await screen.findByLabelText('Назначить ответственного');
@@ -76,7 +76,7 @@ describe('доступность форм', () => {
     await screen.findByLabelText('Подразделение');
     expectLabelled();
     current.status = 'awaiting_clarification';
-    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'employee');
+    await signInAs('employee');
     await user.click(await screen.findByRole('link', { name: current.number }));
     const reply = await screen.findByLabelText('Ваш ответ на уточнение');
     expectLabelled();
@@ -116,7 +116,7 @@ describe('доступность форм', () => {
 
   it('ошибка периода в фильтрах очереди связана с полями дат', async () => {
     const user = userEvent.setup(); open('/my');
-    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+    await signInAs('manager');
     const after = await screen.findByLabelText('Срок от');
     await user.type(after, '2026-12-10');
     await user.type(screen.getByLabelText('Срок до'), '2026-12-01');
@@ -166,8 +166,6 @@ describe('клавиатура и смысл без цвета', () => {
     await user.tab();
     expect(document.activeElement?.textContent).toMatch(/Модус Трейд/);
     await user.tab();
-    expect(document.activeElement).toBe(screen.getByLabelText('Демонстрационная роль'));
-    await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'EN · English' }));
     await user.tab(); await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'KK · Қазақша' }));
@@ -183,7 +181,7 @@ describe('клавиатура и смысл без цвета', () => {
 
   it('статус и «просрочено» переданы текстом, а не только цветом', async () => {
     const user = userEvent.setup(); open('/my');
-    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+    await signInAs('manager');
     const item = (await screen.findByRole('link', { name: current.number })).closest('li')!;
     expect(within(item).getByText('Новое')).toBeTruthy();
     expect(within(item).getByText(/Просрочено/)).toBeTruthy();

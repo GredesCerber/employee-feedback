@@ -23,30 +23,30 @@ export function parseRetryAfter(header: string | null, now = Date.now()): number
 export const tooManyRequests = (seconds: number) => `Слишком много запросов, повторите через ${seconds} с`;
 
 const AUTH_STORAGE_KEY = 'auth-session';
-/** Токен входа по паролю хранится вместе с id пользователя: при быстром выборе роли он не применяется. */
-export function readAuthSession(): { userId: string; token: string } | null {
+export interface AuthSession { token: string; user: { id: string; name: string; role: components['schemas']['Role'] } }
+const roles: readonly unknown[] = ['employee', 'manager', 'admin'];
+/** Сессия из браузера; запись старого формата или повреждённая считается отсутствующей. */
+export function readAuthSession(): AuthSession | null {
   try {
-    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
-    const value = raw ? JSON.parse(raw) as { userId?: unknown; token?: unknown } : null;
-    return value && typeof value.userId === 'string' && typeof value.token === 'string' ? { userId: value.userId, token: value.token } : null;
+    const value = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) ?? 'null') as { token?: unknown; user?: Partial<Record<'id' | 'name' | 'role', unknown>> } | null;
+    if (!value?.user || typeof value.token !== 'string' || typeof value.user.id !== 'string' || typeof value.user.name !== 'string' || !roles.includes(value.user.role)) return null;
+    return { token: value.token, user: value.user as AuthSession['user'] };
   } catch { return null; }
 }
-export function writeAuthSession(session: { userId: string; token: string } | null) {
+export function writeAuthSession(session: AuthSession | null) {
   try {
     if (session) localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session)); else localStorage.removeItem(AUTH_STORAGE_KEY);
   } catch { /* хранилище недоступно: вход действует до перезагрузки */ }
 }
 
-export function createApiClient(options: { userId: string; baseUrl?: string; fetch?: (request: Request) => Promise<Response> }) {
+export function createApiClient(options: { token?: string; baseUrl?: string; fetch?: (request: Request) => Promise<Response> } = {}) {
   const client = createClient<paths>({
     baseUrl: options.baseUrl ?? (import.meta.env.VITE_API_BASE_URL || '/api'),
     fetch: options.fetch,
   });
   client.use({
     onRequest({ request }) {
-      request.headers.set('X-Demo-User', options.userId);
-      const auth = readAuthSession();
-      if (auth && auth.userId === options.userId) request.headers.set('Authorization', `Bearer ${auth.token}`);
+      if (options.token) request.headers.set('Authorization', `Bearer ${options.token}`);
       return request;
     },
     async onResponse({ response }) {

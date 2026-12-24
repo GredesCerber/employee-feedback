@@ -3,7 +3,6 @@ import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypt
 /** Signing key: SESSION_SECRET from the environment, otherwise random per process (restart signs everybody out). */
 const secret = process.env.SESSION_SECRET?.trim() || randomBytes(32).toString('hex');
 const TOKEN_TTL_MS = 12 * 3_600_000;
-export const DEFAULT_DEMO_PASSWORD = 'demo1234';
 
 const sign = (payload: string) => createHmac('sha256', secret).update(payload).digest('base64url');
 

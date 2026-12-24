@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import App from '../src/App';
+import { TestApp, signInAs } from './testApp';
 
 // #126: поиск в очереди (debounce 300 мс, параметр q, адресная строка) и кнопка «Скачать CSV».
 const reference = { categories: [{ id: 'cross_department', name: 'Межотдельное взаимодействие', dueInDays: 7, assigneeId: 'manager-1' }], departments: [{ id: 'procurement', name: 'Закупки' }], assignees: [] };
@@ -10,7 +10,7 @@ const item = (number: string) => ({
   id: `id-${number}`, number, type: 'problem', categoryId: 'cross_department', departmentId: 'procurement', description: `Обращение ${number}`,
   status: 'in_review', overdue: false, dueAt: '2026-11-08T09:00:00Z', createdAt: '2026-11-01T09:00:00Z', updatedAt: '2026-11-01T09:00:00Z',
   author: { id: 'employee-1', name: 'Сотрудник', role: 'employee', departmentId: 'procurement' }, assignee: null,
-  routing: { queue: 'unassigned', reason: 'no_rule' }, nextAction: '', comments: [], history: [], attachments: [], decision: null, proposedSolution: null, firstResponseAt: null,
+  routing: { queue: 'unassigned', reason: 'no_rule' }, nextAction: '', comments: [], history: [], decision: null, proposedSolution: null, firstResponseAt: null,
 });
 let requests: URL[];
 
@@ -42,8 +42,8 @@ const urlParams = () => new URLSearchParams(screen.getByTestId('location').textC
 
 async function openQueue(entry = '/queue') {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={[entry]}><App /><LocationProbe /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+  render(<MemoryRouter initialEntries={[entry]}><TestApp /><LocationProbe /></MemoryRouter>);
+  await signInAs('manager');
   await screen.findByRole('heading', { name: 'Очередь обращений', level: 1 });
   await screen.findByLabelText('Поиск по номеру или тексту');
   await waitFor(() => expect(listRequests().length).toBeGreaterThan(0));
@@ -53,7 +53,7 @@ async function openQueue(entry = '/queue') {
 describe('queue search', () => {
   it.each([
     '/queue?status=rejected',
-    '/queue?status=rejected&q=нетТакого&departmentId=procurement&categoryId=cross_department&queue=unassigned&overdue=1&hideSimulated=1&dueAfter=2026-11-01&dueBefore=2026-11-20',
+    '/queue?status=rejected&q=нетТакого&departmentId=procurement&categoryId=cross_department&queue=unassigned&overdue=1&dueAfter=2026-11-01&dueBefore=2026-11-20',
   ])('#264 resets every condition from the empty queue without opening filters: %s', async entry => {
     const user = await openQueue(entry);
     const reset = await screen.findByRole('button', { name: 'Сбросить фильтры' });
@@ -65,7 +65,6 @@ describe('queue search', () => {
     expect(urlParams().toString()).toBe('');
     expect((screen.getByLabelText('Поиск по номеру или тексту') as HTMLInputElement).value).toBe('');
     expect((screen.getByLabelText('Статус') as HTMLSelectElement).value).toBe('');
-    expect((screen.getByLabelText('Скрыть имитацию') as HTMLInputElement).checked).toBe(false);
     const params = listRequests().at(-1)!.searchParams;
     expect(params.get('offset')).toBe('0');
     expect([...params.keys()].sort()).toEqual(['limit', 'offset']);
@@ -144,8 +143,8 @@ describe('queue CSV export', () => {
   });
 
   it('has no CSV button for the employee role', async () => {
-    render(<MemoryRouter initialEntries={['/my']}><App /></MemoryRouter>);
-    expect(await screen.findByLabelText('Демонстрационная роль')).toBeTruthy();
+    render(<MemoryRouter initialEntries={['/my']}><TestApp /></MemoryRouter>);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Мои обращения' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Скачать CSV' })).toBeNull();
   });
 });

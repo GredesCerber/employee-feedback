@@ -3,10 +3,10 @@ import test from 'node:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildApp } from '../dist/app.js';
+import { buildApp, bearer } from '../../tests/fixtures/api.mjs';
 import { ComplaintStore } from '../dist/store.js';
 
-const call = (app, method, url, user, payload) => app.inject({ method, url, headers: { 'x-demo-user': user }, ...(payload ? { payload } : {}) });
+const call = (app, method, url, user, payload) => app.inject({ method, url, headers: { authorization: bearer(user) }, ...(payload ? { payload } : {}) });
 
 test('люди и правила маршрутизации, заведённые администратором, переживают перезапуск (файл)', async t => {
   const file = join(mkdtempSync(join(tmpdir(), 'directory-')), 'data.json');
@@ -34,7 +34,7 @@ test('каталог людей пишется в базу и читается �
   const saved = [];
   let stored = null;
   const database = {
-    async load() { return []; }, async save() {}, async replaceAll() {}, async close() {},
+    async load() { return []; }, async save() {}, async close() {},
     async loadDirectory() { return stored; },
     async saveDirectory(snapshot) { saved.push(snapshot); stored = snapshot; },
   };
@@ -46,7 +46,4 @@ test('каталог людей пишется в базу и читается �
   const restarted = new ComplaintStore(undefined, database);
   await restarted.hydrate();
   assert.ok(restarted.users.some(item => item.id === user.id), 'после перезапуска человек на месте');
-  await store.reset();
-  await store.flush();
-  assert.equal(stored, null, 'сброс демо удаляет сохранённые правки каталога');
 });

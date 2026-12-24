@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import App from '../src/App';
 import { catalog } from '../src/i18n';
 import { chooseLanguage } from './language';
+import { TestApp, signInAs } from './testApp';
 
 const reference = { categories: [{ id: 'cross_department', name: 'Межотдельное взаимодействие', dueInDays: 7, assigneeId: 'manager-1' }], departments: [{ id: 'procurement', name: 'Закупки' }], assignees: [] };
 const statuses = ['new', 'in_review', 'in_progress', 'awaiting_clarification', 'closed'];
@@ -12,7 +12,7 @@ const records = Array.from({ length: 31 }, (_, n) => ({
   id: 'id-' + n, number: 'A-' + String(n).padStart(3, '0'), type: 'problem', categoryId: 'cross_department', departmentId: 'procurement', description: 'Обращение ' + n,
   status: statuses[n % statuses.length], overdue: false, dueAt: '2026-11-08T09:00:00Z', createdAt: '2026-11-01T09:00:00Z', updatedAt: '2026-11-01T09:00:00Z',
   author: { id: 'employee-1', name: 'Сотрудник', role: 'employee', departmentId: 'procurement' }, assignee: null,
-  routing: { queue: 'unassigned', reason: 'no_rule' }, nextAction: '', comments: [], history: [], attachments: [], decision: null, proposedSolution: null, firstResponseAt: null,
+  routing: { queue: 'unassigned', reason: 'no_rule' }, nextAction: '', comments: [], history: [], decision: null, proposedSolution: null, firstResponseAt: null,
 }));
 const openRecords = records.filter(item => item.status !== 'closed');
 const trends = { generatedAt: '2026-11-10T10:00:00Z', byDay: [], byWeek: [], byCategory: [], byDepartment: [], topThemes: [], overdue: [],
@@ -41,8 +41,8 @@ const params = () => new URLSearchParams(screen.getByTestId('location').textCont
 const lists = () => requests.filter(url => url.pathname === '/complaints' && url.searchParams.get('limit') === '20');
 async function open(entry: string, role: 'manager' | 'admin' = 'manager') {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={[entry]}><App /><Location /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), role);
+  render(<MemoryRouter initialEntries={[entry]}><TestApp /><Location /></MemoryRouter>);
+  await signInAs(role);
   return user;
 }
 

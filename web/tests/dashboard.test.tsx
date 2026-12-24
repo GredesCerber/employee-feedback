@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { components } from '../src/api/client';
+import { TestApp, signInAs } from './testApp';
 
 // #152: дашборд руководителя — плитки, линия по дням, столбики по категориям и подразделениям, просроченные.
 type Trends = components['schemas']['AnalyticsTrends'];
@@ -65,8 +65,8 @@ const menu = () => within(screen.getByRole('navigation', { name: 'Основно
 
 async function openDashboard(role: 'manager' | 'admin' = 'manager') {
   const user = userEvent.setup();
-  render(<MemoryRouter><App /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), role);
+  render(<MemoryRouter><TestApp /></MemoryRouter>);
+  await signInAs(role);
   await user.click(menu().getByRole('link', { name: 'Дашборд' }));
   await screen.findByRole('heading', { name: 'Дашборд', level: 1 });
   return user;
@@ -162,15 +162,14 @@ describe('#152 manager dashboard', () => {
   });
 
   it('is available to admin too, but not to employee', async () => {
-    const user = userEvent.setup();
-    render(<MemoryRouter><App /></MemoryRouter>);
+    render(<MemoryRouter><TestApp /></MemoryRouter>);
     expect(menu().queryByRole('link', { name: 'Дашборд' })).toBeNull();
-    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'admin');
+    await signInAs('admin');
     expect(menu().getByRole('link', { name: 'Дашборд' })).toBeTruthy();
   });
 
   it('does not open the dashboard through a direct employee URL', () => {
-    render(<MemoryRouter initialEntries={['/dashboard']}><App /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/dashboard']}><TestApp /></MemoryRouter>);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Мои обращения');
   });
 

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildApp } from '../dist/app.js';
+import { buildApp, bearer } from '../../tests/fixtures/api.mjs';
 
 const request = (app, method, url, user, payload) => app.inject({
-  method, url, headers: { 'x-demo-user': user },
+  method, url, headers: { authorization: bearer(user) },
   ...(payload === undefined ? {} : { payload }),
 });
 
@@ -11,7 +11,7 @@ test('#123 status, assignment and undo redact the anonymous author without chang
   const app = buildApp();
   t.after(() => app.close());
   const created = await request(app, 'POST', '/complaints', 'employee-1', {
-    type: 'problem', categoryId: 'no_rule_demo', anonymous: true,
+    type: 'problem', categoryId: 'no_rule', anonymous: true,
     description: 'Нужно улучшить освещение склада.',
   });
   assert.equal(created.statusCode, 201, created.body);

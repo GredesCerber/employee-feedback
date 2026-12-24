@@ -3,30 +3,28 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSession } from '../app/session';
 import type { components } from '../api/client';
-import { ImitationBadge } from './demo';
 import { LoadError } from './complaint';
 import { retryAfterOf } from './data';
 
 type Notification = components['schemas']['Notification'];
 
 export const POLL_INTERVAL_MS = 30_000;
-export const IMITATION_NOTE = 'Имитация: в промышленной версии email / Битрикс24';
-const IMITATION_HINT = 'в промышленной версии email / Битрикс24';
-const storageKey = (role: string) => `notifications:lastSeen:${role}`;
+export const NOTIFICATIONS_NOTE = 'Уведомления приходят только внутри приложения.';
+const storageKey = (userId: string) => `notifications:lastSeen:${userId}`;
 
-function readLastSeen(role: string): string | null {
-  try { return localStorage.getItem(storageKey(role)); } catch { return null; }
+function readLastSeen(userId: string): string | null {
+  try { return localStorage.getItem(storageKey(userId)); } catch { return null; }
 }
-function writeLastSeen(role: string, value: string) {
-  try { localStorage.setItem(storageKey(role), value); } catch { /* хранилище недоступно: метка живёт до перезагрузки */ }
+function writeLastSeen(userId: string, value: string) {
+  try { localStorage.setItem(storageKey(userId), value); } catch { /* хранилище недоступно: метка живёт до перезагрузки */ }
 }
 const time = (value: string | null) => { const parsed = value ? Date.parse(value) : NaN; return Number.isNaN(parsed) ? -Infinity : parsed; };
 
 /** Лента событий: первый запрос целиком, далее раз в 30 с с `since` = метка lastSeen; события склеиваются по id. */
-function useNotifications(role: string) {
-  const { api } = useSession();
+function useNotifications() {
+  const { api, userId } = useSession();
   const [items, setItems] = useState<Notification[]>([]);
-  const [lastSeen, setLastSeenState] = useState<string | null>(() => readLastSeen(role));
+  const [lastSeen, setLastSeenState] = useState<string | null>(() => readLastSeen(userId));
   const lastSeenRef = useRef(lastSeen);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ attempt: number; retryAfter?: number }>();
@@ -71,9 +69,9 @@ function useNotifications(role: string) {
     if (newest && newest !== lastSeenRef.current) {
       lastSeenRef.current = newest;
       setLastSeenState(newest);
-      writeLastSeen(role, newest);
+      writeLastSeen(userId, newest);
     }
-  }, [items, role]);
+  }, [items, userId]);
 
   const unread = items.filter(entry => time(entry.createdAt) > time(lastSeen)).length;
   return { items, unread, markSeen, loading, error, reload: load };
@@ -84,10 +82,10 @@ function formatTime(value: string, locale: Locale) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(localeNames[locale], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-/** Колокольчик уведомлений (R8): имитация ленты событий внутри приложения. */
-export function NotificationBell({ role }: { role: string }) {
+/** Колокольчик уведомлений (R8): лента событий внутри приложения. */
+export function NotificationBell() {
   const { t, locale } = useI18n();
-  const { items, unread, markSeen, loading, error, reload } = useNotifications(role);
+  const { items, unread, markSeen, loading, error, reload } = useNotifications();
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -105,7 +103,7 @@ export function NotificationBell({ role }: { role: string }) {
       {unread > 0 && <span className="notification-count" aria-hidden="true">{unread}</span>}
     </button>
     {open && <section id={panelId} className="notification-panel" role="region" aria-label={t("Уведомления")}>
-      <h2 className="notification-title">{t("Уведомления")} <ImitationBadge hint={IMITATION_HINT} /></h2>
+      <h2 className="notification-title">{t("Уведомления")}</h2>
       {loading && <p className="muted" role="status">{t("Обновление уведомлений…")}</p>}
       {!loading && error && <LoadError key={error.attempt}
         message={t("Не удалось обновить уведомления. Повторяем автоматически каждые 30 секунд.")}
@@ -113,10 +111,10 @@ export function NotificationBell({ role }: { role: string }) {
       {items.length === 0
         ? !loading && !error && <p className="muted notification-empty">{t("Новых уведомлений нет")}</p>
         : <ul className="notification-list">{items.map(entry => <li key={entry.id}>
-          <Link to={entry.href} onClick={() => close()}>{notificationText(locale, entry.message)}</Link>{entry.simulated && <> <ImitationBadge hint={t("создано демо-симулятором")} /></>}
+          <Link to={entry.href} onClick={() => close()}>{notificationText(locale, entry.message)}</Link>
           <small className="muted">{entry.kind === 'overdue' && <><span className="notification-kind-overdue">{t("Просрочено")}</span> · </>}{entry.complaintNumber} · {formatTime(entry.createdAt, locale)}</small>
         </li>)}</ul>}
-      <p className="notification-note">{t(IMITATION_NOTE)}</p>
+      <p className="notification-note">{t(NOTIFICATIONS_NOTE)}</p>
     </section>}
   </div>;
 }

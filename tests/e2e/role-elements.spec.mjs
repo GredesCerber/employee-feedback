@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { startAs, switchRole } from './session.mjs';
 
-// Условный вход (#288): каждый переход в тесте начинается сотрудником, как раньше; экран входа проверяет login.spec.mjs.
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem('demo-session', 'employee-1')); });
+// Каждый переход начинается сотрудником; экран входа проверяет login.spec.mjs.
+test.beforeEach(({ page }) => startAs(page, 'employee'));
 
-// Роль живёт в памяти SPA: выбираем её после первого перехода и далее используем меню.
 const matrix = [
   { role: 'employee', links: [ ['Мои обращения', '/my'], ['Новое обращение', '/submit'] ] },
   { role: 'manager', links: [ ['Очередь обращений', '/queue'], ['Дашборд', '/dashboard'] ] },
@@ -13,7 +13,7 @@ const matrix = [
 
 async function openAs(page, role) {
   await page.goto('/');
-  await page.getByLabel('Демонстрационная роль').selectOption(role);
+  if (role !== 'employee') await switchRole(page, role);
 }
 
 for (const { role, links } of matrix) {
@@ -53,15 +53,15 @@ test('employee ↔ manager: открытая карточка сохраняет
   const employeeUrl = new URL(page.url());
   const id = employeeUrl.pathname.slice('/my/'.length);
   expect(id, 'идентификатор карточки в адресе').toBeTruthy();
-  await page.getByLabel('Демонстрационная роль').selectOption('manager');
+  await switchRole(page, 'manager');
   await expect(page, 'руководителю открыта та же карточка').toHaveURL(new RegExp(`/queue/${id}$`));
   await expect(page.getByRole('heading', { level: 1, name: `Обращение ${number}` })).toBeVisible();
-  await page.getByLabel('Демонстрационная роль').selectOption('employee');
+  await switchRole(page, 'employee');
   await expect(page, 'сотруднику возвращена та же карточка').toHaveURL(new RegExp(`/my/${id}$`));
   await expect(page.getByRole('heading', { level: 1, name: `Обращение ${number}` })).toBeVisible();
 });
 
-test('admin: обновление сводки и отмена сброса работают без изменения данных', async ({ page }) => {
+test('admin: обновление сводки работает, недоступных ссылок нет', async ({ page }) => {
   await openAs(page, 'admin');
   await expect(page.getByRole('heading', { level: 1, name: 'Сводка' })).toBeVisible();
   const refresh = page.getByRole('button', { name: 'Обновить сводку' });
@@ -72,10 +72,4 @@ test('admin: обновление сводки и отмена сброса ра
   await expect(refresh).toBeVisible();
   await expect(page.getByRole('main').locator('a[href^="/queue"]'), 'администратору не должны предлагаться недоступные ссылки очереди (#282)').toHaveCount(0);
   await expect(page.getByRole('main').getByText('Очередь доступна руководителю', { exact: true }).first(), 'сводка объясняет, кому доступна очередь (#282)').toBeVisible();
-  await page.getByRole('button', { name: 'Сбросить демо' }).click();
-  const confirmation = page.getByRole('group', { name: 'Подтверждение сброса демо' });
-  await expect(confirmation.getByRole('button', { name: 'Подтвердить сброс' })).toBeVisible();
-  await confirmation.getByRole('button', { name: 'Отмена' }).click();
-  await expect(confirmation).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Сбросить демо' })).toBeVisible();
 });

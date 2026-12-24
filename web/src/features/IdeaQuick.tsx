@@ -16,7 +16,7 @@ import './ideaQuick.css';
  */
 export function IdeaQuick({ onCreated }: { onCreated?: (item: Complaint) => void }) {
   const { t, locale } = useI18n();
-  const { api, role } = useSession();
+  const { api, userId } = useSession();
   const navigate = useNavigate();
   const load = useCallback(async () => requireData((await api.GET('/reference-data')).data), [api]);
   const reference = useResource(load);
@@ -52,7 +52,7 @@ export function IdeaQuick({ onCreated }: { onCreated?: (item: Complaint) => void
   }
 
   function openFullForm() {
-    writeDraft(role, { type: 'suggestion', categoryId, description: text, solution: '', anonymous: false });
+    writeDraft(userId, { type: 'suggestion', categoryId, description: text, solution: '', anonymous: false });
     navigate('/submit');
   }
 

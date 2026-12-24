@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SessionProvider } from '../src/app/session';
+import { roleSession } from './testApp';
 import MyComplaintsPage from '../src/pages/MyComplaintsPage';
 import ComplaintPage from '../src/pages/ComplaintPage';
 import {
@@ -32,7 +33,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); sessionS
 function complaint(id: string) {
   return {
     id, number: 'A-001', type: 'problem', categoryId: 'c', departmentId: 'd', description: 'Текст, который не должен сохраняться',
-    proposedSolution: null, priority: 'medium', attachments: [], status: 'new', assignee: null,
+    proposedSolution: null, priority: 'medium', status: 'new', assignee: null,
     routing: { queue: 'unassigned', reason: 'no_rule' }, createdAt: '2026-11-10T10:00:00Z', updatedAt: '2026-11-10T10:00:00Z',
     dueAt: '2026-11-20T10:00:00Z', firstResponseAt: null, closedAt: null, overdue: false, comments: [], history: [],
     decision: null, nextAction: 'Ожидается назначение.', author: { id: 'employee-1', name: 'Сотрудник', role: 'employee', departmentId: 'd' },
@@ -40,25 +41,25 @@ function complaint(id: string) {
 }
 
 describe('UX-04 storage of the last opened complaint', () => {
-  it('remembers only the id for the same user and role', () => {
-    rememberLastComplaint('employee', 'c-1');
-    expect(readLastComplaint('employee')).toBe('c-1');
-    expect(readLastComplaint('manager')).toBeNull();
+  it('remembers only the id for the same user', () => {
+    rememberLastComplaint('employee-1', 'c-1');
+    expect(readLastComplaint('employee-1')).toBe('c-1');
+    expect(readLastComplaint('manager-1')).toBeNull();
     expect(localStorage.getItem(LAST_COMPLAINT_KEY)).not.toContain('Текст');
   });
 
   it('keeps employee and manager pointers apart', () => {
-    rememberLastComplaint('employee', 'c-1');
-    rememberLastComplaint('manager', 'c-2');
-    expect(readLastComplaint('employee')).toBe('c-1');
-    expect(readLastComplaint('manager')).toBe('c-2');
+    rememberLastComplaint('employee-1', 'c-1');
+    rememberLastComplaint('manager-1', 'c-2');
+    expect(readLastComplaint('employee-1')).toBe('c-1');
+    expect(readLastComplaint('manager-1')).toBe('c-2');
   });
 
   it('a corrupted JSON value is treated as empty and does not throw', () => {
     localStorage.setItem(LAST_COMPLAINT_KEY, '{not json');
-    expect(readLastComplaint('employee')).toBeNull();
-    expect(() => rememberLastComplaint('employee', 'c-3')).not.toThrow();
-    expect(readLastComplaint('employee')).toBe('c-3');
+    expect(readLastComplaint('employee-1')).toBeNull();
+    expect(() => rememberLastComplaint('employee-1', 'c-3')).not.toThrow();
+    expect(readLastComplaint('employee-1')).toBe('c-3');
   });
 
   it('works from session memory when localStorage throws', () => {
@@ -67,17 +68,17 @@ describe('UX-04 storage of the last opened complaint', () => {
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); }),
     ];
     try {
-      expect(() => rememberLastComplaint('employee', 'c-9')).not.toThrow();
-      expect(readLastComplaint('employee')).toBe('c-9');
+      expect(() => rememberLastComplaint('employee-1', 'c-9')).not.toThrow();
+      expect(readLastComplaint('employee-1')).toBe('c-9');
     } finally { spies.forEach(spy => spy.mockRestore()); }
   });
 
   it('forget with an id clears only a matching pointer', () => {
-    rememberLastComplaint('employee', 'c-1');
-    forgetLastComplaint('employee', 'other');
-    expect(readLastComplaint('employee')).toBe('c-1');
-    forgetLastComplaint('employee', 'c-1');
-    expect(readLastComplaint('employee')).toBeNull();
+    rememberLastComplaint('employee-1', 'c-1');
+    forgetLastComplaint('employee-1', 'other');
+    expect(readLastComplaint('employee-1')).toBe('c-1');
+    forgetLastComplaint('employee-1', 'c-1');
+    expect(readLastComplaint('employee-1')).toBeNull();
   });
 
   it('builds the card path for the role', () => {
@@ -88,28 +89,28 @@ describe('UX-04 storage of the last opened complaint', () => {
 
 describe('UX-04 list and card integration', () => {
   it('shows the return link on the list only when a pointer exists', async () => {
-    const { unmount } = render(<MemoryRouter><SessionProvider><MyComplaintsPage /></SessionProvider></MemoryRouter>);
+    const { unmount } = render(<MemoryRouter><SessionProvider session={roleSession('employee')} onLogout={() => undefined}><MyComplaintsPage /></SessionProvider></MemoryRouter>);
     await waitFor(() => expect(screen.getByText('У вас пока нет обращений.')).toBeTruthy());
     expect(screen.queryByRole('link', { name: 'Вернуться к последнему обращению' })).toBeNull();
     unmount();
 
-    rememberLastComplaint('employee', 'c-1');
-    render(<MemoryRouter><SessionProvider><MyComplaintsPage /></SessionProvider></MemoryRouter>);
+    rememberLastComplaint('employee-1', 'c-1');
+    render(<MemoryRouter><SessionProvider session={roleSession('employee')} onLogout={() => undefined}><MyComplaintsPage /></SessionProvider></MemoryRouter>);
     const link = await screen.findByRole('link', { name: 'Вернуться к последнему обращению' });
     expect(link.getAttribute('href')).toBe('/my/c-1');
   });
 
   it('remembers a complaint after its card loads successfully', async () => {
-    render(<MemoryRouter initialEntries={['/my/c-1']}><SessionProvider><Routes><Route path="/my/:complaintId" element={<ComplaintPage />} /></Routes></SessionProvider></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/my/c-1']}><SessionProvider session={roleSession('employee')} onLogout={() => undefined}><Routes><Route path="/my/:complaintId" element={<ComplaintPage />} /></Routes></SessionProvider></MemoryRouter>);
     await screen.findByRole('heading', { name: 'Обращение A-001' });
-    expect(readLastComplaint('employee')).toBe('c-1');
+    expect(readLastComplaint('employee-1')).toBe('c-1');
   });
 
   it('clears the pointer when the card answers 404, and keeps it on another complaint', async () => {
-    rememberLastComplaint('employee', 'c-1');
+    rememberLastComplaint('employee-1', 'c-1');
     complaintStatus = 404;
-    render(<MemoryRouter initialEntries={['/my/c-1']}><SessionProvider><Routes><Route path="/my/:complaintId" element={<ComplaintPage />} /></Routes></SessionProvider></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/my/c-1']}><SessionProvider session={roleSession('employee')} onLogout={() => undefined}><Routes><Route path="/my/:complaintId" element={<ComplaintPage />} /></Routes></SessionProvider></MemoryRouter>);
     await screen.findByText('Обращение недоступно');
-    expect(readLastComplaint('employee')).toBeNull();
+    expect(readLastComplaint('employee-1')).toBeNull();
   });
 });

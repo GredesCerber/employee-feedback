@@ -63,7 +63,7 @@ function AdvicePanel({ complaintId }: { complaintId: string }) {
       {error && <p role="alert">{cooldown.active ? cooldown.message : t("Подсказка сейчас недоступна. Попробуйте ещё раз.")}</p>}
       {advice && !busy && <>
         <div className="ai-advice-head">
-          <span className="imitation-badge" title={advice.source === 'llm'
+          <span className="source-badge" title={advice.source === 'llm'
             ? t("Варианты предложила модель по переписке, статусам и истории. Решение принимаете вы.")
             : t("Типовые варианты по роли и статусу: ключ не настроен, модель недоступна или обращение анонимное.")}>
             {advice.source === 'llm' ? t("ИИ") : t("Правила (без ИИ)")}

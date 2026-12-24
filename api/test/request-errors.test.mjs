@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildApp } from '../dist/app.js';
+import { buildApp, bearer } from '../../tests/fixtures/api.mjs';
 
 test('malformed JSON, unsupported media and oversized body return safe contract errors', async t => {
   const app = buildApp({ bodyLimit: 100 });
@@ -12,7 +12,7 @@ test('malformed JSON, unsupported media and oversized body return safe contract 
     [JSON.stringify({ description: 'x'.repeat(200) }), 'application/json', 413, 'PAYLOAD_TOO_LARGE'],
   ]) {
     const response = await app.inject({ method: 'POST', url: '/complaints', payload,
-      headers: { 'content-type': contentType, 'x-demo-user': 'employee-1' } });
+      headers: { 'content-type': contentType, authorization: bearer('employee-1') } });
     assert.equal(response.statusCode, status);
     assert.equal(response.json().code, code);
     assert.deepEqual(Object.keys(response.json()).sort(), ['code', 'message', 'requestId']);

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
 const Ajv = requireApi('ajv/dist/2020.js').default;
@@ -17,7 +17,7 @@ const responseSchema = path => contract.paths[path].get.responses['200'].content
 async function get(t, path) {
   const app = buildApp();
   t.after(() => app.close());
-  const response = await app.inject({ url: path, headers: { 'x-demo-user': 'manager-1' } });
+  const response = await app.inject({ url: path, headers: { authorization: bearer('manager-1') } });
   assert.equal(response.statusCode, 200, response.body);
   const body = response.json();
   const validate = ajv.compile({ $ref: `contract${responseSchema(path)}` });

@@ -1,13 +1,10 @@
 import type { Role } from '../app/session';
-import { demoUsers } from '../app/session';
 
-/** Ключ localStorage: JSON-объект «роль:пользователь» → id обращения. Хранится только id. */
-export const LAST_COMPLAINT_KEY = 'employee-feedback.last-complaint.v1';
+/** Ключ localStorage: JSON-объект «id пользователя» → id обращения. Хранится только id. */
+export const LAST_COMPLAINT_KEY = 'employee-feedback.last-complaint.v2';
 
 // Запасная память на сессию: нужна только когда localStorage недоступен или не принимает запись.
 const memory = new Map<string, string>();
-
-const slot = (role: Role) => `${role}:${demoUsers[role]}`;
 
 /** null — хранилище недоступно; {} — доступно, но пусто или испорчено. */
 function readMap(): Record<string, string> | null {
@@ -36,38 +33,35 @@ function writeMap(value: Record<string, string>): boolean {
   }
 }
 
-/** id последнего успешно открытого обращения для этой роли или null. */
-export function readLastComplaint(role: Role): string | null {
-  const key = slot(role);
+/** id последнего успешно открытого обращения этого пользователя или null. */
+export function readLastComplaint(userId: string): string | null {
   const map = readMap();
-  if (map === null) return memory.get(key) ?? null;
-  return map[key] ?? null;
+  if (map === null) return memory.get(userId) ?? null;
+  return map[userId] ?? null;
 }
 
 /** Запомнить обращение, которое успешно загрузилось. */
-export function rememberLastComplaint(role: Role, complaintId: string): void {
-  const key = slot(role);
+export function rememberLastComplaint(userId: string, complaintId: string): void {
   const map = readMap();
-  if (map !== null && writeMap({ ...map, [key]: complaintId })) {
-    memory.delete(key);
+  if (map !== null && writeMap({ ...map, [userId]: complaintId })) {
+    memory.delete(userId);
     return;
   }
-  memory.set(key, complaintId);
+  memory.set(userId, complaintId);
 }
 
 /**
  * Забыть указатель. Если передан complaintId, стирается только совпадающий указатель,
  * чтобы сетевой сбой или чужой id не стирали последнее обращение.
  */
-export function forgetLastComplaint(role: Role, complaintId?: string): void {
-  const key = slot(role);
-  const current = readLastComplaint(role);
+export function forgetLastComplaint(userId: string, complaintId?: string): void {
+  const current = readLastComplaint(userId);
   if (complaintId !== undefined && current !== complaintId) return;
-  memory.delete(key);
+  memory.delete(userId);
   const map = readMap();
-  if (map !== null && key in map) {
+  if (map !== null && userId in map) {
     const next = { ...map };
-    delete next[key];
+    delete next[userId];
     writeMap(next);
   }
 }

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
+import { TestApp } from './testApp';
 
 // #312: единые состояния кнопок, подсветка текущего раздела, анимации только без prefers-reduced-motion.
 const srcDir = join(__dirname, '..', 'src');
@@ -35,9 +35,8 @@ describe('#312 interaction polish: motion', () => {
     expect(outside).not.toMatch(/\banimation:|\btransition:|\btransform:/);
   });
 
-  it('keeps demo hints and removes the separate animation switch', () => {
-    render(<MemoryRouter initialEntries={['/my']}><App /></MemoryRouter>);
-    expect(screen.getByRole('checkbox', { name: 'Подсказки демо' })).toBeTruthy();
+  it('has no separate animation switch', () => {
+    render(<MemoryRouter initialEntries={['/my']}><TestApp /></MemoryRouter>);
     expect(screen.queryByRole('checkbox', { name: 'Анимации' })).toBeNull();
   });
 
@@ -77,7 +76,7 @@ describe('#312 interaction polish: navigation', () => {
 
   it('marks only the current section with aria-current="page"', async () => {
     const user = userEvent.setup();
-    render(<MemoryRouter initialEntries={['/my']}><App /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/my']}><TestApp /></MemoryRouter>);
     expect(menu().getByRole('link', { name: 'Мои обращения' }).getAttribute('aria-current')).toBe('page');
     expect(menu().getByRole('link', { name: 'Новое обращение' }).getAttribute('aria-current')).toBeNull();
     await user.click(menu().getByRole('link', { name: 'Новое обращение' }));
@@ -85,9 +84,4 @@ describe('#312 interaction polish: navigation', () => {
     expect(menu().getByRole('link', { name: 'Мои обращения' }).getAttribute('aria-current')).toBeNull();
   });
 
-  it('uses the danger style for the destructive demo reset only', () => {
-    const summaryPage = readFileSync(join(srcDir, 'pages/SummaryPage.tsx'), 'utf8');
-    expect(summaryPage.match(/className="danger-button"/g)).toHaveLength(2);
-    expect(summaryPage).toMatch(/className="danger-button"[^\n]{0,80}\{t\("Сбросить демо"\)\}/);
-  });
 });

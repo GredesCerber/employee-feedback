@@ -44,7 +44,7 @@ test('R1-R7: OpenAPI 3.1 has resolvable references, unique operations and respon
   }
 });
 
-test('R1-R4: create, detail, comments, status, assignment and decision cover the demo', () => {
+test('R1-R4: create, detail, comments, status, assignment and decision cover the main flow', () => {
   const api = read();
   for (const [path, method] of [
     ['/complaints', 'post'], ['/complaints/{complaintId}', 'get'],
@@ -57,7 +57,6 @@ test('R1-R4: create, detail, comments, status, assignment and decision cover the
   const schemas = api.components.schemas;
   for (const field of ['type', 'categoryId', 'description']) assert.ok(schemas.CreateComplaint.required.includes(field));
   assert.ok(schemas.CreateComplaint.properties.proposedSolution);
-  assert.ok(schemas.CreateComplaint.properties.attachments);
   for (const field of ['number', 'status', 'assignee', 'routing', 'dueAt', 'history', 'comments', 'decision', 'nextAction']) {
     assert.ok(schemas.Complaint.required.includes(field), field);
   }
@@ -70,7 +69,7 @@ test('R1-R4: create, detail, comments, status, assignment and decision cover the
   assert.deepEqual(api['x-status-transitions'].rejected, []);
 });
 
-test('R6-R7: list filters and summary metrics support demo steps five and six', () => {
+test('R6-R7: list filters and summary metrics support the manager queue and the summary', () => {
   const api = read();
   const parameters = api.paths['/complaints'].get.parameters.map(p => p.name);
   for (const field of ['departmentId', 'categoryId', 'status', 'dueBefore', 'dueAfter', 'overdue', 'queue', 'q', 'limit', 'offset']) {
@@ -84,16 +83,14 @@ test('R6-R7: list filters and summary metrics support demo steps five and six', 
   }
 });
 
-test('R5 and demo coverage: all six steps, role permissions and structured errors are explicit', () => {
+test('R5: role permissions and structured errors are explicit', () => {
   const api = read();
-  const covered = new Set();
   for (const op of operations(api)) {
-    for (const step of op['x-demo-steps']) covered.add(step);
     assert.ok(op['x-roles'].length && op['x-roles'].every(role => ['employee', 'manager', 'admin'].includes(role)));
     assert.ok(op.description.length > 30, `access semantics: ${op.operationId}`);
     const publicHealth = ['getHealth', 'getHealthReady'].includes(op.operationId);
-    // Login screen has no identity yet: the list of selectable accounts is public (#375).
-    if (['listDemoAccounts', 'login'].includes(op.operationId)) {
+    // Signing in is the only operation besides health that needs no session (#375).
+    if (op.operationId === 'login') {
       assert.deepEqual(op.security, []);
       continue;
     }
@@ -109,7 +106,21 @@ test('R5 and demo coverage: all six steps, role permissions and structured error
       assert.equal(resolved.content['application/json'].schema.$ref, '#/components/schemas/Error');
     }
   }
-  assert.deepEqual([...covered].sort(), [1, 2, 3, 4, 5, 6]);
   assert.deepEqual(api.paths['/summary'].get['x-roles'], ['admin']);
   assert.deepEqual(api.components.schemas.Error.required, ['code', 'message']);
+});
+
+test('the contract describes password sessions only, without demo operations or simulator fields', () => {
+  const api = read();
+  assert.deepEqual(Object.keys(api.components.securitySchemes), ['bearerAuth']);
+  assert.deepEqual(Object.keys(api.paths).filter(path => path.startsWith('/demo')), []);
+  const properties = [];
+  (function walk(value) {
+    if (!value || typeof value !== 'object') return;
+    if (value.properties) properties.push(...Object.keys(value.properties));
+    Object.values(value).forEach(walk);
+  })(api);
+  for (const name of ['simulated', 'attachments', 'disclaimer']) assert.ok(!properties.includes(name), name);
+  assert.ok(!operations(api).some(op => (op.parameters ?? []).some(p => p.name === 'simulated' || /demo/i.test(p.name ?? ''))));
+  assert.doesNotMatch(JSON.stringify(api), /DemoIdentity|X-Demo-/i);
 });

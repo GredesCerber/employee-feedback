@@ -13,7 +13,6 @@ const expected = [
   ['/complaints/similar', 'get', 'findSimilarComplaints', ['employee', 'manager', 'admin']],
   ['/complaints/suggest-category', 'get', 'suggestCategory', ['employee', 'manager', 'admin']],
   ['/complaints/export', 'get', 'exportComplaints', ['manager', 'admin']],
-  ['/demo/reset', 'post', 'resetDemo', ['admin']],
 ];
 
 test('#89 контрактная стадия не выводит существующие операции из матрицы и fuzz', () => {
@@ -23,7 +22,7 @@ test('#89 контрактная стадия не выводит существ
     assert.ok(operation, name);
     assert.equal(operation['x-implementation-issue'], undefined, `${name}: реализованную операцию нельзя объявлять будущей`);
   }
-  const delivery = { undoLastAction: 117, listNotifications: 120, findSimilarComplaints: 121, suggestCategory: 121, exportComplaints: 119, resetDemo: 122 };
+  const delivery = { undoLastAction: 117, listNotifications: 120, findSimilarComplaints: 121, suggestCategory: 121, exportComplaints: 119 };
   for (const [name, issue] of Object.entries(delivery)) {
     const marker = operations.find((op) => op.operationId === name)?.['x-implementation-issue'];
     // Removal is expected once the delivery task implements its endpoint.
@@ -37,7 +36,7 @@ test('#89 новые операции имеют явные роли, ошибк
     assert.ok(operation, `${method} ${path}`);
     assert.equal(operation.operationId, id);
     assert.deepEqual(operation['x-roles'], roles);
-    assert.deepEqual(operation.security, [{ DemoIdentity: [] }]);
+    assert.deepEqual(operation.security, [{ bearerAuth: [] }]);
     assert.ok(operation.description.length >= 30);
     assert.ok(operation.responses['200']);
     for (const code of ['400', '401', '403', '422', '500']) {
@@ -47,7 +46,7 @@ test('#89 новые операции имеют явные роли, ошибк
   const health = api.paths['/health']?.get;
   assert.ok(health);
   assert.equal(health.operationId, 'getHealth');
-  assert.deepEqual(health.security, [], 'health не требует демонстрационной личности');
+  assert.deepEqual(health.security, [], 'health не требует входа');
   assert.equal(health.responses['200'].content['application/json'].schema.$ref, ref('Health'));
 });
 
@@ -118,7 +117,7 @@ test('#89 новые метрики необязательны и определ
   assert.match(resolution.properties.averageResolutionHours.description, /null/);
 });
 
-test('#89 контракт уточняет окно отката, уведомления, похожие обращения и сброс', () => {
+test('#89 контракт уточняет окно отката, уведомления, похожие обращения и подсказку категории', () => {
   const undo = api.paths['/complaints/{complaintId}/undo'].post;
   assert.ok(undo.responses['409']);
   for (const term of ['UNDO_WINDOW_S', '600', 'NOTHING_TO_UNDO', 'UNDO_EXPIRED', 'firstResponseAt', 'dueAt']) assert.ok(undo.description.includes(term), term);
@@ -126,14 +125,10 @@ test('#89 контракт уточняет окно отката, уведом�
   for (const field of ['canUndo', 'undoExpiresAt']) assert.ok(!api.components.schemas.Complaint.required.includes(field));
   const notifications = api.paths['/notifications'].get;
   assert.ok(notifications.parameters.some((p) => p.name === 'since' && p.schema.format === 'date-time'));
-  assert.equal(api.components.schemas.Notification.properties.simulated.const, true);
-  assert.equal(api.components.schemas.Notification.properties.disclaimer.const, 'Имитация: в промышленной версии email / Битрикс24');
   const score = api.components.schemas.SimilarComplaint.properties.score;
   assert.equal(score.minimum, 0); assert.equal(score.maximum, 1);
   assert.match(api.paths['/complaints/similar'].get.description, /shorter than 10/);
-  assert.match(api.paths['/demo/reset'].post.description, /DEMO_RESET_ENABLED=false/);
-  assert.ok(api.paths['/demo/reset'].post.responses['404']);
-  for (const value of ['demo-fixture', 'none']) assert.ok(api.components.schemas.CategorySuggestion.properties.source.enum.includes(value));
+  for (const value of ['llm', 'rules', 'none']) assert.ok(api.components.schemas.CategorySuggestion.properties.source.enum.includes(value));
 });
 
 test('#89 схемы валидируют старые ответы и новые примеры без утечки автора', async (t) => {
@@ -146,18 +141,17 @@ test('#89 схемы валидируют старые ответы и новы�
     const check = ajv.compile({ $ref: `contract${ref(name)}` });
     assert.ok(check(value), `${name}: ${JSON.stringify(check.errors)}`);
   };
-  const { buildApp } = await import('../../api/dist/app.js');
+  const { buildApp, bearer } = await import('../fixtures/api.mjs');
   const app = buildApp();
   t.after(() => app.close());
   for (const [path, name, user] of [['/health', 'Health', null], ['/complaints/complaint-1', 'Complaint', 'manager-1'], ['/summary', 'Summary', 'admin-1']]) {
-    const response = await app.inject({ url: path, headers: user ? { 'x-demo-user': user } : {} });
+    const response = await app.inject({ url: path, headers: user ? { authorization: bearer(user) } : {} });
     assert.equal(response.statusCode, 200);
     validate(name, response.json());
   }
   validate('NotificationList', {
     items: [{ id: 'event-1', kind: 'clarification_requested', complaintId: 'complaint-1', complaintNumber: 'A-001',
-      createdAt: '2026-11-10T09:00:00Z', message: 'Уточните описание.', href: '/my/complaint-1', simulated: true,
-      disclaimer: 'Имитация: в промышленной версии email / Битрикс24' }],
+      createdAt: '2026-11-10T09:00:00Z', message: 'Уточните описание.', href: '/my/complaint-1' }],
     unreadCount: 1, generatedAt: '2026-11-10T09:01:00Z',
   });
   const similar = { id: 'complaint-1', number: 'A-001', categoryId: 'cross_department', categoryName: 'Межотдельное взаимодействие', status: 'new', score: 0.8 };
@@ -165,9 +159,8 @@ test('#89 схемы валидируют старые ответы и новы�
   const checkSimilar = ajv.compile({ $ref: `contract${ref('SimilarComplaint')}` });
   assert.equal(checkSimilar({ ...similar, author: { id: 'employee-2', name: 'Скрытый автор' } }), false);
   validate('CategorySuggestion', { category: null, source: 'none' });
-  validate('CategorySuggestion', { category: { id: 'cross_department', name: 'Межотдельное взаимодействие' }, source: 'demo-fixture' });
+  validate('CategorySuggestion', { category: { id: 'cross_department', name: 'Межотдельное взаимодействие' }, source: 'rules' });
   validate('DepartmentSummary', { departmentId: 'procurement', departmentName: 'Закупки', count: 0, closedCount: 0, closedShare: 0 });
   validate('CategoryResolution', { categoryId: 'cross_department', categoryName: 'Межотдельное взаимодействие', closedCount: 0, averageResolutionHours: null });
-  validate('DemoResetResult', { loadedCount: 20 });
   for (const code of ['RATE_LIMITED', 'UNDO_EXPIRED', 'NOTHING_TO_UNDO']) validate('Error', { code, message: 'Операция недоступна.' });
 });

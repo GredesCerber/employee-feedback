@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { Complaint } from '../src/features/complaint';
+import { TestApp, signInAs } from './testApp';
 
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
@@ -37,10 +37,10 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 async function openList(role: 'employee' | 'manager', entry = role === 'employee' ? '/my' : '/queue') {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={[entry]}><App /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[entry]}><TestApp /></MemoryRouter>);
   if (role === 'manager') {
     await screen.findByRole('heading', { level: 1, name: 'Мои обращения' });
-    await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+    await signInAs('manager');
     await screen.findByRole('heading', { level: 1, name: 'Очередь обращений' });
   }
   return user;

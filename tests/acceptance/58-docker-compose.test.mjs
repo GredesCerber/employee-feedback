@@ -1,6 +1,6 @@
 // #58 Запуск и деплой: docker-compose и инструкция.
-// Критерий 1: на машине с Docker `docker compose up` поднимает фронтенд и API с демо-данными.
-// Критерий 2: README с шагами запуска, демо-логинами ролей и разделом «реализовано / имитация / план».
+// Критерий 1: на машине с Docker `docker compose up` поднимает фронтенд и API, данные переживают перезапуск.
+// Критерий 2: README с шагами запуска.
 // Без Docker локально тест пропускается с пояснением. В CI (CI=true) пропуск запрещён: там Docker обязан быть, тест падает.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -50,10 +50,10 @@ async function waitFor(url, init, attempts = 60) {
   throw new Error(`${url} не ответил: ${last}`);
 }
 
-test('#58 docker compose up поднимает фронтенд и API с демо-данными', { timeout: 840_000, skip: skipReason }, async (t) => {
+test('#58 docker compose up поднимает фронтенд и API, данные переживают перезапуск', { timeout: 840_000, skip: skipReason }, async (t) => {
   assert.ok(dockerAvailable, 'в CI Docker обязателен: `docker compose version` не отработал, пропускать тест нельзя');
   const port = await freePort();
-  const env = { COMPOSE_PROJECT_NAME: `ef-acceptance-${process.pid}`, WEB_PORT: String(port) };
+  const env = { COMPOSE_PROJECT_NAME: `ef-acceptance-${process.pid}`, WEB_PORT: String(port), ADMIN_PASSWORD: 'Compose-password-58' };
   t.after(() => compose(['down', '--volumes', '--remove-orphans'], env));
 
   const up = compose(['up', '--build', '--detach', '--wait'], env);
@@ -71,29 +71,41 @@ test('#58 docker compose up поднимает фронтенд и API с дем
   const health = await (await waitFor(`${base}/api/health`)).json();
   assert.equal(health.status, 'ok');
 
-  const asEmployee = { headers: { 'X-Demo-User': 'employee-1' } };
-  const own = await (await waitFor(`${base}/api/complaints`, asEmployee)).json();
-  assert.ok(own.items.length > 0, 'у сотрудника employee-1 есть обращения из seed');
-  assert.ok(own.items.every((item) => item.author.id === 'employee-1'), 'сотрудник видит только свои');
+  const post = (path, body, token) => fetch(`${base}/api${path}`, { method: 'POST', body: JSON.stringify(body),
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+  const signIn = async (login, password) => {
+    const response = await post('/auth/login', { login, password });
+    assert.equal(response.status, 200, `вход ${login}`);
+    return (await response.json()).token;
+  };
+  assert.equal((await fetch(`${base}/api/complaints`)).status, 401, 'без входа данных не видно');
+  const admin = await signIn('admin-1', 'Compose-password-58');
+  const created = await post('/admin/users', { name: 'Сотрудник', role: 'employee', departmentId: 'sales', password: 'Employee-password-58' }, admin);
+  assert.equal(created.status, 201);
+  const { id } = await created.json();
+  const employee = await signIn(id, 'Employee-password-58');
+  assert.equal((await post('/complaints', { type: 'problem', categoryId: 'it', description: 'Проверка запуска в Docker.' }, employee)).status, 201);
+  assert.equal((await fetch(`${base}/api/summary`, { headers: { authorization: `Bearer ${employee}` } })).status, 403, 'права проверяет сервер и внутри контейнера');
 
-  const asManager = { headers: { 'X-Demo-User': 'manager-1' } };
-  const all = await (await waitFor(`${base}/api/complaints`, asManager)).json();
-  assert.ok(all.total >= 20, `руководитель видит весь seed (total=${all.total})`);
-
-  const summary = await (await waitFor(`${base}/api/summary`, { headers: { 'X-Demo-User': 'admin-1' } })).json();
-  assert.ok(summary.total >= 20, 'сводка администратора считается по демо-данным');
-
-  const denied = await fetch(`${base}/api/summary`, asEmployee);
-  assert.equal(denied.status, 403, 'права проверяет сервер и внутри контейнера');
+  const restarted = compose(['up', '--detach', '--wait', '--force-recreate'], env);
+  assert.equal(restarted.status, 0, `перезапуск упал: ${restarted.stdout}
+${restarted.stderr}`);
+  await waitFor(`${base}/api/health`);
+  const own = await fetch(`${base}/api/complaints`, { headers: { authorization: `Bearer ${await signIn(id, 'Employee-password-58')}` } });
+  assert.equal((await own.json()).total, 1, 'учётка и обращение пережили перезапуск');
 });
 
-test('#58 README: шаги запуска, демо-логины ролей, реализовано / имитация / план', () => {
+test('#58 без ADMIN_PASSWORD docker compose останавливается с понятным сообщением', { skip: skipReason }, () => {
+  const result = compose(['config'], { ADMIN_PASSWORD: '' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /ADMIN_PASSWORD/);
+});
+
+test('#459 docker compose публикует сайт только на этом компьютере', () => {
+  assert.match(readFileSync(new URL('../../docker-compose.yml', import.meta.url), 'utf8'), /- "127\.0\.0\.1:\$\{WEB_PORT:-8080\}:80"/);
+});
+
+test('#58 README: шаги запуска и первый администратор', () => {
   const readme = readFileSync(new URL('../../infra/README.md', import.meta.url), 'utf8');
-  assert.match(readme, /docker compose up/);
-  for (const login of ['employee-1', 'employee-2', 'manager-1', 'admin-1']) {
-    assert.ok(readme.includes(login), `в README есть демо-логин ${login}`);
-  }
-  for (const section of ['Реализовано', 'Имитация', 'План']) {
-    assert.match(readme, new RegExp(`#+ .*${section}`), `в README есть раздел «${section}»`);
-  }
+  for (const needle of ['npm start', 'docker compose up', 'ADMIN_PASSWORD', 'admin-1']) assert.ok(readme.includes(needle), needle);
 });

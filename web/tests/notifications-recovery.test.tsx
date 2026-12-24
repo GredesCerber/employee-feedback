@@ -3,6 +3,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { SessionProvider } from '../src/app/session';
+import { people, roleSession } from './testApp';
 import { NotificationBell } from '../src/features/notifications';
 import type { components } from '../src/api/client';
 
@@ -15,7 +16,6 @@ let gate: Promise<void> | undefined;
 const entry = (id: string, hour: string): Item => ({
   id, kind: 'clarification_requested', complaintId: 'qa-261', complaintNumber: 'A-001',
   createdAt: `2026-11-10T${hour}:00:00Z`, message: `Событие ${id}`, href: '/my/qa-261',
-  simulated: true, disclaimer: 'Имитация: в промышленной версии email / Битрикс24',
 });
 
 beforeEach(() => {
@@ -24,7 +24,8 @@ beforeEach(() => {
   localStorage.clear();
   mode = 'ok'; items = []; calls = 0; gate = undefined;
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:3000');
-  vi.stubGlobal('fetch', vi.fn(async () => {
+  vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
+    if (new URL(request.url).pathname === '/session') return Response.json(people.employee);
     calls += 1;
     if (gate) await gate;
     if (mode === 'network') throw new TypeError('Failed to fetch');
@@ -37,7 +38,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstu
 const tick = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 async function open() {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  render(<MemoryRouter><SessionProvider><NotificationBell role="employee" /></SessionProvider></MemoryRouter>);
+  render(<MemoryRouter><SessionProvider session={roleSession('employee')} onLogout={() => undefined}><NotificationBell /></SessionProvider></MemoryRouter>);
   await tick(0);
   await user.click(screen.getByRole('button', { name: /Уведомления/ }));
   return user;

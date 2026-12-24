@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
 const Ajv = requireApi('ajv/dist/2020.js').default;
@@ -25,7 +25,7 @@ const activeOperations = operations.filter(operation => !pending.includes(operat
 const resolve = ref => ref.slice(2).split('/').reduce((value, key) => value[key], contract);
 const payload = { type: 'problem', categoryId: 'cross_department', description: 'Синтетическое обращение для проверки контракта.' };
 const request = (app, method, url, body, user = 'manager-1', headers = {}) => app.inject({ method, url,
-  headers: { 'x-demo-user': user, ...headers }, ...(body === undefined ? {} : { payload: body }) });
+  headers: { authorization: bearer(user), ...headers }, ...(body === undefined ? {} : { payload: body }) });
 function validateResponse(operation, response) {
   let definition = operation.responses[String(response.statusCode)];
   assert.ok(definition, `${operation.operationId}: undocumented status ${response.statusCode}`);
@@ -48,7 +48,6 @@ const futureFixtures = {
   findSimilarComplaints: { method: 'get', path: '/complaints/similar', role: 'manager', query: { text: 'Не хватает параметров в заявке на оборудование.' } },
   suggestCategory: { method: 'get', path: '/complaints/suggest-category', role: 'employee', query: { text: 'Нужна понятная инструкция для обработки документов.' } },
   exportComplaints: { method: 'get', path: '/complaints/export', role: 'manager', query: { status: 'new' } },
-  resetDemo: { method: 'post', path: '/demo/reset', role: 'admin' },
   getSummaryDigest: { method: 'get', path: '/summary/digest', role: 'manager' },
   getAnalyticsTrends: { method: 'get', path: '/analytics/trends', role: 'manager' },
 };
@@ -72,9 +71,7 @@ async function prepareUndo(app) {
   return id;
 }
 function prepareFixtureEnvironment(operationId, t) {
-  const changes = operationId === 'resetDemo'
-    ? { DEMO_RESET_ENABLED: 'true', PERSIST_FILE: undefined }
-    : operationId === 'getSummaryDigest' ? { ANTHROPIC_API_KEY: undefined } : {};
+  const changes = operationId === 'getSummaryDigest' ? { ANTHROPIC_API_KEY: undefined } : {};
   const original = Object.fromEntries(Object.keys(changes).map(name => [name, process.env[name]]));
   t.after(() => {
     for (const [name, value] of Object.entries(original)) {
@@ -106,8 +103,10 @@ const scenarios = {
   getImpact: async app => request(app, 'GET', '/impact?days=30', undefined, 'manager-1'),
   listProblems: async app => request(app, 'GET', '/problems', undefined, 'admin-1'),
   createProblem: async app => request(app, 'POST', '/problems', { title: 'Общая проблема', plan: 'План.', complaintIds: ['complaint-1', 'complaint-2'] }, 'manager-1'),
-  listDemoAccounts: async app => app.inject({ method: 'GET', url: '/demo-accounts' }),
-  login: async app => app.inject({ method: 'POST', url: '/auth/login', payload: { login: 'manager-1', password: 'demo1234' } }),
+  login: async app => {
+    app.store.setPassword('manager-1', 'Stored-password-95');
+    return app.inject({ method: 'POST', url: '/auth/login', payload: { login: 'manager-1', password: 'Stored-password-95' } });
+  },
   logout: async app => request(app, 'POST', '/auth/logout', undefined, 'manager-1'),
   listAuditLog: async app => request(app, 'GET', '/admin/audit', undefined, 'admin-1'),
   listAdminUsers: async app => request(app, 'GET', '/admin/users', undefined, 'admin-1'),
@@ -121,19 +120,6 @@ const scenarios = {
   exportComplaints: async app => runFutureFixture(app, 'exportComplaints'),
   getSummaryDigest: async app => runFutureFixture(app, 'getSummaryDigest'),
   getAnalyticsTrends: async app => runFutureFixture(app, 'getAnalyticsTrends'),
-  resetDemo: async app => {
-    const initialCount = app.store.list().length;
-    const created = await request(app, 'POST', '/complaints', payload, 'employee-1');
-    assert.equal(created.statusCode, 201);
-    assert.equal(app.store.list().length, initialCount + 1);
-    const response = await runFutureFixture(app, 'resetDemo');
-    if (response.statusCode === 200) {
-      assert.equal(response.json().loadedCount, initialCount);
-      assert.equal(app.store.list().length, initialCount);
-      assert.equal(app.store.get(created.json().id), undefined);
-    }
-    return response;
-  },
 };
 const baselineOperationIds = new Set(['getHealth', 'getSession', 'getReferenceData', 'createComplaint',
   'listComplaints', 'getComplaint', 'assignComplaint', 'changeComplaintStatus', 'addComment', 'recordDecision', 'getSummary']);
@@ -167,10 +153,7 @@ test('#95 undo preparation makes a real eligible manager action even before undo
   await prepareUndo(app);
 });
 
-test('#95 reset fixture prepares an isolated seed store before the endpoint is implemented', async t => {
-  prepareFixtureEnvironment('resetDemo', t);
-  assert.equal(process.env.DEMO_RESET_ENABLED, 'true');
-  assert.equal(process.env.PERSIST_FILE, undefined);
+test('#95 every fixture app starts from its own copy of the dataset', async t => {
   const app = buildApp(); t.after(() => app.close());
   assert.ok(app.store.list().length > 0);
   const created = await request(app, 'POST', '/complaints', payload, 'employee-1');

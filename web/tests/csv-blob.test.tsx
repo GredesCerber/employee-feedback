@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
+import { TestApp, signInAs } from './testApp';
 
 const createObjectURL = vi.fn(() => 'blob:csv-regression');
 let empty: boolean;
@@ -37,8 +37,8 @@ afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.resto
 
 async function openQueue() {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={['/queue?status=in_review&q=болт']}><App /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'manager');
+  render(<MemoryRouter initialEntries={['/queue?status=in_review&q=болт']}><TestApp /></MemoryRouter>);
+  await signInAs('manager');
   await screen.findByLabelText('Поиск по номеру или тексту');
   return user;
 }

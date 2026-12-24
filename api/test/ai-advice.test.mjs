@@ -2,7 +2,7 @@
 // Сеть не используется: globalThis.fetch подменён до сборки приложения, ключи синтетические.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildApp } from '../dist/app.js';
+import { buildApp, bearer } from '../../tests/fixtures/api.mjs';
 import { adviceByRules, parseAdvice } from '../dist/ai/advice.js';
 
 const GEMINI_KEY = 'fake-gemini-key-for-advice';
@@ -26,7 +26,7 @@ function appWith(t, answer) {
     globalThis.fetch = savedFetch;
     for (const [key, value] of Object.entries(saved)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
   });
-  const advise = (id, user) => app.inject({ method: 'POST', url: `/complaints/${id}/advice`, headers: { 'x-demo-user': user } });
+  const advise = (id, user) => app.inject({ method: 'POST', url: `/complaints/${id}/advice`, headers: { authorization: bearer(user) } });
   return { app, calls, advise };
 }
 
@@ -84,7 +84,7 @@ test('чужое обращение: тот же 404, что и для несу�
 
 test('анонимное обращение не уходит в модель: ответ по правилам и без автора', async t => {
   const { app, calls, advise } = appWith(t, () => reply({ options: [option(1), option(2)] }));
-  const created = await app.inject({ method: 'POST', url: '/complaints', headers: { 'x-demo-user': 'employee-1' },
+  const created = await app.inject({ method: 'POST', url: '/complaints', headers: { authorization: bearer('employee-1') },
     payload: { type: 'problem', categoryId: 'cross_department', description: 'Анонимная проблема с доступом к складу.', anonymous: true } });
   assert.equal(created.statusCode, 201, created.body);
   const author = app.store.get(created.json().id).author;

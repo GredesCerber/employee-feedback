@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
 const Ajv = requireApi('ajv/dist/2020.js').default;
@@ -13,9 +13,9 @@ const validate = ajv.compile({ $ref: 'contract#/components/schemas/Complaint' })
 const validateError = ajv.compile({ $ref: 'contract#/components/schemas/Error' });
 
 const req = (app, method, url, payload, user = 'manager-1') => app.inject({ method, url,
-  headers: { 'x-demo-user': user }, ...(payload === undefined ? {} : { payload }) });
+  headers: { authorization: bearer(user) }, ...(payload === undefined ? {} : { payload }) });
 
-async function setup(t, categoryId = 'no_rule_demo') {
+async function setup(t, categoryId = 'no_rule') {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-11T10:00:00.000Z') });
   const app = buildApp(); t.after(() => app.close());
   const created = await req(app, 'POST', '/complaints', { type: 'problem', categoryId, description: 'Тест отката.' }, 'employee-1');

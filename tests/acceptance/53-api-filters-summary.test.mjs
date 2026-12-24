@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 import { summarize } from '../../api/dist/analytics.js';
 const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
 const Ajv = requireApi('ajv/dist/2020.js').default;
@@ -10,7 +10,7 @@ const ajv = new Ajv({ strict: false }); requireApi('ajv-formats').default(ajv);
 ajv.addSchema(JSON.parse(readFileSync(new URL('../../contracts/api.yaml', import.meta.url), 'utf8')), 'contract');
 const summarySchema = ajv.compile({ $ref: 'contract#/components/schemas/Summary' });
 const listSchema = ajv.compile({ $ref: 'contract#/components/schemas/ComplaintList' });
-const req = (app, url, user = 'manager-1') => app.inject({ url, headers: { 'x-demo-user': user } });
+const req = (app, url, user = 'manager-1') => app.inject({ url, headers: { authorization: bearer(user) } });
 function setup(t) { const app = buildApp(); t.after(() => app.close()); return app; }
 
 test('#53 department/category/status/deadline filters combine with inclusive UTC bounds', async t => {
@@ -69,7 +69,7 @@ test('#53 invalid filters return 422 without changing data', async t => {
   assert.deepEqual(app.store.list(), before);
 });
 
-test('#53 seed summary exposes exact type counts, terminal share, response mean and recurring categories', async t => {
+test('#53 dataset summary exposes exact type counts, terminal share, response mean and recurring categories', async t => {
   const app = setup(t);
   const response = await req(app, '/summary', 'admin-1');
   assert.equal(response.statusCode, 200);

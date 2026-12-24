@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { components } from '../src/api/client';
+import { TestApp, signInAs, requestUser } from './testApp';
 
 type Summary = components['schemas']['Summary'];
 const seeded: Summary = { total: 20, byType: [{ type: 'problem', count: 13 }, { type: 'suggestion', count: 5 }, { type: 'praise', count: 2 }], closedCount: 5, closedShare: 0.25, averageFirstResponseHours: 2.5, respondedCount: 8, recurringTopics: [{ categoryId: 'cross_department', categoryName: 'Межотдельное взаимодействие', count: 3 }, { categoryId: 'training', categoryName: 'Обучение', count: 2 }], generatedAt: '2026-11-10T10:00:00Z' };
@@ -22,8 +22,8 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 async function openSummary() {
-  const user = userEvent.setup(); render(<MemoryRouter><App /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'admin');
+  const user = userEvent.setup(); render(<MemoryRouter><TestApp /></MemoryRouter>);
+  await signInAs('admin');
   return user;
 }
 
@@ -38,7 +38,7 @@ describe('administrator summary', () => {
     expect(within(types).getByRole('row', { name: 'Проблема 13' })).toBeTruthy();
     expect(within(types).getByRole('row', { name: 'Предложение 5' })).toBeTruthy();
     expect(within(types).getByRole('row', { name: 'Благодарность 2' })).toBeTruthy();
-    expect(requests.find(request => request.url.endsWith('/summary'))?.headers.get('X-Demo-User')).toBe('admin-1');
+    expect(requestUser(requests.find(request => request.url.endsWith('/summary'))!)).toBe('admin-1');
   });
 
   it('lists recurring categories with their complaint counts', async () => {

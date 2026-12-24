@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { buildApp } from '../dist/app.js';
+import { buildApp, bearer, dataset } from '../../tests/fixtures/api.mjs';
 import { FilePersistence } from '../dist/persistence.js';
 import { ComplaintStore } from '../dist/store.js';
 
 // A change of a common problem is written once: a failed write leaves the whole group as it was.
-const call = (app, method, url, payload) => app.inject({ method, url, headers: { 'x-demo-user': 'manager-1' }, ...(payload ? { payload } : {}) });
+const call = (app, method, url, payload) => app.inject({ method, url, headers: { authorization: bearer('manager-1') }, ...(payload ? { payload } : {}) });
 
 async function setup(t) {
   const dir = fs.mkdtempSync(join(tmpdir(), 'ef-group-'));
@@ -18,7 +18,7 @@ async function setup(t) {
   t.after(async () => { await app.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const ids = [];
   for (let n = 0; n < 3; n++) {
-    const created = await app.inject({ method: 'POST', url: '/complaints', headers: { 'x-demo-user': 'employee-1' },
+    const created = await app.inject({ method: 'POST', url: '/complaints', headers: { authorization: bearer('employee-1') },
       payload: { type: 'problem', categoryId: 'documents', description: `Не найти версию инструкции ${n}` } });
     ids.push(created.json().id);
   }
@@ -65,9 +65,9 @@ test('a failed write of a group undo changes nothing and can be retried', async 
 
 test('the database gets a group in one batch', async () => {
   const batches = [];
-  const store = new ComplaintStore(undefined, { async load() { return []; }, async save() {}, async replaceAll() {}, async close() {},
-    async saveMany(items) { batches.push(items.map(item => item.id)); } });
-  store.seed();
+  const store = new ComplaintStore(undefined, { async load() { return []; }, async save() {}, async close() {},
+    async saveMany(items) { batches.push(items.map(item => item.id)); } }, dataset());
+  store.saveInitial();
   await store.flush();
   batches.length = 0;
   store.saveMany(store.list().slice(0, 3));
@@ -78,7 +78,7 @@ test('the database gets a group in one batch', async () => {
 test('a row the database refuses does not hold back unrelated writes queued before it', async t => {
   const saved = [];
   const refuse = ids => { if (ids.includes('complaint-9')) throw new Error('refused row'); saved.push(ids); };
-  const store = new ComplaintStore(undefined, { async load() { return []; }, async replaceAll() {}, async close() {},
+  const store = new ComplaintStore(undefined, { async load() { return []; }, async close() {},
     async save(item) { refuse([item.id]); }, async saveMany(items) { refuse(items.map(item => item.id)); } });
   const [a, b, c, d] = ['complaint-1', 'complaint-2', 'complaint-3', 'complaint-9'].map(id => ({ id }));
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -97,7 +97,7 @@ test('a failed write while creating a common problem links nothing and can be re
   const { app } = await setup(t);
   const ids = [];
   for (let n = 0; n < 2; n++) {
-    const created = await app.inject({ method: 'POST', url: '/complaints', headers: { 'x-demo-user': 'employee-1' },
+    const created = await app.inject({ method: 'POST', url: '/complaints', headers: { authorization: bearer('employee-1') },
       payload: { type: 'problem', categoryId: 'documents', description: `Нет шаблона договора ${n}` } });
     ids.push(created.json().id);
   }

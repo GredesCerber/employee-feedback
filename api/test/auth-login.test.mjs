@@ -1,31 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildApp } from '../dist/app.js';
+import { buildApp, bearer } from '../../tests/fixtures/api.mjs';
 
 const send = (app, method, url, headers, payload) => app.inject({ method, url, headers, ...(payload ? { payload } : {}) });
 
-test('вход по паролю: токен работает вместо X-Demo-User, неверный пароль даёт 401', async t => {
+test('вход по паролю: токен открывает сессию, неверный пароль даёт 401', async t => {
   const app = buildApp(); t.after(() => app.close());
+  app.store.setPassword('manager-1', 'Stored-password-1');
   assert.equal((await send(app, 'POST', '/auth/login', {}, { login: 'manager-1', password: 'wrong-password' })).statusCode, 401);
-  assert.equal((await send(app, 'POST', '/auth/login', {}, { login: 'nobody', password: 'demo1234' })).statusCode, 401);
-  const ok = await send(app, 'POST', '/auth/login', {}, { login: 'Руководитель закупок', password: 'demo1234' });
-  const body = ok.json();
-  assert.equal(ok.statusCode === 200 || ok.statusCode === 401, true);
-  const byId = (await send(app, 'POST', '/auth/login', {}, { login: 'manager-1', password: 'demo1234' })).json();
+  assert.equal((await send(app, 'POST', '/auth/login', {}, { login: 'nobody', password: 'Stored-password-1' })).statusCode, 401);
+  const name = app.store.users.find(user => user.id === 'manager-1').name;
+  const ok = await send(app, 'POST', '/auth/login', {}, { login: name, password: 'Stored-password-1' });
+  assert.equal(ok.statusCode, 200, 'вход по имени');
+  assert.equal(ok.json().user.id, 'manager-1');
+  const byId = (await send(app, 'POST', '/auth/login', {}, { login: 'manager-1', password: 'Stored-password-1' })).json();
   assert.equal(byId.user.role, 'manager');
   const me = await send(app, 'GET', '/session', { authorization: `Bearer ${byId.token}` });
   assert.equal(me.statusCode, 200);
   assert.equal(me.json().id, 'manager-1');
   assert.equal((await send(app, 'GET', '/session', { authorization: `Bearer ${byId.token}x` })).statusCode, 401, 'подделанный токен');
-  assert.ok(body);
 });
 
 test('администратор задаёт пароль человеку; журнал фиксирует вход, выход и действия', async t => {
   const app = buildApp(); t.after(() => app.close());
-  const admin = { 'x-demo-user': 'admin-1' };
+  const admin = { authorization: bearer('admin-1') };
   const created = (await send(app, 'POST', '/admin/users', admin, { name: 'Ирина Смирнова', role: 'employee', departmentId: 'sales', password: 'secret-pass-1' })).json();
   assert.equal(created.password, undefined, 'пароль не возвращается');
-  assert.equal((await send(app, 'POST', '/auth/login', {}, { login: created.id, password: 'demo1234' })).statusCode, 401, 'демо-пароль не подходит новой учётке');
+  assert.equal((await send(app, 'POST', '/auth/login', {}, { login: created.id, password: 'secret-pass-2' })).statusCode, 401, 'чужой пароль не подходит новой учётке');
   const login = await send(app, 'POST', '/auth/login', {}, { login: 'ирина смирнова', password: 'secret-pass-1' });
   assert.equal(login.statusCode, 200);
   const auth = { authorization: `Bearer ${login.json().token}` };
@@ -42,8 +43,8 @@ test('администратор задаёт пароль человеку; ж�
 
 test('журнал не связывает человека и номер с анонимным обращением', async t => {
   const app = buildApp(); t.after(() => app.close());
-  const sent = (await send(app, 'POST', '/complaints', { 'x-demo-user': 'employee-1' }, { type: 'problem', categoryId: 'cross_department', description: 'Анонимное обращение для журнала.', anonymous: true })).json();
-  const text = JSON.stringify((await send(app, 'GET', '/admin/audit', { 'x-demo-user': 'admin-1' })).json());
+  const sent = (await send(app, 'POST', '/complaints', { authorization: bearer('employee-1') }, { type: 'problem', categoryId: 'cross_department', description: 'Анонимное обращение для журнала.', anonymous: true })).json();
+  const text = JSON.stringify((await send(app, 'GET', '/admin/audit', { authorization: bearer('admin-1') })).json());
   assert.ok(!text.includes(sent.id) && !text.includes(sent.number) && !text.includes('Сотрудник закупок'));
   assert.ok(text.includes('анонимное обращение'));
 });

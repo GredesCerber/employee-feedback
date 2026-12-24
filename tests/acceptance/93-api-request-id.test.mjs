@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Writable } from 'node:stream';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
-const user = { 'x-demo-user': 'employee-1' };
+const user = { authorization: bearer('employee-1') };
 
 test('#93 каждый ответ несёт X-Request-Id: пришедший от клиента или сгенерированный', async t => {
   const app = buildApp(); t.after(() => app.close());

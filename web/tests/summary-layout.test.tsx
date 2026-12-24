@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { components } from '../src/api/client';
+import { TestApp, signInAs } from './testApp';
 
 // Вёрстка сводки: панели в двух независимых колонках (без пустот рядом с длинной таблицей), темы не дублируются таблицей на экране.
 type Summary = components['schemas']['Summary'];
@@ -26,20 +26,14 @@ const seeded: Summary = {
   overdueCount: 3,
 };
 let data: Summary;
-let resetStatus: number;
 let requests: Request[];
 beforeEach(() => {
-  data = structuredClone(seeded); resetStatus = 200; requests = [];
+  data = structuredClone(seeded); requests = [];
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:3000');
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     requests.push(request.clone());
     const path = new URL(request.url).pathname;
     if (path === '/summary') return Response.json(data);
-    if (path === '/demo/reset') {
-      if (resetStatus === 200) return Response.json({ loadedCount: 20 });
-      if (resetStatus === 404) return Response.json({ code: 'NOT_FOUND', message: 'Сброс демо недоступен в этой среде.' }, { status: 404 });
-      return Response.json({ code: 'INTERNAL_ERROR', message: 'x' }, { status: 500 });
-    }
     return Response.json({ items: [], total: 0, limit: 20, offset: 0 });
   }));
 });
@@ -47,8 +41,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 async function openSummary() {
   const user = userEvent.setup();
-  render(<MemoryRouter><App /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'admin');
+  render(<MemoryRouter><TestApp /></MemoryRouter>);
+  await signInAs('admin');
   await screen.findByRole('heading', { name: 'Сводка', level: 1 });
   return user;
 }

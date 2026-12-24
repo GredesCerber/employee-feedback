@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildApp } from '../dist/app.js';
+import { buildApp, bearer } from '../../tests/fixtures/api.mjs';
 import { createTextTranslator, TranslationUnavailable } from '../dist/ai/translate.js';
 
 function isolatedApp(t, translator) {
@@ -13,10 +13,10 @@ function isolatedApp(t, translator) {
   return app;
 }
 const request = (app, id, payload, user = 'employee-1') => app.inject({
-  method: 'POST', url: `/complaints/${id}/translations`, headers: { 'x-demo-user': user }, payload,
+  method: 'POST', url: `/complaints/${id}/translations`, headers: { authorization: bearer(user) }, payload,
 });
 async function complaint(app, extra = {}) {
-  const response = await app.inject({ method: 'POST', url: '/complaints', headers: { 'x-demo-user': 'employee-1' },
+  const response = await app.inject({ method: 'POST', url: '/complaints', headers: { authorization: bearer('employee-1') },
     payload: { type: 'problem', categoryId: 'cross_department', description: 'Нужна вентиляция на складе.', ...extra } });
   assert.equal(response.statusCode, 201, response.body);
   return response.json();

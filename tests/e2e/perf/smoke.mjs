@@ -22,21 +22,26 @@ export function summarize(responses, threshold) {
 }
 
 async function defaultAppFactory() {
-  const { buildApp } = await import('../../../api/dist/app.js');
+  const { buildApp } = await import('../../fixtures/api.mjs');
   return buildApp();
 }
 
-export async function runSmoke({ threshold = readThreshold(), appFactory = defaultAppFactory, request = fetch, log = console.log } = {}) {
+async function defaultBearer(userId) {
+  return (await import('../../fixtures/api.mjs')).bearer(userId);
+}
+
+export async function runSmoke({ threshold = readThreshold(), appFactory = defaultAppFactory, request = fetch, bearer = defaultBearer, log = console.log } = {}) {
   const originalLimit = process.env.RATE_LIMIT_MAX;
   const originalPersistence = process.env.PERSIST_FILE;
   process.env.RATE_LIMIT_MAX = '0';
   process.env.PERSIST_FILE = '';
-  log(`Rate limit disabled for this run: RATE_LIMIT_MAX=0 (previous: ${originalLimit ?? 'default'}). Temporary in-memory seed only.`);
+  log(`Rate limit disabled for this run: RATE_LIMIT_MAX=0 (previous: ${originalLimit ?? 'default'}). Temporary synthetic data in memory only.`);
   let app;
   try {
     app = await appFactory();
     const address = await app.listen({ host: '127.0.0.1', port: 0 });
     log(`API ${address}; 200 concurrent requests; p95 threshold ${threshold} ms.`);
+    const authorization = { read: await bearer('manager-1'), create: await bearer('employee-1') };
     const responses = await Promise.all(Array.from({ length: 200 }, async (_, index) => {
       const create = index % 3 === 2;
       const path = index % 3 === 1 ? '/complaints/complaint-1' : '/complaints';
@@ -44,7 +49,7 @@ export async function runSmoke({ threshold = readThreshold(), appFactory = defau
       try {
         const response = await request(`${address}${path}`, {
           method: create ? 'POST' : 'GET',
-          headers: { 'x-demo-user': create ? 'employee-1' : 'manager-1', ...(create ? { 'content-type': 'application/json' } : {}) },
+          headers: { authorization: create ? authorization.create : authorization.read, ...(create ? { 'content-type': 'application/json' } : {}) },
           ...(create ? { body: JSON.stringify({ type: 'problem', categoryId: 'cross_department', description: `Synthetic performance smoke ${index}` }) } : {}),
           signal: AbortSignal.timeout(15000),
         });

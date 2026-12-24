@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const { buildApp } = await import('../../api/dist/app.js');
+const { buildApp } = await import('../fixtures/api.mjs');
 const { version } = JSON.parse(await readFile(new URL('../../api/package.json', import.meta.url), 'utf8'));
 
 test('#48 GET /health responds with HTTP 200 and the package version', async (t) => {

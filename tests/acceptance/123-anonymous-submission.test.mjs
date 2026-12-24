@@ -14,7 +14,7 @@ while (!existsSync(join(root, 'contracts', 'api.yaml'))) {
   assert.notEqual(parent, root, 'repository root with contracts/api.yaml not found');
   root = parent;
 }
-const { buildApp } = await import(pathToFileURL(join(root, 'api', 'dist', 'app.js')).href);
+const { buildApp, bearer } = await import(pathToFileURL(join(root, 'tests', 'fixtures', 'api.mjs')).href);
 const requireApi = createRequire(join(root, 'api', 'package.json'));
 const Ajv = requireApi('ajv/dist/2020.js').default;
 const ajv = new Ajv({ strict: false });
@@ -32,7 +32,7 @@ const MARK = 'Анонимныймаркер123';
 const body = (extra = {}) => ({ type: 'problem', categoryId: 'cross_department',
   description: `${MARK} на складе нет нормальной вентиляции.`, proposedSolution: 'Поставить вентиляцию.', ...extra });
 const req = (app, method, url, payload, user = 'manager-1') => app.inject({ method, url,
-  headers: user ? { 'x-demo-user': user } : {}, ...(payload === undefined ? {} : { payload }) });
+  headers: user ? { authorization: bearer(user) } : {}, ...(payload === undefined ? {} : { payload }) });
 const json = (response, status) => { assert.equal(response.statusCode, status, response.body); return response.json(); };
 const valid = (validate, value) => assert.ok(validate(value), JSON.stringify(validate.errors));
 const leaks = (value) => {
@@ -161,11 +161,11 @@ test('#123 history stays redacted after manager actions: assignment, status and 
 });
 
 test('#123 every endpoint hides the anonymous author: list, search, export, summary, digest, trends, similar, notifications', async t => {
-  const { app, item, path } = await setup(t, { anonymous: true }, 'no_rule_demo');
+  const { app, item, path } = await setup(t, { anonymous: true }, 'no_rule');
   json(await req(app, 'POST', `${path}/comments`, { kind: 'clarification_request', text: 'Нужны подробности.' }), 201);
   json(await req(app, 'POST', `${path}/comments`, { kind: 'clarification_response', text: 'Подробности добавлены.' }, AUTHOR_ID), 201);
   for (const user of readers) {
-    for (const query of ['', `?q=${encodeURIComponent(MARK)}`, '?categoryId=no_rule_demo', `?departmentId=${item.departmentId}`, '?limit=100']) {
+    for (const query of ['', `?q=${encodeURIComponent(MARK)}`, '?categoryId=no_rule', `?departmentId=${item.departmentId}`, '?limit=100']) {
       const list = json(await req(app, 'GET', `/complaints${query}`, undefined, user), 200);
       valid(listSchema, list);
       const row = list.items.find((entry) => entry.id === item.id);
@@ -207,7 +207,7 @@ test('#123 every endpoint hides the anonymous author: list, search, export, summ
 });
 
 test('#123 the author feed works for anonymous complaints and admin is not a feed recipient', async t => {
-  const { app, item, path } = await setup(t, { anonymous: true }, 'no_rule_demo');
+  const { app, item, path } = await setup(t, { anonymous: true }, 'no_rule');
   json(await req(app, 'POST', `${path}/comments`, { kind: 'clarification_request', text: 'Нужны подробности.' }), 201);
   const rawFeed = await req(app, 'GET', '/notifications', undefined, AUTHOR_ID);
   if (unrouted(rawFeed)) return;

@@ -1,7 +1,6 @@
-// Сквозной тест демо-пути (#57). Подробности запуска — в README.md рядом.
+// Браузерные тесты (#57). Подробности запуска — в README.md рядом.
 // По умолчанию Playwright сам поднимает API (порт 3000) и фронтенд Vite (порт 5173).
-// E2E_BASE_URL=http://localhost:8080 — прогон против уже запущенного стенда (например, docker compose),
-// тогда серверы не запускаются.
+// E2E_BASE_URL — прогон против уже запущенного сайта, чей API поднят через start-api.mjs; тогда серверы не запускаются.
 import { defineConfig, devices } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
@@ -40,11 +39,13 @@ export default defineConfig({
   webServer: external ? undefined : [
     {
       name: 'api',
-      command: 'npm --prefix api run build && npm --prefix api start',
+      command: 'npm --prefix api run build && node tests/e2e/start-api.mjs',
       cwd: root,
       url: `http://127.0.0.1:${apiPort}/health`,
       // Без ключей ИИ: запущенный здесь API не делает платных вызовов LLM (#301), даже если ключи заданы в окружении.
-      env: { HOST: '127.0.0.1', PORT: apiPort, ANTHROPIC_API_KEY: '', GEMINI_API_KEY: '', XAI_API_KEY: '', GROQ_API_KEY: '' },
+      env: { HOST: '127.0.0.1', PORT: apiPort, ANTHROPIC_API_KEY: '', GEMINI_API_KEY: '', XAI_API_KEY: '', GROQ_API_KEY: '',
+        // Тесты меняют роль через экран входа: все входы идут с одного адреса.
+        RATE_LIMIT_MAX: '1000' },
       reuseExistingServer: !ci,
       timeout: 120_000,
     },

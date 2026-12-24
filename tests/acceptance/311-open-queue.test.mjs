@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const contract = JSON.parse(readFileSync(new URL('../../contracts/api.yaml', import.meta.url), 'utf8'));
 const openStatuses = ['new', 'in_review', 'in_progress', 'awaiting_clarification'];
 const allStatuses = [...openStatuses, 'implemented', 'rejected', 'closed'];
-const read = (app, url, user = 'manager-1') => app.inject({ url, headers: { 'x-demo-user': user } });
+const read = (app, url, user = 'manager-1') => app.inject({ url, headers: { authorization: bearer(user) } });
 
 test('#311 contract declares status_group=open for list and CSV', () => {
   for (const path of ['/complaints', '/complaints/export']) {

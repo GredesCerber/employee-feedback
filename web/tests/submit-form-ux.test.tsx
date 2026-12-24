@@ -4,15 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import { draftKey, readDraft, writeDraft } from '../src/features/submitDraft';
 import { CATEGORY_EXAMPLES, SUBMIT_LIMITS, counterWarning } from '../src/features/submitForm';
+import { TestApp } from './testApp';
 
 // #312 A2–A5: черновик формы подачи, счётчик символов, карточки категорий, три блока формы.
 const categories = [
   { id: 'cross_department', name: 'Межотдельное взаимодействие', dueInDays: 7, assigneeId: null },
   { id: 'it', name: 'Интеграции и IT', dueInDays: 7, assigneeId: null },
-  { id: 'no_rule_demo', name: 'Категория без ответственного (демо)', dueInDays: 7, assigneeId: null },
+  { id: 'no_rule', name: 'Категория без ответственного', dueInDays: 7, assigneeId: null },
 ];
 let submitted: unknown[];
 let postMode: 'ok' | 'fail';
@@ -37,7 +37,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); sessionS
 
 async function openForm() {
   const user = userEvent.setup();
-  const view = render(<MemoryRouter initialEntries={['/submit']}><App /></MemoryRouter>);
+  const view = render(<MemoryRouter initialEntries={['/submit']}><TestApp /></MemoryRouter>);
   const description = await screen.findByLabelText('Описание') as HTMLTextAreaElement;
   return { user, view, description, category: screen.getByLabelText('Категория') as HTMLSelectElement, solution: screen.getByLabelText(/Предлагаемое решение/) as HTMLTextAreaElement };
 }
@@ -82,8 +82,8 @@ describe('#312 A2 draft in sessionStorage', () => {
     fireEvent.change(first.solution, { target: { value: 'Моё решение' } });
     await first.user.click(screen.getByLabelText('Подать анонимно'));
     // Точку на карте в jsdom не поставить, кладём её в черновик напрямую — проверяем чтение.
-    const saved = readDraft('employee')!;
-    writeDraft('employee', { ...saved, location: { latitude: 55.01, longitude: 73.37 } });
+    const saved = readDraft('employee-1')!;
+    writeDraft('employee-1', { ...saved, location: { latitude: 55.01, longitude: 73.37 } });
     first.view.unmount();
 
     const second = await openForm();
@@ -99,11 +99,11 @@ describe('#312 A2 draft in sessionStorage', () => {
   it('does not show the note for an empty form and stores nothing for it', async () => {
     await openForm();
     expect(screen.queryByText('Черновик восстановлен')).toBeNull();
-    expect(sessionStorage.getItem(draftKey('employee'))).toBeNull();
+    expect(sessionStorage.getItem(draftKey('employee-1'))).toBeNull();
   });
 
   it('«Очистить» empties the form and the stored draft and moves focus to the description', async () => {
-    writeDraft('employee', { type: 'suggestion', categoryId: 'it', description: 'Старый текст', solution: 'Решение', anonymous: true });
+    writeDraft('employee-1', { type: 'suggestion', categoryId: 'it', description: 'Старый текст', solution: 'Решение', anonymous: true });
     const { user, description, category, solution } = await openForm();
     expect(description.value).toBe('Старый текст');
     await user.click(screen.getByRole('button', { name: 'Очистить' }));
@@ -113,7 +113,7 @@ describe('#312 A2 draft in sessionStorage', () => {
     expect((screen.getByLabelText('Тип обращения') as HTMLSelectElement).value).toBe('problem');
     expect((screen.getByLabelText('Подать анонимно') as HTMLInputElement).checked).toBe(false);
     expect(screen.queryByText('Черновик восстановлен')).toBeNull();
-    expect(sessionStorage.getItem(draftKey('employee'))).toBeNull();
+    expect(sessionStorage.getItem(draftKey('employee-1'))).toBeNull();
     expect(document.activeElement).toBe(description);
   });
 
@@ -124,22 +124,22 @@ describe('#312 A2 draft in sessionStorage', () => {
     postMode = 'fail';
     await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
     await screen.findByText(/Сервер временно недоступен|Не удалось|ошиб/i);
-    expect(readDraft('employee')?.description).toBe('Текст обращения');
+    expect(readDraft('employee-1')?.description).toBe('Текст обращения');
     postMode = 'ok';
     await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
     expect(await screen.findByRole('heading', { name: 'Обращение зарегистрировано' })).toBeTruthy();
     expect(submitted).toHaveLength(1);
-    expect(sessionStorage.getItem(draftKey('employee'))).toBeNull();
+    expect(sessionStorage.getItem(draftKey('employee-1'))).toBeNull();
   });
 
   it('keeps drafts per role and ignores broken storage data', () => {
-    writeDraft('employee', { type: 'problem', categoryId: '', description: 'сотрудник', solution: '', anonymous: false });
-    expect(readDraft('manager')).toBeUndefined();
-    expect(readDraft('employee')?.description).toBe('сотрудник');
-    sessionStorage.setItem(draftKey('employee'), '{not json');
-    expect(readDraft('employee')).toBeUndefined();
-    sessionStorage.setItem(draftKey('employee'), JSON.stringify({ type: 'hack', description: 42, location: { latitude: 500, longitude: 1 } }));
-    expect(readDraft('employee')).toBeUndefined();
+    writeDraft('employee-1', { type: 'problem', categoryId: '', description: 'сотрудник', solution: '', anonymous: false });
+    expect(readDraft('manager-1')).toBeUndefined();
+    expect(readDraft('employee-1')?.description).toBe('сотрудник');
+    sessionStorage.setItem(draftKey('employee-1'), '{not json');
+    expect(readDraft('employee-1')).toBeUndefined();
+    sessionStorage.setItem(draftKey('employee-1'), JSON.stringify({ type: 'hack', description: 42, location: { latitude: 500, longitude: 1 } }));
+    expect(readDraft('employee-1')).toBeUndefined();
   });
 
   it('works without storage access', async () => {
@@ -161,7 +161,7 @@ describe('#312 A4 category cards', () => {
     expect(within(group).getByText(CATEGORY_EXAMPLES.it!)).toBeTruthy();
     // Демо-категория без примера — только в списке.
     expect(within(group).queryByText(/Категория без ответственного/)).toBeNull();
-    expect(screen.getByRole('option', { name: 'Категория без ответственного (демо)' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Категория без ответственного' })).toBeTruthy();
   });
 
   it('keeps cards and select in sync both ways', async () => {

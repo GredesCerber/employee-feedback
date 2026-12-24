@@ -1,12 +1,12 @@
 import type { Category, Complaint, ReferenceData, User } from './model.js';
-import { seedComplaints, seedReferenceData, seedUsers } from './seed.js';
-import { FilePersistence } from './persistence.js';
+import { defaults, type InitialData } from './defaults.js';
+import { FilePersistence, withoutRemovedFields } from './persistence.js';
 import type { AuditEntry, DatabasePersistence, DirectorySnapshot } from './pg-persistence.js';
 import { randomUUID } from 'node:crypto';
-import { DEFAULT_DEMO_PASSWORD, checkPassword, hashPassword } from './auth-token.js';
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { checkPassword, hashPassword } from './auth-token.js';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 
-/** Isolated demo memory store. Restart deliberately reloads the immutable seed. */
+/** Complaints and the directory in memory, written through to a file or a database when one is configured. */
 export class ComplaintStore {
   private readonly records = new Map<string, Complaint>();
   private readonly persistence?: FilePersistence;
@@ -17,35 +17,38 @@ export class ComplaintStore {
   /** Pending complaints that must share a transaction: complaint id -> its group. */
   private readonly dirtyGroups = new Map<string, Set<string>>();
   private draining: Promise<void> | null = null;
-  private resetting = false;
   private retryTimer: NodeJS.Timeout | null = null;
   /** Last database write error, null after a fully successful drain. */
   writeError: unknown = null;
   retryDelayMs = 5_000;
 
   /** `database` (DATABASE_URL) takes precedence over the single-file snapshot (PERSIST_FILE). */
-  constructor(persistFile?: string, database?: DatabasePersistence) {
+  constructor(persistFile?: string, database?: DatabasePersistence, private readonly initial?: InitialData) {
     this.database = database;
+    this.userList = structuredClone(initial?.users ?? []);
+    this.categoryList = structuredClone(initial?.categories ?? defaults.categories);
     if (persistFile !== undefined && !database) {
       this.persistence = new FilePersistence(persistFile);
       for (const item of this.persistence.load() ?? []) this.records.set(item.id, structuredClone(item));
       this.directoryFile = `${persistFile}.directory.json`;
-      try {
-        if (existsSync(this.directoryFile)) this.applyDirectory(JSON.parse(readFileSync(this.directoryFile, 'utf8')) as DirectorySnapshot);
-      } catch { /* a broken directory file falls back to the seed directory */ }
+      if (existsSync(this.directoryFile)) {
+        let snapshot: unknown;
+        try { snapshot = JSON.parse(readFileSync(this.directoryFile, 'utf8')); } catch { /* reported by applyDirectory */ }
+        this.applyDirectory(snapshot, this.directoryFile);
+      }
     }
   }
 
   private directoryFile?: string;
   private auditLog: AuditEntry[] = [];
-  /** Password hashes by user id; seeded users without one accept the published demo password. */
+  /** Password hashes by user id; a user without one cannot sign in. */
   private credentials = new Map<string, string>();
 
   setPassword(userId: string, password: string): void { this.credentials.set(userId, hashPassword(password)); this.persistDirectory(); }
-  verifyPassword(userId: string, password: string, allowDemoPassword = false): boolean {
+  hasPassword(userId: string): boolean { return this.credentials.has(userId); }
+  verifyPassword(userId: string, password: string): boolean {
     const stored = this.credentials.get(userId);
-    if (stored) return checkPassword(password, stored);
-    return allowDemoPassword && seedUsers.some(user => user.id === userId) && password === DEFAULT_DEMO_PASSWORD;
+    return stored !== undefined && checkPassword(password, stored);
   }
   /** Append to the action journal (memory and database; file mode keeps it in memory); never throws into a request. */
   audit(entry: Omit<AuditEntry, 'id' | 'at'>): void {
@@ -56,10 +59,14 @@ export class ComplaintStore {
   }
   recentAudit(limit: number): AuditEntry[] { return structuredClone(this.auditLog.slice(-limit).reverse()); }
 
-  private directoryDirty: { snapshot: DirectorySnapshot | null } | null = null;
+  private directoryDirty: { snapshot: DirectorySnapshot } | null = null;
 
-  private applyDirectory(snapshot: DirectorySnapshot): void {
-    if (!Array.isArray(snapshot.users) || !Array.isArray(snapshot.categories) || !Array.isArray(snapshot.inactive)) return;
+  /** An unreadable directory stops the start: going on without it would overwrite every account with the next change. */
+  private applyDirectory(stored: unknown, source: string): void {
+    if (!isDirectory(stored)) {
+      throw new Error(`Stored users and routing rules are damaged (${source}). Nothing was changed: restore them from a backup or remove them to start over.`);
+    }
+    const snapshot = stored;
     this.userList = structuredClone(snapshot.users);
     this.inactive.clear();
     for (const id of snapshot.inactive) this.inactive.add(id);
@@ -67,33 +74,32 @@ export class ComplaintStore {
     this.categoryList = structuredClone(snapshot.categories);
   }
 
-  /** Persist the directory after an administrator change; `null` (reset) removes stored changes. */
-  private persistDirectory(reset = false): void {
-    const snapshot: DirectorySnapshot | null = reset ? null : {
+  /** Persist the directory after an administrator change. */
+  private persistDirectory(): void {
+    const snapshot: DirectorySnapshot = {
       users: structuredClone(this.userList), inactive: [...this.inactive], categories: structuredClone(this.categoryList),
       credentials: Object.fromEntries(this.credentials) };
     if (this.directoryFile) {
       try {
-        if (snapshot === null) rmSync(this.directoryFile, { force: true });
-        else { writeFileSync(`${this.directoryFile}.tmp`, JSON.stringify(snapshot)); renameSync(`${this.directoryFile}.tmp`, this.directoryFile); }
+        writeFileSync(`${this.directoryFile}.tmp`, JSON.stringify(snapshot), { mode: 0o600 });
+        renameSync(`${this.directoryFile}.tmp`, this.directoryFile);
       } catch (error) { this.writeError = error; }
     }
     if (this.database?.saveDirectory) { this.directoryDirty = { snapshot }; void this.flush(); }
   }
 
-  /** Load stored complaints from the database; call before seed(). */
+  /** Load stored complaints from the database; call before saveInitial(). */
   async hydrate(): Promise<void> {
     if (!this.database) return;
-    for (const item of await this.database.load()) this.records.set(item.id, structuredClone(item));
+    for (const item of await this.database.load()) this.records.set(item.id, structuredClone(withoutRemovedFields(item)));
     const directory = await this.database.loadDirectory?.();
-    if (directory) this.applyDirectory(directory);
+    if (directory !== null && directory !== undefined) this.applyDirectory(directory, 'app_state.directory');
     this.auditLog = (await this.database.loadAudit?.(500)) ?? [];
   }
 
   /** Writes every pending complaint; failures stay pending and are retried (next write, flush or timer). */
   flush(): Promise<void> {
     if (!this.database) return Promise.resolve();
-    if (this.resetting) return this.draining ?? Promise.resolve();
     this.draining ??= this.drain().finally(() => { this.draining = null; });
     return this.draining;
   }
@@ -121,7 +127,6 @@ export class ComplaintStore {
       batches.set(key, [...(batches.get(key) ?? []), entry]);
     }
     for (const batch of batches.values()) {
-      if (this.resetting) return;
       try {
         if (batch.length > 1) await database.saveMany!(batch.map(([, item]) => item));
         else await database.save(batch[0]![1]);
@@ -134,7 +139,7 @@ export class ComplaintStore {
       }
     }
     // Writes queued while draining.
-    if (!this.resetting && this.dirty.size > 0 && !this.writeError) await this.drain();
+    if (this.dirty.size > 0 && !this.writeError) await this.drain();
   }
 
   private scheduleRetry(): void {
@@ -149,25 +154,32 @@ export class ComplaintStore {
     void this.flush();
   }
 
-  /** Demo directory: administrators add users, change roles and routing in memory; a demo reset restores the seed. */
-  private userList: User[] = structuredClone(seedUsers);
+  /** Directory: administrators add users, change roles and routing. */
+  private userList: User[];
   private readonly inactive = new Set<string>();
-  private categoryList: Category[] = structuredClone(seedReferenceData.categories);
+  private categoryList: Category[];
 
   /** Active users only: a deactivated user can no longer act (identity() answers 401). */
   get users(): User[] { return structuredClone(this.userList.filter(user => !this.inactive.has(user.id))); }
   get referenceData(): ReferenceData {
     const active = this.users;
-    return { departments: structuredClone(seedReferenceData.departments), categories: structuredClone(this.categoryList),
+    return { departments: structuredClone(defaults.departments), categories: structuredClone(this.categoryList),
       assignees: active.filter(user => user.role === 'manager') };
   }
   /** Every user including deactivated ones, for the admin section. */
   get allUsers(): (User & { active: boolean })[] {
     return structuredClone(this.userList).map(user => ({ ...user, active: !this.inactive.has(user.id) }));
   }
+  /** Ids of current users and of people in stored complaints: a new user must never inherit someone's requests. */
+  private knownIds(): Set<string> {
+    const ids = new Set(this.userList.map(user => user.id));
+    for (const item of this.records.values()) { ids.add(item.author.id); if (item.assignee) ids.add(item.assignee.id); }
+    return ids;
+  }
   addUser(input: { name: string; role: User['role']; departmentId: string }): User & { active: boolean } {
     let n = this.userList.length + 1;
-    while (this.userList.some(user => user.id === `${input.role}-${n}`)) n += 1;
+    const taken = this.knownIds();
+    while (taken.has(`${input.role}-${n}`)) n += 1;
     const user: User = { id: `${input.role}-${n}`, name: input.name, role: input.role, departmentId: input.departmentId };
     this.userList.push(user);
     this.persistDirectory();
@@ -194,19 +206,14 @@ export class ComplaintStore {
     this.persistDirectory();
     return structuredClone(category);
   }
-  private resetDirectory(): void {
-    this.userList = structuredClone(seedUsers);
-    this.inactive.clear();
-    this.credentials.clear();
-    this.categoryList = structuredClone(seedReferenceData.categories);
-  }
 
-  seed() {
+  /** Creates the snapshot file on the first start and adds the initial complaints, if any were passed. */
+  saveInitial(): void {
     const snapshot = new Map(this.records);
-    for (const complaint of seedComplaints()) {
+    for (const complaint of this.initial?.complaints ?? []) {
       if (!snapshot.has(complaint.id)) snapshot.set(complaint.id, structuredClone(complaint));
     }
-    this.persistence?.saveSeed([...snapshot.values()]);
+    this.persistence?.saveInitial([...snapshot.values()]);
     for (const [id, item] of snapshot) {
       if (!this.records.has(id)) this.enqueue(item);
       this.records.set(id, item);
@@ -220,7 +227,6 @@ export class ComplaintStore {
   save(item: Complaint): void { this.saveMany([item]); }
   /** All or nothing: one file write, one database transaction (a common problem changes several complaints). */
   saveMany(items: Complaint[]): void {
-    if (this.resetting) throw new Error('Demo reset is in progress. Retry the write after reset.');
     const copies = items.map(item => structuredClone(item));
     const snapshot = new Map(this.records);
     for (const copy of copies) snapshot.set(copy.id, copy);
@@ -236,38 +242,19 @@ export class ComplaintStore {
     }
     void this.flush();
   }
-  /**
-   * Replace everything with the immutable seed. Durable storage is rewritten first,
-   * memory is published only afterwards, so a failure leaves the store untouched.
-   */
-  async reset(): Promise<number> {
-    if (this.resetting) throw new Error('Demo reset is already in progress.');
-    this.resetting = true;
-    try {
-      // Finish the current write before replacing the database, and prevent any
-      // queued snapshot or retry from restoring pre-reset data afterwards.
-      await this.draining;
-      const seed = seedComplaints();
-      this.persistence?.save(seed);
-      await this.database?.replaceAll(seed);
-      this.dirty.clear();
-      this.dirtyGroups.clear();
-      if (this.retryTimer) clearTimeout(this.retryTimer);
-      this.retryTimer = null;
-      this.writeError = null;
-      this.resetDirectory();
-      this.persistDirectory(true);
-      this.records.clear();
-      for (const item of seed) this.records.set(item.id, structuredClone(item));
-      return seed.length;
-    } finally {
-      this.resetting = false;
-      // A failed replacement keeps the existing memory and pending writes.
-      if (this.dirty.size > 0 || this.directoryDirty) void this.flush();
-    }
-  }
   get(id: string): Complaint | undefined {
     const record = this.records.get(id);
     return record ? structuredClone(record) : undefined;
   }
+}
+
+function isDirectory(value: unknown): value is DirectorySnapshot {
+  if (typeof value !== 'object' || value === null) return false;
+  const { users, categories, inactive, credentials } = value as Partial<Record<keyof DirectorySnapshot, unknown>>;
+  const rows = (list: unknown, ...fields: string[]) => Array.isArray(list)
+    && list.every(row => typeof row === 'object' && row !== null && fields.every(field => typeof (row as Record<string, unknown>)[field] === 'string'));
+  return rows(users, 'id', 'name', 'role', 'departmentId') && rows(categories, 'id', 'name')
+    && Array.isArray(inactive) && inactive.every(id => typeof id === 'string')
+    && (credentials === undefined || (typeof credentials === 'object' && credentials !== null
+      && Object.values(credentials).every(hash => typeof hash === 'string')));
 }

@@ -32,7 +32,7 @@ export function WeeklyDigest({ department }: { department: string }) {
     </div>}
     {result.error && <LoadError message={result.error} retry={result.reload} retryAfter={result.retryAfter} />}
     {digest && <>
-      <p><span className="imitation-badge" title={digest.source === 'llm'
+      <p><span className="source-badge" title={digest.source === 'llm'
         ? t("Текст составила модель по агрегатам. Проверьте выводы по указанным числам.")
         : t("Шаблон по агрегатам: без ключа, при недоступной модели или пустом периоде.")}>
         {digest.source === 'llm' ? t("ИИ") : t("Шаблон (без ИИ)")}

@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { Complaint } from '../src/features/complaint';
+import { TestApp, signInAs } from './testApp';
 
 // #114: загрузка дольше 300 мс, 5xx и сеть с «Повторить», 429 с Retry-After, пустые состояния.
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
@@ -48,8 +48,8 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstu
 
 async function open(path: string, role: 'employee' | 'manager' | 'admin' = 'employee') {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={[role === 'employee' ? path : '/']}><App /></MemoryRouter>);
-  if (role !== 'employee') await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), role);
+  render(<MemoryRouter initialEntries={[role === 'employee' ? path : '/']}><TestApp /></MemoryRouter>);
+  if (role !== 'employee') await signInAs(role);
   return user;
 }
 
@@ -74,7 +74,7 @@ describe('#114 loading indicator', () => {
   it('does not flash the indicator for fast responses', async () => {
     mode.list = 'hang';
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    render(<MemoryRouter initialEntries={['/my']}><App /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/my']}><TestApp /></MemoryRouter>);
     await act(async () => { await vi.advanceTimersByTimeAsync(200); });
     expect(screen.queryByText(/Загрузка обращений/)).toBeNull();
     await act(async () => { await vi.advanceTimersByTimeAsync(200); });

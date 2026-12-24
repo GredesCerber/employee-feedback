@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { demoUsers, useSession } from '../app/session';
+import { useSession } from '../app/session';
 import { ApiError } from '../api/client';
 import { useI18n } from '../i18n';
 import { readLastComplaint, saveLastComplaint, useLastComplaint } from './lastComplaintStore';
@@ -13,14 +13,14 @@ const copy = {
 };
 
 export function LastComplaintButton() {
-  const { role, api } = useSession();
+  const { role, userId, api } = useSession();
   const { locale } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
-  const id = useLastComplaint(role);
+  const id = useLastComplaint(userId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ scope: string; text: string } | null>(null);
-  const scope = `${role}:${demoUsers[role]}`;
+  const scope = `${role}:${userId}`;
   const current = useRef({ scope, generation: 0 });
   if (current.current.scope !== scope) current.current = { scope, generation: current.current.generation + 1 };
   const labels = copy[locale];
@@ -37,16 +37,16 @@ export function LastComplaintButton() {
     setBusy(true);
     try {
       const result = await api.GET('/complaints/{complaintId}', { params: { path: { complaintId: id } } });
-      if (current.current.generation !== generation || readLastComplaint(role) !== id) return;
+      if (current.current.generation !== generation || readLastComplaint(userId) !== id) return;
       if (result.response.status === 403 || result.response.status === 404) {
-        saveLastComplaint(role, null);
+        saveLastComplaint(userId, null);
         setError({ scope: requestedScope, text: labels.unavailable });
       } else if (result.response.ok && result.data) navigate(path);
       else setError({ scope: requestedScope, text: labels.network });
     } catch (error) {
-      if (current.current.generation === generation && readLastComplaint(role) === id) {
+      if (current.current.generation === generation && readLastComplaint(userId) === id) {
         if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
-          saveLastComplaint(role, null);
+          saveLastComplaint(userId, null);
           setError({ scope: requestedScope, text: labels.unavailable });
         } else setError({ scope: requestedScope, text: labels.network });
       }

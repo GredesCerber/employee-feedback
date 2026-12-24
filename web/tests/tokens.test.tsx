@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
+import { TestApp } from './testApp';
 
 // #106: дизайн-токены, тёмная тема с памятью, цвета только в tokens.css, контраст по WCAG.
 const src = existsSync(resolve('src/styles')) ? resolve('src') : resolve('web/src');
@@ -97,7 +97,7 @@ describe('#106 theme switcher', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ items: [], total: 0, limit: 20, offset: 0 })));
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); document.documentElement.removeAttribute('data-theme'); });
-  const open = () => { const user = userEvent.setup(); const view = render(<MemoryRouter initialEntries={['/my']}><App /></MemoryRouter>); return { user, ...view }; };
+  const open = () => { const user = userEvent.setup(); const view = render(<MemoryRouter initialEntries={['/my']}><TestApp /></MemoryRouter>); return { user, ...view }; };
   const themeButton = (label: string) => screen.getByRole('button', { name: 'Тема: ' + label });
 
   it('follows the system by default and applies the chosen dark theme', async () => {

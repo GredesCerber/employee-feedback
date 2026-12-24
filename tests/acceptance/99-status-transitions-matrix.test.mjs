@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 // #99: полный перебор 49 пар «из -> в» против x-status-transitions контракта.
 // Тест работает in-process (app.inject): без сети и Docker.
@@ -12,7 +12,7 @@ const TERMINAL = ['implemented', 'rejected', 'closed'];
 const EXPLANATION = 'Обоснованное решение по обращению.';
 
 const req = (app, method, url, payload, user = 'manager-1') => app.inject({ method, url,
-  headers: { 'x-demo-user': user }, ...(payload === undefined ? {} : { payload }) });
+  headers: { authorization: bearer(user) }, ...(payload === undefined ? {} : { payload }) });
 
 async function fresh(t) {
   const app = buildApp(); t.after(() => app.close());
@@ -143,5 +143,5 @@ test('#99 motivated refusal without explanation is 422 and changes nothing', asy
 test('#99 suite runs offline: only in-process app, no network or container modules', () => {
   const source = readFileSync(new URL(import.meta.url), 'utf8');
   const imports = [...source.matchAll(/^import .* from '([^']+)'/gm)].map(m => m[1]);
-  assert.deepEqual(imports.sort(), ['../../api/dist/app.js', 'node:assert/strict', 'node:fs', 'node:test']);
+  assert.deepEqual(imports.sort(), ['../fixtures/api.mjs', 'node:assert/strict', 'node:fs', 'node:test']);
 });

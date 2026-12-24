@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
+import { TestApp } from './testApp';
 
 let submitted: unknown[];
 beforeEach(() => {
@@ -24,7 +24,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 async function invalidForm() {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={['/submit']}><App /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/submit']}><TestApp /></MemoryRouter>);
   const category = await screen.findByLabelText('Категория');
   const description = screen.getByLabelText('Описание');
   const send = screen.getByRole('button', { name: 'Отправить обращение' });

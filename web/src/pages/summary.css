@@ -67,8 +67,6 @@
 @media (max-width: 1050px) { .summary-metrics, .summary-metrics:has(.summary-overdue) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summary-sections { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .metric-card, .summary-table-panel { padding: var(--space-3); } }
 
-.summary-reset { margin: 0 0 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.summary-reset p { margin: 0; font-size: 13px; }
 .summary-overdue a { margin-top: auto; font-size: var(--font-size-xs); }
 
 .summary-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -76,8 +74,8 @@
 
 /* Печать сводки (#346): только содержимое страницы, без шапки, меню и кнопок. Диаграммы — без анимации и в цвете. */
 @media print {
-  body:has(.summary-page) :is(.skip-link, .app-header, .demo-notice, .workspace-sidebar, .notification-bell, .demo-hint, .demo-controls) { display: none !important; }
-  .summary-page :is(button:not(.dashboard-section-toggle), .summary-actions, .summary-reset, .summary-export-message, .topic-links, .summary-overdue a, .routing-rules, .collapsible-chevron) { display: none !important; }
+  body:has(.summary-page) :is(.skip-link, .app-header, .workspace-sidebar, .notification-bell, .notice-box, .app-footer) { display: none !important; }
+  .summary-page :is(button:not(.dashboard-section-toggle), .summary-actions, .summary-export-message, .topic-links, .summary-overdue a, .routing-rules, .collapsible-chevron) { display: none !important; }
   /* Свёрнутые на экране панели печатаются целиком: заголовок-кнопка остаётся обычным текстом. */
   .summary-page .collapsible-body[hidden] { display: block !important; }
   .summary-page .dashboard-section-toggle { pointer-events: none; }

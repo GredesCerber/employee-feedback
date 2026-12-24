@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 const contract = JSON.parse(readFileSync(new URL('../../contracts/api.yaml', import.meta.url), 'utf8'));
-const read = (app, url, user = 'manager-1') => app.inject({ url, headers: { 'x-demo-user': user } });
+const read = (app, url, user = 'manager-1') => app.inject({ url, headers: { authorization: bearer(user) } });
 
 test('#289 contract declares assignee=me for list and export', () => {
   for (const path of ['/complaints', '/complaints/export']) {

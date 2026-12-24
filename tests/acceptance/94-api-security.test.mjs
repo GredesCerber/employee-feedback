@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 function setup(t, origins, overrides = {}) {
   const values = { CORS_ORIGINS: origins, NODE_ENV: 'test', RATE_LIMIT_MAX: '0', ...overrides };
@@ -9,7 +9,7 @@ function setup(t, origins, overrides = {}) {
   t.after(() => { for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value; });
   const app = buildApp(); t.after(() => app.close()); return app;
 }
-const read = (app, origin) => app.inject({ url: '/complaints', headers: { 'x-demo-user': 'employee-1', ...(origin ? { origin } : {}) } });
+const read = (app, origin) => app.inject({ url: '/complaints', headers: { authorization: bearer('employee-1'), ...(origin ? { origin } : {}) } });
 
 test('#94 security headers protect successful responses and errors', async t => {
   const app = setup(t);
@@ -35,11 +35,11 @@ test('#94 only configured origins receive CORS without restricting server access
   }
 });
 
-test('#94 allowed preflight accepts browser methods and demo role headers', async t => {
+test('#94 allowed preflight accepts browser methods and the session token header', async t => {
   const app = setup(t, 'http://a.test');
   const response = await app.inject({ method: 'OPTIONS', url: '/complaints/complaint-1/status', headers: {
     origin: 'http://a.test', 'access-control-request-method': 'PATCH',
-    'access-control-request-headers': 'content-type,x-demo-user,x-request-id',
+    'access-control-request-headers': 'content-type,authorization,x-request-id',
   } });
   assert.equal(response.statusCode, 204);
   assert.equal(response.body, '');
@@ -47,7 +47,8 @@ test('#94 allowed preflight accepts browser methods and demo role headers', asyn
   const methods = response.headers['access-control-allow-methods'].split(/\s*,\s*/);
   for (const method of ['GET', 'POST', 'PATCH', 'OPTIONS']) assert.ok(methods.includes(method));
   const headers = response.headers['access-control-allow-headers'].toLowerCase().split(/\s*,\s*/);
-  for (const header of ['content-type', 'x-demo-user', 'x-request-id']) assert.ok(headers.includes(header));
+  for (const header of ['content-type', 'authorization', 'x-request-id']) assert.ok(headers.includes(header));
+  assert.ok(!headers.some(header => header.startsWith('x-demo')), headers.join());
   assert.equal(response.headers['access-control-allow-credentials'], undefined);
   assert.equal(response.headers['x-content-type-options'], 'nosniff');
 });
@@ -64,7 +65,7 @@ test('#94 missing configuration disables CORS including preflight', async t => {
 
 test('#94 allowed origins receive CORS and security headers on rate-limit errors', async t => {
   const app = setup(t, 'http://a.test', { NODE_ENV: 'development', RATE_LIMIT_MAX: '1' });
-  const request = { method: 'POST', url: '/complaints', headers: { origin: 'http://a.test', 'x-demo-user': 'employee-1' }, payload: { type: 'problem', categoryId: 'cross_department', description: 'Проверка CORS.' } };
+  const request = { method: 'POST', url: '/complaints', headers: { origin: 'http://a.test', authorization: bearer('employee-1') }, payload: { type: 'problem', categoryId: 'cross_department', description: 'Проверка CORS.' } };
   assert.equal((await app.inject(request)).statusCode, 201);
   const response = await app.inject(request);
   assert.equal(response.statusCode, 429);

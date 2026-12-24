@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildApp } from '../dist/app.js';
+import { buildApp } from '../../tests/fixtures/api.mjs';
 
 test('CORS rejects wildcard and non-origin configuration instead of broadening access', t => {
   const previous = process.env.CORS_ORIGINS;

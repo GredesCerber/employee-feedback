@@ -2,7 +2,7 @@ import type { components } from '../api/client';
 import type { LocationPoint } from './MapPicker';
 
 /**
- * Черновик формы подачи (#312 A2). Хранится в sessionStorage отдельно для каждой демо-роли:
+ * Черновик формы подачи (#312 A2). Хранится в sessionStorage отдельно для каждого пользователя:
  * живёт, пока открыта вкладка, переживает уход на другие экраны и обратно.
  * Очищается после успешной отправки и кнопкой «Очистить»; после ошибки отправки остаётся.
  */
@@ -19,8 +19,8 @@ export type SubmitDraft = {
 export const DRAFT_KEY_PREFIX = 'employee-feedback.submit-draft.';
 const types: readonly ComplaintType[] = ['problem', 'suggestion', 'praise'];
 
-export function draftKey(role: string): string {
-  return `${DRAFT_KEY_PREFIX}${role}`;
+export function draftKey(userId: string): string {
+  return `${DRAFT_KEY_PREFIX}${userId}`;
 }
 
 export function isEmptyDraft(draft: SubmitDraft): boolean {
@@ -37,9 +37,9 @@ function validPoint(value: unknown): LocationPoint | undefined {
 }
 
 /** Читает черновик; повреждённые или чужие данные и недоступное хранилище дают undefined. */
-export function readDraft(role: string): SubmitDraft | undefined {
+export function readDraft(userId: string): SubmitDraft | undefined {
   try {
-    const raw = sessionStorage.getItem(draftKey(role));
+    const raw = sessionStorage.getItem(draftKey(userId));
     if (!raw) return undefined;
     const value = JSON.parse(raw) as Record<string, unknown>;
     if (!value || typeof value !== 'object') return undefined;
@@ -58,13 +58,13 @@ export function readDraft(role: string): SubmitDraft | undefined {
 }
 
 /** Пустой черновик не храним: удаляем ключ. Ошибки хранилища (приватный режим, квота) молча игнорируются. */
-export function writeDraft(role: string, draft: SubmitDraft): void {
+export function writeDraft(userId: string, draft: SubmitDraft): void {
   try {
-    if (isEmptyDraft(draft)) sessionStorage.removeItem(draftKey(role));
-    else sessionStorage.setItem(draftKey(role), JSON.stringify(draft));
+    if (isEmptyDraft(draft)) sessionStorage.removeItem(draftKey(userId));
+    else sessionStorage.setItem(draftKey(userId), JSON.stringify(draft));
   } catch { /* хранилище недоступно: форма работает без черновика */ }
 }
 
-export function clearDraft(role: string): void {
-  try { sessionStorage.removeItem(draftKey(role)); } catch { /* хранилище недоступно */ }
+export function clearDraft(userId: string): void {
+  try { sessionStorage.removeItem(draftKey(userId)); } catch { /* хранилище недоступно */ }
 }

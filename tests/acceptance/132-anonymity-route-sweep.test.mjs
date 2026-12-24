@@ -5,18 +5,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { buildApp } from '../../api/dist/app.js';
-import { seedUsers } from '../../api/dist/seed.js';
+import { buildApp, bearer, dataset } from '../fixtures/api.mjs';
 
 const contract = JSON.parse(readFileSync(new URL('../../contracts/api.yaml', import.meta.url), 'utf8'));
 const httpMethods = new Set(['get', 'post', 'patch', 'put', 'delete']);
 const operations = Object.entries(contract.paths).flatMap(([path, value]) => Object.entries(value)
   .filter(([method]) => httpMethods.has(method)).map(([method, operation]) => ({ path, method, ...operation })));
 
-// The seed author with a single seeded complaint; that record is dropped from the store so that the only trace of
+// The dataset author with a single complaint; that record is dropped from the store so that the only trace of
 // the author in the data is the complaint under test (the baseline test proves it).
-const author = seedUsers.find((user) => user.role === 'employee' && user.name === 'Сотрудник проектирования');
-assert.ok(author, 'seed author exists');
+const author = dataset().users.find((user) => user.role === 'employee' && user.name === 'Сотрудник проектирования');
+assert.ok(author, 'dataset author exists');
 const NEEDLES = [author.id, author.name];
 const MARK = 'Аноним132маркер';
 const READERS = ['manager-1', 'admin-1'];
@@ -52,11 +51,11 @@ function newApp(t) {
     try { await app.close(); } finally { globalThis.fetch = originalFetch; }
     assert.deepEqual(networkCalls, [], 'acceptance test must make no external HTTP calls');
   });
-  // Test-only fixture isolation: remove the author's seeded complaints (private Map, no product code touched).
+  // Test-only fixture isolation: remove the author's dataset complaints (private Map, no product code touched).
   const records = app.store.records;
   for (const [id, item] of [...records]) if (item.author.id === author.id) records.delete(id);
   const req = (method, url, payload, user = 'manager-1') => app.inject({ method, url,
-    headers: user ? { 'x-demo-user': user } : {}, ...(payload === undefined ? {} : { payload }) });
+    headers: user ? { authorization: bearer(user) } : {}, ...(payload === undefined ? {} : { payload }) });
   return { app, req };
 }
 const create = async (req, extra = {}) => json(await req('POST', '/complaints', { type: 'problem',
@@ -87,11 +86,11 @@ const probes = {
 // Directory endpoints intentionally expose user names (including the author), so they are
 // covered in an isolated scenario that checks for complaint linkage instead of author-name leaks.
 const directoryOperations = new Set([
-  'listDemoAccounts', 'listAdminUsers', 'createAdminUser', 'updateAdminUser', 'updateAdminCategory',
+  'listAdminUsers', 'createAdminUser', 'updateAdminUser', 'updateAdminCategory',
   'login', 'logout', 'listAuditLog',
 ]);
 /** Operations that change state; exercised in the mutation scenario (as manager) or by the author. */
-const mutations = ['createComplaint', 'assignComplaint', 'changeComplaintStatus', 'addComment', 'recordDecision', 'undoLastAction', 'resetDemo', 'translateComplaintText', 'recordFeedback', 'createProblem', 'getComplaintAdvice'];
+const mutations = ['createComplaint', 'assignComplaint', 'changeComplaintStatus', 'addComment', 'recordDecision', 'undoLastAction', 'translateComplaintText', 'recordFeedback', 'createProblem', 'getComplaintAdvice'];
 
 test('#132 every contract operation has an anonymity probe (new routes cannot dodge the sweep)', () => {
   assert.ok(operations.length >= 19, `contract lists ${operations.length} operations`);
@@ -102,7 +101,7 @@ test('#132 every contract operation has an anonymity probe (new routes cannot do
 });
 
 test('#132 directory and admin operations do not link users or categories to anonymous complaints', async (t) => {
-  const { req } = newApp(t);
+  const { app, req } = newApp(t);
   const item = await create(req, { anonymous: true });
   const managerComment = 'directory-sweep-manager-comment-132';
   json(await req('POST', `/complaints/${item.id}/comments`, { kind: 'comment', text: managerComment }), 201);
@@ -123,11 +122,9 @@ test('#132 directory and admin operations do not link users or categories to ano
     return response;
   };
 
-  // The login directory is public, while management reads and writes are admin-only.
-  await probe('listDemoAccounts', 'GET', '/demo-accounts', undefined, null, 200);
-  await probe('listDemoAccounts', 'GET', '/demo-accounts', undefined, 'manager-1', 200);
-  await probe('listDemoAccounts', 'GET', '/demo-accounts', undefined, 'admin-1', 200);
-  await probe('login', 'POST', '/auth/login', { login: 'manager-1', password: 'demo1234' }, null, 200);
+  // Management reads and writes are admin-only.
+  app.store.setPassword('manager-1', 'Stored-password-132');
+  await probe('login', 'POST', '/auth/login', { login: 'manager-1', password: 'Stored-password-132' }, null, 200);
   await probe('logout', 'POST', '/auth/logout', {}, 'manager-1', 200);
   await probe('listAuditLog', 'GET', '/admin/audit', undefined, 'admin-1', 200);
   await probe('listAdminUsers', 'GET', '/admin/users', undefined, 'manager-1', 403);
@@ -345,22 +342,5 @@ test('#132 non-anonymous complaints are unchanged: managers and admins still see
     // Searching by the author name keeps working for regular complaints.
     const byName = json(await req('GET', `/complaints?limit=100&q=${encodeURIComponent(MARK)}`, undefined, user), 200);
     assert.ok(byName.items.some((entry) => entry.id === item.id));
-  }
-});
-
-test('#132 demo reset (admin) and its aftermath leak nothing about an anonymous author', async (t) => {
-  const { req } = newApp(t);
-  const item = await create(req, { anonymous: true });
-  assert.equal((await req('POST', '/demo/reset', undefined, 'manager-1')).statusCode, 403);
-  noLeak(await req('POST', '/demo/reset', undefined, 'manager-1'), 'manager reset (403)');
-  const reset = await req('POST', '/demo/reset', undefined, 'admin-1');
-  assert.equal(reset.statusCode, 200, reset.body);
-  assert.ok(!reset.body.includes(item.id) || leaked(reset).length === 0);
-  // After reset the seed returns; the sweep over the read side still shows no identity of an anonymous author
-  // (the test author’s seed complaint is regular data and is excluded from this check by id).
-  const anonAgain = await create(req, { anonymous: true });
-  for (const user of READERS) {
-    const card = await req('GET', `/complaints/${anonAgain.id}`, undefined, user);
-    noLeak(card, `${user} card after reset`);
   }
 });

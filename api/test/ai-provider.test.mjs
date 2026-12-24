@@ -6,17 +6,17 @@ import { readFileSync } from 'node:fs';
 import { Writable } from 'node:stream';
 import test from 'node:test';
 import Ajv from 'ajv';
-import { buildApp } from '../dist/app.js';
+import { buildApp, bearer } from '../../tests/fixtures/api.mjs';
 import { aiConfigFromEnv, createAiProvider } from '../dist/ai/provider.js';
 import { suggestByRules } from '../dist/ai/rules.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const fixture = JSON.parse(read('./fixtures/anthropic-category-response.json'));
-const seed = JSON.parse(read('../data/seed.json'));
+const rows = JSON.parse(read('../../tests/fixtures/complaints.json'));
 const contract = JSON.parse(read('../../contracts/api.yaml'));
 const FAKE_KEY = 'fake-test-key-149-not-a-real-secret';
 
-/** Текст с ключевыми словами категории «Интеграции и IT», которого нет среди записанных примеров. */
+/** Текст с ключевыми словами категории «Интеграции и IT», которого нет среди обращений набора. */
 const IT_TEXT = 'Программа учёта снова зависает при выгрузке, нужна настройка синхронизации между системами.';
 /** Текст про обучение: правила должны дать другую категорию, чем фикстура LLM (it). */
 const TRAINING_TEXT = 'Хотим регулярный семинар и обучение для стажёров по работе с прайс-листами.';
@@ -43,7 +43,7 @@ function setup(t) {
 
 async function suggest(app, text, user = 'employee-1') {
   const response = await app.inject({ method: 'GET', url: `/complaints/suggest-category?text=${encodeURIComponent(text)}`,
-    headers: { 'x-demo-user': user } });
+    headers: { authorization: bearer(user) } });
   assert.equal(response.statusCode, 200, response.body);
   const body = response.json();
   assert.ok(validSuggestion(body), JSON.stringify(validSuggestion.errors));
@@ -76,12 +76,12 @@ test('149 без ключа: правила слов, source=rules, сети н�
   assert.equal(network.mock.callCount(), 0);
 });
 
-test('149 без ключа: записанные примеры #121 остаются demo-fixture, неизвестный и короткий текст дают none', async t => {
+test('149 без ключа: обращение набора получает категорию по правилам, неизвестный и короткий текст дают none', async t => {
   restoreEnv(t, 'ANTHROPIC_API_KEY', undefined);
   const { app } = setup(t);
-  const a001 = seed.find(row => row.number === 'A-001');
+  const a001 = rows.find(row => row.number === 'A-001');
   assert.deepEqual((await suggest(app, a001.description)).body,
-    { category: { id: a001.categoryId, name: a001.category }, source: 'demo-fixture' });
+    { category: { id: a001.categoryId, name: a001.category }, source: 'rules' });
   for (const text of ['Квантовый банан танцует над лунным болотом', 'коротко', '   ', 'IT сбой  ']) {
     assert.deepEqual((await suggest(app, text)).body, { category: null, source: 'none' }, text);
   }
@@ -90,12 +90,12 @@ test('149 без ключа: записанные примеры #121 остаю
 test('149 правила возвращают ожидаемую категорию для каждого обращения датасета', () => {
   const rules = JSON.parse(read('../data/ai-rules.json'));
   assert.ok(Array.isArray(rules) && rules.length > 0);
-  const references = { categories: [...new Map(seed.map(row => [row.categoryId, { id: row.categoryId, name: row.category }])).values()] };
+  const references = { categories: [...new Map(rows.map(row => [row.categoryId, { id: row.categoryId, name: row.category }])).values()] };
   for (const rule of rules) {
     assert.ok(references.categories.some(category => category.id === rule.categoryId), `нет категории ${rule.categoryId}`);
     assert.ok(Array.isArray(rule.keywords) && rule.keywords.length > 0);
   }
-  for (const row of seed) {
+  for (const row of rows) {
     assert.deepEqual(suggestByRules(row.description, references), { id: row.categoryId, name: row.category }, row.number);
   }
   assert.equal(suggestByRules('Квантовый банан танцует над лунным болотом', references), null);
@@ -180,13 +180,13 @@ test('149 таймаут вызова LLM: ответ строят правил�
   assert.equal(createAiProvider({ apiKey: FAKE_KEY }).timeoutMs, 15000, 'таймаут по умолчанию 15 с (у моделей с рассуждением 3 с мало)');
 });
 
-test('149 упавший LLM не ломает записанные примеры: остаётся demo-fixture', async t => {
+test('149 перегруженный LLM (529) на обращении набора: ответ строят правила', async t => {
   const { app } = setup(t);
   const { fetch } = fakeFetch(() => json({ type: 'error', error: { type: 'overloaded_error', message: 'x' } }, 529));
   app.ai = createAiProvider({ apiKey: FAKE_KEY, fetch });
-  const a007 = seed.find(row => row.number === 'A-007');
+  const a007 = rows.find(row => row.number === 'A-007');
   assert.deepEqual((await suggest(app, a007.description)).body,
-    { category: { id: a007.categoryId, name: a007.category }, source: 'demo-fixture' });
+    { category: { id: a007.categoryId, name: a007.category }, source: 'rules' });
 });
 
 test('149 модель честно ответила «не знаю» или текст короткий: source=none, короткий текст в LLM не уходит', async t => {
@@ -206,7 +206,7 @@ test('149 формат #121 сохранён: роли, 401 и 422 как ран
   const { app } = setup(t);
   for (const user of ['employee-1', 'manager-1', 'admin-1']) assert.equal((await suggest(app, IT_TEXT, user)).body.source, 'rules');
   for (const url of ['/complaints/suggest-category', `/complaints/suggest-category?text=${'я'.repeat(5001)}`]) {
-    assert.equal((await app.inject({ method: 'GET', url, headers: { 'x-demo-user': 'employee-1' } })).statusCode, 422);
+    assert.equal((await app.inject({ method: 'GET', url, headers: { authorization: bearer('employee-1') } })).statusCode, 422);
   }
   assert.equal((await app.inject({ method: 'GET', url: '/complaints/suggest-category?text=достаточно длинный текст' })).statusCode, 401);
 });

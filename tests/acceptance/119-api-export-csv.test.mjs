@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildApp } from '../../api/dist/app.js';
+import { buildApp, bearer } from '../fixtures/api.mjs';
 
 function setup(t) {
   const app = buildApp(); t.after(() => app.close());
@@ -14,7 +14,7 @@ function setup(t) {
   return { app, add };
 }
 const get = (app, query = {}, user = 'manager-1') => app.inject({
-  url: '/complaints/export?' + new URLSearchParams(query), headers: user ? { 'x-demo-user': user } : {} });
+  url: '/complaints/export?' + new URLSearchParams(query), headers: user ? { authorization: bearer(user) } : {} });
 // Minimal RFC 4180 parser.
 function parseCsv(text) {
   const rows = []; let row = [], cell = '', quoted = false;

@@ -4,15 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { components } from '../src/api/client';
+import { TestApp, requestUser } from './testApp';
 
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
 const complaint: components['schemas']['Complaint'] = contract.paths['/complaints'].post.responses['201'].content['application/json'].examples.routed.value;
 const reference = contract.components.schemas.ReferenceData.examples[0];
 const rejected = { ...complaint, status: 'rejected', nextAction: 'Ознакомьтесь с причиной отказа.', decision: { outcome: 'rejected', explanation: 'Нет подходящего помещения.', actions: 'Вернуться к вопросу при перепланировке.', author: complaint.assignee, createdAt: complaint.createdAt } };
-const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><TestApp /></MemoryRouter>);
 let requests: Request[];
 let failCreate: boolean;
 let failList: boolean;
@@ -50,7 +50,7 @@ describe('author journey', () => {
     expect(screen.getByText(complaint.number)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Открыть обращение' }).getAttribute('href')).toBe(`/my/${complaint.id}`);
     const request = requests.find(item => item.method === 'POST');
-    expect(request?.headers.get('X-Demo-User')).toBe('employee-1');
+    expect(requestUser(request!)).toBe('employee-1');
     expect(await request?.json()).toEqual({ type: 'problem', categoryId: 'cross_department', description: 'В заявках не хватает параметров.' });
   });
 

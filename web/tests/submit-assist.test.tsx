@@ -2,8 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
-import { ABOUT_ROWS } from '../src/features/demo';
+import { TestApp } from './testApp';
 
 // #128 (идея #83): похожие обращения и «Подсказать категорию» в форме подачи. Подменённый fetch, без сети.
 const categories = [
@@ -35,14 +34,14 @@ beforeEach(() => {
       { id: 'a-1', number: 'A-001', categoryId: 'cross_department', categoryName: 'Межотдельное взаимодействие', status: 'in_review', score: 0.8 },
       { id: 'a-2', number: 'A-007', categoryId: 'it_support', categoryName: 'ИТ и доступы', status: 'closed', score: 0.3 },
     ] });
-    return Response.json(current === 'none' ? { category: null, source: 'none' } : { category: { id: 'it_support', name: 'ИТ и доступы' }, source: 'demo-fixture' });
+    return Response.json(current === 'none' ? { category: null, source: 'none' } : { category: { id: 'it_support', name: 'ИТ и доступы' }, source: 'rules' });
   }));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 async function openForm() {
   const user = userEvent.setup();
-  render(<MemoryRouter initialEntries={['/submit']}><App /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/submit']}><TestApp /></MemoryRouter>);
   const description = await screen.findByLabelText('Описание');
   return { user, description: description as HTMLTextAreaElement };
 }
@@ -92,7 +91,7 @@ describe('#128 similar complaints', () => {
 });
 
 describe('#128 category suggestion', () => {
-  it('fills the category from the API with a «Демо ИИ» badge that says it is a recorded answer', async () => {
+  it('fills the category from the API with a badge that says it came from rules, not from a model', async () => {
     const { user, description } = await openForm();
     expect((screen.getByRole('button', { name: 'Подсказать категорию' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(description, { target: { value: text } });
@@ -100,9 +99,9 @@ describe('#128 category suggestion', () => {
     await waitFor(() => expect((screen.getByLabelText('Категория') as HTMLSelectElement).value).toBe('it_support'));
     const note = screen.getByRole('status', { name: 'Подсказка категории' });
     expect(note.textContent).toMatch(/ИТ и доступы/);
-    const badge = note.querySelector('.imitation-badge');
-    expect(badge?.textContent).toMatch(/Демо ИИ/);
-    expect(badge?.textContent).toMatch(/записанный ответ/);
+    const badge = note.querySelector('.source-badge');
+    expect(badge?.textContent).toMatch(/Правила \(без ИИ\)/);
+    expect(badge?.textContent).toMatch(/локальные правила/);
     expect(badge?.textContent).toMatch(/не живая модель/);
   });
 
@@ -156,14 +155,5 @@ describe('#128 errors never block submission', () => {
     await user.click(screen.getByRole('button', { name: 'Подсказать категорию' }));
     expect((await screen.findByRole('status', { name: 'Подсказка категории' })).textContent).toMatch(/Слишком много запросов/);
     expect((screen.getByRole('button', { name: 'Отправить обращение' }) as HTMLButtonElement).disabled).toBe(false);
-  });
-});
-
-describe('#128 «О прототипе»', () => {
-  it('no longer says the AI helper is missing', () => {
-    const row = ABOUT_ROWS.find(item => item.feature.startsWith('ИИ-помощник'))!;
-    expect(row.build ?? '').not.toMatch(/ещё нет/);
-    expect(row.done ?? '').toMatch(/подсказка категории/);
-    expect(row.build ?? '').toContain('Демо ИИ');
   });
 });

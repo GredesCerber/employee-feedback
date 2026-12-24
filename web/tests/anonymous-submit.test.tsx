@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { components } from '../src/api/client';
+import { TestApp, signInAs } from './testApp';
 
 // #129: флажок «Подать анонимно». API (#123) мокается по контракту: anonymous в теле, AnonymousActor без id.
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); localStorage.clear(); });
 
-const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><TestApp /></MemoryRouter>);
 async function fill(user: ReturnType<typeof userEvent.setup>) {
   await user.selectOptions(await screen.findByLabelText('Категория'), reference.categories[0].id);
   await user.type(screen.getByLabelText('Описание'), 'Не работает принтер');
@@ -95,7 +95,7 @@ describe('#129 anonymous submission', () => {
     listItems = [managerView];
     const user = userEvent.setup();
     open('/queue');
-    await user.selectOptions(await screen.findByLabelText('Демонстрационная роль'), 'manager');
+    await signInAs('manager');
     await user.click(await screen.findByRole('link', { name: managerView.number }));
     expect(await screen.findByText('Автор (аноним)')).toBeTruthy();
     const author = screen.getByText('Автор').parentElement!;

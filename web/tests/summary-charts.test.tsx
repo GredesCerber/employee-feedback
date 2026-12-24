@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import App from '../src/App';
 import type { components } from '../src/api/client';
+import { TestApp, signInAs } from './testApp';
 
 // #111: графики сводки на SVG без библиотек, карточки, повторяющиеся темы, пустое состояние, доступность.
 type Summary = components['schemas']['Summary'];
@@ -31,9 +30,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 async function openSummary() {
-  const user = userEvent.setup();
-  render(<MemoryRouter><App /></MemoryRouter>);
-  await user.selectOptions(screen.getByLabelText('Демонстрационная роль'), 'admin');
+  render(<MemoryRouter><TestApp /></MemoryRouter>);
+  await signInAs('admin');
   await screen.findByRole('heading', { name: 'Сводка', level: 1 });
 }
 
