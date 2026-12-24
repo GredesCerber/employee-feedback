@@ -120,14 +120,14 @@ async function main() {
       if (code !== 0) throw new Error(`Команда завершилась с кодом ${code}: ${command.args.slice(1).join(' ')}`);
     }
     if (stopping) return;
-    const live = servers.map(start);
-    for (const child of live) {
+    // Сначала API: он создаёт администратора, и пароль показан раньше, чем что-то может пойти не так с сайтом.
+    const live = [];
+    for (const [server, url] of [[servers[0], `http://127.0.0.1:${apiPort}/health`], [servers[1], `http://127.0.0.1:${webPort}/api/health`]]) {
+      const child = start(server); live.push(child);
       child.once('error', error => { console.error(error.message); process.exitCode = 1; void stop(); });
-      child.once('close', () => { if (!stopping) { console.error('Сервер завершился; останавливаю второй.'); process.exitCode = 1; void stop(); } });
-    }
-    for (const url of [`http://127.0.0.1:${apiPort}/health`, `http://127.0.0.1:${webPort}/api/health`]) {
+      child.once('close', () => { if (!stopping) { console.error('Сервер завершился; останавливаю всё.'); process.exitCode = 1; void stop(); } });
       let ready = false;
-      for (let attempt = 0; attempt < 100 && !stopping; attempt++) {
+      for (const deadline = Date.now() + 60_000; Date.now() < deadline && !stopping;) {
         try { ready = (await fetch(url, { signal: AbortSignal.timeout(500) })).ok; } catch { /* startup retry */ }
         if (ready) break;
         await new Promise(resolveWait => setTimeout(resolveWait, 200));
