@@ -43,8 +43,8 @@ export default defineConfig({
       command: 'npm --prefix api run build && npm --prefix api start',
       cwd: root,
       url: `http://127.0.0.1:${apiPort}/health`,
-      // Без ключа Anthropic: e2e никогда не делает платных вызовов LLM (#301).
-      env: { HOST: '127.0.0.1', PORT: apiPort, ANTHROPIC_API_KEY: '' },
+      // Без ключей ИИ: запущенный здесь API не делает платных вызовов LLM (#301), даже если ключи заданы в окружении.
+      env: { HOST: '127.0.0.1', PORT: apiPort, ANTHROPIC_API_KEY: '', GEMINI_API_KEY: '', XAI_API_KEY: '', GROQ_API_KEY: '' },
       reuseExistingServer: !ci,
       timeout: 120_000,
     },

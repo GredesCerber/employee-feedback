@@ -7,15 +7,20 @@ import pg from 'pg';
 import { createPgPersistence } from '../dist/pg-persistence.js';
 
 const url = process.env.TEST_DATABASE_URL;
-const skip = url ? false : 'TEST_DATABASE_URL is not set: the real PostgreSQL check is skipped (see infra/ENV.md).';
+// CI must never pass without this check: there a missing database is a failure, not a skip.
+const required = Boolean(process.env.CI);
+const skip = url || required ? false : 'TEST_DATABASE_URL is not set: the real PostgreSQL check is skipped (see infra/ENV.md).';
 
 const complaint = (id, extra = {}) => ({ id, number: id, status: 'new', description: `текст ${id}`, history: [], ...extra });
 const byId = items => [...items].sort((a, b) => a.id < b.id ? -1 : 1);
 
 test('real PostgreSQL: save, load and replaceAll', { skip }, async t => {
+  assert.ok(url, 'TEST_DATABASE_URL is not set, but CI requires the real PostgreSQL check (see infra/ENV.md).');
   const schema = `ef_test_${randomUUID().replaceAll('-', '')}`;
   const admin = new pg.Client({ connectionString: url });
-  await admin.connect();
+  await admin.connect().catch(cause => {
+    throw new Error('PostgreSQL from TEST_DATABASE_URL is not reachable: start it or fix the address (see infra/ENV.md).', { cause });
+  });
   let db;
   // One hook: node:test runs several in registration order, which would close the client before the drop.
   t.after(async () => {

@@ -167,7 +167,7 @@ npm --prefix web run lint
 node --test "tests/acceptance/**/*.test.*js"   # acceptance tests written from the task criteria
 ```
 
-End-to-end test of the demo path in a browser (Playwright):
+End-to-end tests in a browser (Playwright): the demo path, roles, errors and recovery, narrow screens:
 
 ```sh
 npm --prefix tests/e2e ci
@@ -175,7 +175,11 @@ npm --prefix tests/e2e run e2e:install         # once: Chromium
 npm run test:e2e                               # starts the API on 3000 and the frontend on 5173 itself
 ```
 
-Tests never call a real AI provider: the API test suite blocks outgoing network access, and AI providers are replaced by mocks and recorded fixtures. CI runs lint, type checks and all tests on every pull request.
+Tests never call a real AI provider: the API test suite blocks outgoing network access, and AI providers are replaced by mocks and recorded fixtures; the browser tests start the API without AI keys (a server you started yourself on the same ports is reused with its own settings).
+
+The storage code has one test against a real PostgreSQL. Locally it is skipped until `TEST_DATABASE_URL` points to a test database ([how to run it](infra/ENV.md)).
+
+[CI](.github/workflows/ci.yml) runs on every pull request and on every push to `main`: lint, type checks, web, API and acceptance tests, the storage test on PostgreSQL 17 (a missing database fails the run) and all browser tests in Chromium. A pull request that changes only documents does not start the browser tests. Screenshots and traces of failed browser tests are kept with the run for 14 days.
 
 ## Stack and architecture
 
