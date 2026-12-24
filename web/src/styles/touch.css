@@ -27,7 +27,6 @@
 /* #352: длинные слова и номера (например, в названии общей проблемы) переносятся. */
 @media (max-width: 720px) {
   .app-shell main :is(h1, h2, h3, p, li, dd, strong, label) { overflow-wrap: anywhere; }
-  .app-shell .problem-list li { min-width: 0; }
 }
 
 /* #352: три кнопки языка по 44 px не помещаются рядом с названием: на телефоне они стоят второй строкой. */

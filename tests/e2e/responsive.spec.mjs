@@ -234,6 +234,12 @@ for (const width of phoneWidths) {
     await menuLink(page, 'Дашборд').click();
     await expect(page.getByRole('table', { name: 'Эффект пилота' })).toBeVisible();
     await checkPhone(page, `${width}px дашборд`);
+    // То же длинное название на широких экранах.
+    for (const wide of [768, 1280]) {
+      await page.setViewportSize({ width: wide, height: 800 });
+      await expectNoHorizontalScroll(page, `${wide}px дашборд с длинным названием проблемы`);
+    }
+    await page.setViewportSize({ width, height: 800 });
     // Кликабельные плитки выглядят так же, как остальные: столбиком, по левому краю.
     for (const tile of await page.locator('.metric-card-link').all()) await expect(tile).toHaveCSS('display', 'flex');
     if (process.env.E2E_SHOT_DIR) await page.screenshot({ path: `${process.env.E2E_SHOT_DIR}/dashboard-${width}.png` });

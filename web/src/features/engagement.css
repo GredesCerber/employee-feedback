@@ -22,8 +22,9 @@ form.result-feedback :is(h2, p) { margin: 0; }
 .problem-form { display: grid; gap: var(--space-2); }
 .problem-candidates { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
 .problem-candidates label { display: flex; gap: var(--space-2); align-items: center; min-height: 44px; }
-.problem-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
-.problem-list li { padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.problem-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+/* Длинное слово в названии проблемы переносится, а не растягивает страницу. */
+.problem-list li { min-width: 0; overflow-wrap: anywhere; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
 .management-stack { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
 .quality-hints ul { margin: var(--space-1) 0 var(--space-3); padding-left: var(--space-5); font-size: var(--font-size-sm); }
 .quality-hints p { margin: var(--space-1) 0; font-size: var(--font-size-sm); }
