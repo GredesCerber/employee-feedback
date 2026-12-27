@@ -1,0 +1,21 @@
+/* Шкала срока: сутки — короткие деления, срок и пороги эскалации — высокие отметки. */
+.deadline-ruler { display: block; overflow: visible; }
+.ruler-base { stroke: var(--color-border-strong); stroke-width: 1; }
+.ruler-tick { stroke: var(--color-border-strong); stroke-width: 1; }
+.ruler-limit { stroke: var(--color-text-strong); stroke-width: 2; }
+.ruler-passed { fill: var(--color-primary); }
+.ruler-over { fill: var(--color-danger); }
+.deadline-path-ends { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 4px 0 0; font-size: var(--font-size-xs); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.deadline-path-ends .is-late { color: var(--color-danger); font-weight: 700; }
+
+/* Показывает, сколько времени уже прошло. */
+@media (prefers-reduced-motion: no-preference) {
+  .deadline-ruler.is-revealed :is(.ruler-passed, .ruler-over) { animation: ruler-grow 640ms cubic-bezier(.2, .72, .2, 1) both; transform-box: fill-box; transform-origin: left; }
+  .deadline-ruler.is-revealed .ruler-over { animation-delay: 420ms; }
+  @keyframes ruler-grow { from { transform: scaleX(0); } }
+}
+
+/* Один чёрный бокс на экран — то, с чего начать. Внутри него тот же рельеф, что на фоне. */
+.lead-box { position: relative; isolation: isolate; overflow: hidden; }
+.lead-box::before { content: ''; position: absolute; inset: 0; z-index: -1; background: currentColor; opacity: .42; mask-image: url('../styles/terrain.svg'), linear-gradient(75deg, transparent 22%, var(--color-text) 68%); mask-size: 640px 640px, auto; mask-position: 62% 38%, 0 0; mask-composite: intersect; pointer-events: none; }
+.deadline-path + .my-next-action { margin-top: 12px; }

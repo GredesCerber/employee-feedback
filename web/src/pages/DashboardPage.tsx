@@ -9,6 +9,7 @@ import { BarChart, useContainerWidth } from './SummaryPage';
 import { CompletionSignal } from '../features/CompletionSignal';
 import { CountUp } from '../features/CountUp';
 import { useRevealOnView } from '../features/designMotion';
+import { OverdueRuler, OverdueScale } from '../features/DeadlineRuler';
 import { EscalationBadge, escalatedCount } from '../features/escalation';
 import { ImpactPanel } from '../features/ImpactPanel';
 import { ProblemsPanel } from '../features/sharedProblems';
@@ -68,9 +69,9 @@ function CountTable({ label, head, rows }: { label: string; head: string; rows: 
     <tbody>{rows.map(row => <tr key={row.key}><th scope="row">{row.name}</th><td>{number.format(row.count)}</td></tr>)}</tbody></table>;
 }
 
-function Tile({ id, title, value, note, to }: { id: string; title: string; value: ReactNode; note: string; to?: string }) {
+function Tile({ id, title, value, note, to, lead }: { lead?: boolean; id: string; title: string; value: ReactNode; note: string; to?: string }) {
   const content = <><h2 id={id}>{title}</h2><p className="metric-value">{value}</p><p className="muted">{note}</p></>;
-  return <section className="metric-card" aria-labelledby={id}>{to ? <Link className="metric-card-link" aria-label={title} to={to}>{content}</Link> : content}</section>;
+  return <section className={lead ? 'metric-card lead-box' : 'metric-card'} aria-labelledby={id}>{to ? <Link className="metric-card-link" aria-label={title} to={to}>{content}</Link> : content}</section>;
 }
 
 export default function DashboardPage() {
@@ -126,24 +127,47 @@ export default function DashboardPage() {
     {result.error && <LoadError message={result.error} retry={result.reload} retryAfter={result.retryAfter} />}
     {trends && totals && <>
       <CompletionSignal total={totals.total} closed={totals.closedCount} scope={department ? t("Выбранное подразделение") : undefined} />
-      <div ref={revealPanel} className="dashboard-tiles reveal-panel">
-        <Tile id="dash-total" title={t("Всего обращений")} value={<CountUp value={totals.total} format={count} />} note={t("С учётом закрытых")} />
+      <div className="dashboard-lead"><div ref={revealPanel} className="dashboard-tiles reveal-panel">
+        <Tile lead id="dash-overdue" title={t("Просрочено")} value={<CountUp value={totals.overdueCount} format={count} />} note={t("Срок прошёл, решения нет")} to={role === 'manager' ? overdueQueue : undefined} />
         <Tile id="dash-open" title={t("Открытых")} value={<CountUp value={totals.openCount} format={count} />} note={`${t("Закрыто")} ${number.format(totals.closedCount)}`}
           to={role === 'manager' ? openQueue : undefined} />
-        <Tile id="dash-overdue" title={t("Просрочено")} value={<CountUp value={totals.overdueCount} format={count} />} note={t("Срок прошёл, решения нет")} to={role === 'manager' ? overdueQueue : undefined} />
+        <Tile id="dash-total" title={t("Всего обращений")} value={<CountUp value={totals.total} format={count} />} note={t("С учётом закрытых")} />
         <Tile id="dash-resolution" title={t("Среднее время решения")} value={totals.averageResolutionHours === null ? t("Нет закрытых") : <CountUp value={totals.averageResolutionHours} format={value => number.format(value) + ' ' + hourUnit} />}
           note={t("От подачи до закрытия")} />
       </div>
+      {escalated > 0 && <p role="status" className="escalation-summary"><strong>{t("Требуют эскалации: {count}", { count: number.format(escalated) })}</strong> {t("Долгое отсутствие действий до срока или просрочка от двух суток: вопрос передаётся руководителю направления, просрочка от пяти суток — администратору. Уровень показан в очереди обращений.")}{role === 'manager' && <> <Link to={openQueue}>{t("Открыть очередь")}</Link></>}</p>}
+      </div>
       {empty && <p className="summary-empty" role="status">{t("Обращений пока нет — графики появятся после первой подачи.")}</p>}
     </>}
-    {escalated > 0 && <p role="status" className="escalation-summary"><strong>{t("Требуют эскалации: {count}", { count: number.format(escalated) })}</strong> {t("Долгое отсутствие действий до срока или просрочка от двух суток: вопрос передаётся руководителю направления, просрочка от пяти суток — администратору. Уровень показан в очереди обращений.")}{role === 'manager' && <> <Link to={openQueue}>{t("Открыть очередь")}</Link></>}</p>}
     {/* Две независимые колонки: короткая панель не оставляет пустоты рядом с длинной. Каждую панель можно свернуть. */}
     <div className="dashboard-columns">
+      <div className="dashboard-column">
+        {trends && totals && <CollapsiblePanel id="dashboard-overdue" panelRef={revealPanel} className="dashboard-panel dashboard-overdue reveal-panel" title={t("Просроченные")}
+          badge={<span className="dashboard-panel-count" aria-hidden="true">{number.format(totals.overdueCount)}</span>}>
+          {trends.overdue.length === 0 ? <p>{t("Просроченных обращений нет.")}</p>
+            : <><OverdueScale /><ul className="overdue-list" aria-label={t("Просроченные обращения")}>{trends.overdue.map(item => <li key={item.id}>
+              <div className="overdue-info">
+                {role === 'manager' ? <Link to={`/queue/${encodeURIComponent(item.id)}`}>{item.number}</Link> : <span className="overdue-number">{item.number}</span>}
+                <span className="muted">{referenceLabel(locale, 'category', item.categoryId, item.categoryName)}</span>
+              </div>
+              <OverdueRuler hours={item.overdueHours} />
+              <div className="overdue-meta"><EscalationBadge level={item.escalationLevel} />
+                <span className="overdue-hours"><span className="visually-hidden">{t("просрочено на")} </span>{number.format(Math.round(item.overdueHours))} {t("ч")}</span></div>
+            </li>)}</ul></>}
+          {role !== 'manager' && trends.overdue.length > 0 && <p className="muted">{t("Карточки открывает руководитель в очереди обращений.")}</p>}
+        </CollapsiblePanel>}
+        <ImpactPanel />
+      </div>
       <div className="dashboard-column">
         {trends && !empty && <CollapsiblePanel id="dashboard-days" panelRef={revealPanel} className="dashboard-panel reveal-panel" title={t("Обращения по дням")}>
           <p className="muted">{t("Последние 14 дней, UTC.")}</p>
           <figure className="dashboard-chart"><LineChart title={t("Обращения по дням")} days={trends.byDay} /></figure>
           <div className="visually-hidden"><CountTable label={t("Обращения по дням")} head={t("Дата")} rows={trends.byDay.map(day => ({ key: day.date, name: shortDate(day.date, locale), count: day.count }))} /></div>
+        </CollapsiblePanel>}
+        {trends && !empty && <CollapsiblePanel id="dashboard-departments" panelRef={revealPanel} className="dashboard-panel reveal-panel" title={t("По подразделениям")}>
+          <figure className="dashboard-chart"><ChartHeader label={t("Подразделение")} value={t("Количество")} /><BarChart title={t("Обращения по подразделениям")} bars={departments.visible} /></figure>
+          {departments.more && <ShowAllButton all={departments.all} toggle={departments.toggle} label={{ more: t("Показать все"), less: t("Свернуть") }} />}
+          <div className="visually-hidden"><CountTable label={t("Обращения по подразделениям")} head={t("Подразделение")} rows={trends.byDepartment.map(item => ({ key: item.departmentId, name: referenceLabel(locale, 'department', item.departmentId, item.departmentName), count: item.count }))} /></div>
         </CollapsiblePanel>}
         {trends && !empty && <CollapsiblePanel id="dashboard-categories" panelRef={revealPanel} className="dashboard-panel reveal-panel" title={t("По категориям")}>
           <label className="dashboard-category-sort">{t("Сортировка категорий")}<select value={categorySort} onChange={event => updateParam('categorySort', event.target.value)}>
@@ -153,28 +177,7 @@ export default function DashboardPage() {
           <div className="visually-hidden"><CountTable label={t("Обращения по категориям")} head={t("Категория")} rows={visibleCategories} /></div>
           {categoryRows.length > 8 && <button type="button" className="dashboard-show-categories" onClick={() => setShowAllCategories(all => !all)}>{showAllCategories ? t("Свернуть") : t("Показать все")}</button>}
         </CollapsiblePanel>}
-        <ImpactPanel />
         <ProblemsPanel />
-      </div>
-      <div className="dashboard-column">
-        {trends && totals && <CollapsiblePanel id="dashboard-overdue" panelRef={revealPanel} className="dashboard-panel dashboard-overdue reveal-panel" title={t("Просроченные")}
-          badge={<span className="dashboard-panel-count" aria-hidden="true">{number.format(totals.overdueCount)}</span>}>
-          {trends.overdue.length === 0 ? <p>{t("Просроченных обращений нет.")}</p>
-            : <ul className="overdue-list" aria-label={t("Просроченные обращения")}>{trends.overdue.map(item => <li key={item.id}>
-              <div className="overdue-info">
-                {role === 'manager' ? <Link to={`/queue/${encodeURIComponent(item.id)}`}>{item.number}</Link> : <span className="overdue-number">{item.number}</span>}
-                <span className="muted">{referenceLabel(locale, 'category', item.categoryId, item.categoryName)}</span>
-              </div>
-              <div className="overdue-meta"><EscalationBadge level={item.escalationLevel} />
-                <span className="overdue-hours"><span className="visually-hidden">{t("просрочено на")} </span>{number.format(Math.round(item.overdueHours))} {t("ч")}</span></div>
-            </li>)}</ul>}
-          {role !== 'manager' && trends.overdue.length > 0 && <p className="muted">{t("Карточки открывает руководитель в очереди обращений.")}</p>}
-        </CollapsiblePanel>}
-        {trends && !empty && <CollapsiblePanel id="dashboard-departments" panelRef={revealPanel} className="dashboard-panel reveal-panel" title={t("По подразделениям")}>
-          <figure className="dashboard-chart"><ChartHeader label={t("Подразделение")} value={t("Количество")} /><BarChart title={t("Обращения по подразделениям")} bars={departments.visible} /></figure>
-          {departments.more && <ShowAllButton all={departments.all} toggle={departments.toggle} label={{ more: t("Показать все"), less: t("Свернуть") }} />}
-          <div className="visually-hidden"><CountTable label={t("Обращения по подразделениям")} head={t("Подразделение")} rows={trends.byDepartment.map(item => ({ key: item.departmentId, name: referenceLabel(locale, 'department', item.departmentId, item.departmentName), count: item.count }))} /></div>
-        </CollapsiblePanel>}
       </div>
     </div>
     <WeeklyDigest department={department} />

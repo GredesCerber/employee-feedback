@@ -54,3 +54,36 @@
 .dashboard-show-categories { margin-top: var(--space-3); }
 .metric-card-link { display: flex; flex-direction: column; gap: var(--space-1); color: inherit; text-decoration: none; border-radius: var(--radius-md); }
 .metric-card-link:hover h2 { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Просроченные ведут экран: большой чёрный бокс слева, остальные показатели и правило эскалации рядом. */
+.dashboard-lead { display: grid; grid-template-columns: minmax(0, 1.55fr) repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.dashboard-lead .dashboard-tiles { display: contents; }
+.dashboard-lead .lead-box { justify-content: flex-end; min-height: 212px; padding: var(--space-5); }
+.dashboard-lead:has(.escalation-summary) .lead-box { grid-row: span 2; }
+.dashboard-lead .lead-box .metric-card-link { flex: 1; justify-content: flex-end; }
+.dashboard-lead .lead-box .metric-value { font-size: clamp(64px, 8vw, 108px); line-height: .9; margin-bottom: auto; }
+.dashboard-lead .lead-box h2 { font-size: var(--font-size-lg); }
+.dashboard-lead .lead-box .muted { font-size: var(--font-size-sm); }
+.dashboard-lead .escalation-summary { grid-column: 2 / -1; margin: 0; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); font-size: var(--font-size-sm); line-height: 1.5; }
+
+.overdue-scale { position: relative; height: 18px; margin: var(--space-3) 238px 0 158px; font-size: var(--font-size-xs); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.overdue-scale span { position: absolute; inset-inline-start: 0; white-space: nowrap; }
+.overdue-scale span + span { transform: translateX(-50%); }
+.overdue-scale span:last-child { transform: translateX(-100%); }
+.dashboard-overdue .overdue-list { margin-top: 0; }
+.dashboard-overdue .overdue-list li { display: grid; grid-template-columns: 146px minmax(0, 1fr) 226px; gap: 12px; }
+.dashboard-overdue .overdue-meta { width: 100%; }
+.dashboard-overdue .escalation-badge { justify-self: start; border-radius: var(--radius-md); text-align: start; line-height: 1.35; }
+.dashboard-overdue .overdue-hours { font-size: var(--font-size-md); font-weight: 700; }
+
+@media (max-width: 1050px) {
+  .dashboard-lead { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dashboard-lead .lead-box, .dashboard-lead .escalation-summary { grid-column: 1 / -1; grid-row: auto; }
+  .dashboard-lead:has(.escalation-summary) .lead-box { grid-row: auto; }
+}
+@media (max-width: 640px) {
+  .dashboard-lead .lead-box { min-height: 176px; }
+  .dashboard-lead .metric-card:not(.lead-box) { padding: var(--space-3); }
+  .overdue-scale { margin-inline: 0; }
+  .dashboard-overdue .overdue-list li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
