@@ -94,7 +94,9 @@ export default function DashboardPage() {
   const totals = trends?.totals;
   const empty = totals?.total === 0;
   const escalated = trends?.escalatedCount ?? escalatedCount(trends?.overdue ?? []);
-  const openQueue = `/queue?${new URLSearchParams({ status_group: 'open', ...(department ? { departmentId: department } : {}) })}`;
+  const inDepartment: Record<string, string> = department ? { departmentId: department } : {};
+  const openQueue = `/queue?${new URLSearchParams({ status_group: 'open', ...inDepartment })}`;
+  const overdueQueue = `/queue?${new URLSearchParams({ overdue: '1', ...inDepartment })}`;
   function updateParam(key: string, value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
@@ -128,7 +130,7 @@ export default function DashboardPage() {
         <Tile id="dash-total" title={t("Всего обращений")} value={<CountUp value={totals.total} format={count} />} note={t("С учётом закрытых")} />
         <Tile id="dash-open" title={t("Открытых")} value={<CountUp value={totals.openCount} format={count} />} note={`${t("Закрыто")} ${number.format(totals.closedCount)}`}
           to={role === 'manager' ? openQueue : undefined} />
-        <Tile id="dash-overdue" title={t("Просрочено")} value={<CountUp value={totals.overdueCount} format={count} />} note={t("Срок прошёл, решения нет")} to={role === 'manager' ? '/queue?overdue=1' : undefined} />
+        <Tile id="dash-overdue" title={t("Просрочено")} value={<CountUp value={totals.overdueCount} format={count} />} note={t("Срок прошёл, решения нет")} to={role === 'manager' ? overdueQueue : undefined} />
         <Tile id="dash-resolution" title={t("Среднее время решения")} value={totals.averageResolutionHours === null ? t("Нет закрытых") : <CountUp value={totals.averageResolutionHours} format={value => number.format(value) + ' ' + hourUnit} />}
           note={t("От подачи до закрытия")} />
       </div>
