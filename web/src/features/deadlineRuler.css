@@ -17,5 +17,18 @@
 
 /* Один чёрный бокс на экран — то, с чего начать. Внутри него тот же рельеф, что на фоне. */
 .lead-box { position: relative; isolation: isolate; overflow: hidden; }
-.lead-box::before { content: ''; position: absolute; inset: 0; z-index: -1; background: currentColor; opacity: .42; mask-image: url('../styles/terrain.svg'), linear-gradient(75deg, transparent 22%, var(--color-text) 68%); mask-size: 640px 640px, auto; mask-position: 62% 38%, 0 0; mask-composite: intersect; pointer-events: none; }
+@supports (mask-composite: intersect) {
+  .lead-box::before { content: ''; position: absolute; inset: 0; z-index: -1; background: currentColor; opacity: .42; mask-image: url('../styles/terrain.svg'), linear-gradient(75deg, transparent 22%, var(--color-text) 68%); mask-size: 640px 640px, auto; mask-position: 62% 38%, 0 0; mask-composite: intersect; pointer-events: none; }
+}
+/* Фон на бумаге обычно не печатается: чёрный бокс становится рамкой с тёмным текстом. */
+@media print {
+  .lead-box.lead-box.lead-box { border: 1px solid var(--color-border-strong); background: transparent; color: CanvasText; }
+  .lead-box::before { content: none; }
+}
+@media (forced-colors: active) {
+  :is(.ruler-base, .ruler-tick, .ruler-limit) { stroke: CanvasText; }
+  .ruler-passed { fill: CanvasText; }
+  .ruler-over { fill: Highlight; }
+  .lead-box { border: 1px solid CanvasText; }
+}
 .deadline-path + .my-next-action { margin-top: 12px; }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { I18nProvider } from '../src/i18n';
-import { DeadlinePath, OverdueRuler } from '../src/features/DeadlineRuler';
+import { DeadlinePath, escalatedByInactivity, OverdueRuler } from '../src/features/DeadlineRuler';
 
 const DAY = 86_400_000;
 const created = Date.parse('2026-11-01T09:00:00Z');
@@ -28,9 +28,33 @@ describe('deadline ruler', () => {
     expect(screen.getByText('срок прошёл')).toBeTruthy();
   });
 
+  it('trusts the server about being overdue when the clocks disagree', () => {
+    const ahead = show(created + 8 * DAY);
+    expect(ahead.querySelector('.ruler-over')).toBeNull();
+    expect(screen.queryByText('срок прошёл')).toBeNull();
+    cleanup();
+    show(created + 6.9 * DAY, { overdue: true });
+    expect(screen.getByText('срок прошёл')).toBeTruthy();
+    cleanup();
+    show(created - 3 * DAY);
+    expect(screen.getByText('осталось дней: 7')).toBeTruthy();
+  });
+
+  it('gives the remaining time to screen readers and hides only the drawing and the start date', () => {
+    show(created + DAY);
+    expect(screen.getByText('осталось дней: 6').closest('[aria-hidden]')).toBeNull();
+    expect(screen.getByText(/^Подано/).getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('is not shown for finished complaints and unreadable dates', () => {
     expect(show(created + DAY, { status: 'closed' }).querySelector('svg')).toBeNull();
     expect(show(created + DAY, { dueAt: 'нет' }).querySelector('svg')).toBeNull();
+  });
+
+  it('names inactivity as the reason only when the overdue ladder has not reached its second step', () => {
+    expect(escalatedByInactivity({ escalationLevel: 2, overdueHours: 26 })).toBe(true);
+    expect(escalatedByInactivity({ escalationLevel: 2, overdueHours: 48 })).toBe(false);
+    expect(escalatedByInactivity({ escalationLevel: 1, overdueHours: 26 })).toBe(false);
   });
 
   it('overdue hours sit on the escalation scale and never leave it', () => {

@@ -9,7 +9,7 @@ import { BarChart, useContainerWidth } from './SummaryPage';
 import { CompletionSignal } from '../features/CompletionSignal';
 import { CountUp } from '../features/CountUp';
 import { useRevealOnView } from '../features/designMotion';
-import { OverdueRuler, OverdueScale } from '../features/DeadlineRuler';
+import { escalatedByInactivity, OverdueRuler, OverdueScale } from '../features/DeadlineRuler';
 import { EscalationBadge, escalatedCount } from '../features/escalation';
 import { ImpactPanel } from '../features/ImpactPanel';
 import { ProblemsPanel } from '../features/sharedProblems';
@@ -127,7 +127,7 @@ export default function DashboardPage() {
     {result.error && <LoadError message={result.error} retry={result.reload} retryAfter={result.retryAfter} />}
     {trends && totals && <>
       <CompletionSignal total={totals.total} closed={totals.closedCount} scope={department ? t("Выбранное подразделение") : undefined} />
-      <div className="dashboard-lead"><div ref={revealPanel} className="dashboard-tiles reveal-panel">
+      <div ref={revealPanel} className="dashboard-lead reveal-panel"><div className="dashboard-tiles">
         <Tile lead id="dash-overdue" title={t("Просрочено")} value={<CountUp value={totals.overdueCount} format={count} />} note={t("Срок прошёл, решения нет")} to={role === 'manager' ? overdueQueue : undefined} />
         <Tile id="dash-open" title={t("Открытых")} value={<CountUp value={totals.openCount} format={count} />} note={`${t("Закрыто")} ${number.format(totals.closedCount)}`}
           to={role === 'manager' ? openQueue : undefined} />
@@ -148,7 +148,7 @@ export default function DashboardPage() {
             : <><OverdueScale /><ul className="overdue-list" aria-label={t("Просроченные обращения")}>{trends.overdue.map(item => <li key={item.id}>
               <div className="overdue-info">
                 {role === 'manager' ? <Link to={`/queue/${encodeURIComponent(item.id)}`}>{item.number}</Link> : <span className="overdue-number">{item.number}</span>}
-                <span className="muted">{referenceLabel(locale, 'category', item.categoryId, item.categoryName)}</span>
+                <span className="muted">{referenceLabel(locale, 'category', item.categoryId, item.categoryName)}{escalatedByInactivity(item) && <> · {t("нет действий")}</>}</span>
               </div>
               <OverdueRuler hours={item.overdueHours} />
               <div className="overdue-meta"><EscalationBadge level={item.escalationLevel} />

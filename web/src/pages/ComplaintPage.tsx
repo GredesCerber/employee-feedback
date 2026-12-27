@@ -54,7 +54,8 @@ export default function ComplaintPage() {
   }, [item]);
   const queueSearch = (location.state as { queueSearch?: unknown } | null)?.queueSearch;
   const back = role === 'manager' ? { pathname: '/queue', search: typeof queueSearch === 'string' ? queueSearch : '' } : '/my';
-  const hasManagerActions = role === 'manager' && item && !['implemented', 'rejected', 'closed'].includes(item.status);
+  const isTerminal = Boolean(item && ['implemented', 'rejected', 'closed'].includes(item.status));
+  const hasManagerActions = role === 'manager' && item && !isTerminal;
   return <section className="section complaint-detail"><Link to={back}>{role === 'manager' ? t("К очереди") : t("К моим обращениям")}</Link>
     <p className={notice ? 'muted' : 'visually-hidden'} aria-live="polite">{notice && t(notice)}</p>
     {result.loading && <><h1>{t("Обращение")}</h1><Loading label={t("Загрузка обращения…")} /></>}
@@ -63,8 +64,8 @@ export default function ComplaintPage() {
       <div className="detail-header"><h1 ref={heading} tabIndex={-1} id="complaint-heading">{t("Обращение")} <span id="complaint-number">{item.number}</span></h1>{item.anonymous && <AnonymousBadge />}<StatusBadge status={item.status} /><CopyNumber number={item.number} targetId="complaint-number" /></div>
       <StatusProgress item={item} />
       <div className="next-action">
-        <div className="next-step lead-box"><h2>{t("Следующий шаг")}</h2><p>{systemText(locale, item.nextAction)}</p></div>
-        <div className="next-deadline"><DeadlinePath item={item} ends="dates" /><DeadlineOwnerLine item={item} reference={reference.data} /><AiAdvice complaintId={item.id} /></div>
+        <div className={isTerminal ? 'next-step' : 'next-step lead-box'}><h2>{t("Следующий шаг")}</h2><p>{systemText(locale, item.nextAction)}</p></div>
+        <div className="next-deadline"><DeadlinePath item={item} ends="none" /><DeadlineOwnerLine item={item} reference={reference.data} /><AiAdvice complaintId={item.id} /></div>
       </div>
       <UndoAction item={item} onUpdated={onUpdated} />
       {role === 'employee' && <AuthorReply item={item} onUpdated={onUpdated} />}

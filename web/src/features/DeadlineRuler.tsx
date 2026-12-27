@@ -4,12 +4,15 @@ import type { Complaint } from './complaint';
 import './deadlineRuler.css';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
-/** Пороги эскалации в часах просрочки: руководитель направления и администратор (как на сервере). */
+/** Пороги эскалации в часах просрочки: руководитель направления и администратор. Те же, что overdueSteps в api/src/escalation.ts. */
 const ESCALATION_HOURS = [48, 120];
+
+/** Второй уровень раньше 48 часов просрочки даёт только долгое отсутствие действий: по шкале этого не видно. */
+export const escalatedByInactivity = (item: { escalationLevel?: number; overdueHours: number }) => item.escalationLevel === 2 && item.overdueHours < ESCALATION_HOURS[0]!;
 const terminal: readonly Complaint['status'][] = ['implemented', 'rejected', 'closed'];
 const percent = (value: number) => `${Math.min(100, Math.max(0, value * 100)).toFixed(2)}%`;
 
-/** Шкала с делениями; сама ничего не сообщает читалке экрана: срок и просрочка рядом написаны текстом. */
+/** Шкала с делениями; читалке экрана ничего не сообщает: срок, остаток и просрочка рядом написаны текстом. */
 function Ruler({ ticks, tall, from = 0, to, limit }: { ticks: number[]; tall: number[]; from?: number; to: number; limit?: number }) {
   const reveal = useRevealOnView<SVGSVGElement>();
   const passed = limit === undefined ? to : Math.min(to, limit);
@@ -26,23 +29,24 @@ function Ruler({ ticks, tall, from = 0, to, limit }: { ticks: number[]; tall: nu
  * Путь обращения от подачи до срока; после срока шкала продолжается просрочкой. На итоговых статусах не показывается.
  * ends: 'left' — сколько осталось; 'dates' — даты, если остаток уже написан рядом; 'none' — только шкала.
  */
-export function DeadlinePath({ item, now = Date.now(), ends = 'left' }: { item: Pick<Complaint, 'createdAt' | 'dueAt' | 'status' | 'overdue'>; now?: number; ends?: 'left' | 'dates' | 'none' }) {
+export function DeadlinePath({ item, now: clock = Date.now(), ends = 'left' }: { item: Pick<Complaint, 'createdAt' | 'dueAt' | 'status' | 'overdue'>; now?: number; ends?: 'left' | 'dates' | 'none' }) {
   const { t, locale } = useI18n();
   const start = Date.parse(item.createdAt), due = Date.parse(item.dueAt);
   if (terminal.includes(item.status) || !(due > start)) return null;
+  // Просрочку решает сервер (item.overdue): часы браузера могут расходиться с его часами.
+  const late = item.overdue, now = late ? Math.max(clock, due) : Math.min(Math.max(clock, start), due);
   const end = Math.max(due, now), at = (time: number) => (time - start) / (end - start);
   const days = Math.floor((end - start) / DAY);
   // Больше 60 делений сливаются в полосу.
   const ticks = days > 60 ? [] : Array.from({ length: days }, (_, index) => at(start + (index + 1) * DAY)).filter(tick => tick < 1);
   const left = Math.ceil((due - now) / DAY);
-  const late = item.overdue || due < now;
-  const short = new Intl.DateTimeFormat(localeNames[locale], { day: 'numeric', month: 'short' });
-  const ruler = <Ruler ticks={ticks} tall={[at(due)]} to={at(Math.max(now, start))} limit={at(due)} />;
+  const ruler = <Ruler ticks={ticks} tall={[at(due)]} to={at(now)} limit={at(due)} />;
   if (ends === 'none') return ruler;
+  const short = new Intl.DateTimeFormat(localeNames[locale], { day: 'numeric', month: 'short' });
   return <div className="deadline-path">
     {ruler}
-    <p className="deadline-path-ends" aria-hidden="true"><span>{t('Подано')} {short.format(start)}</span>
-      {ends === 'dates' ? <span style={{ marginInlineEnd: percent(1 - at(due)) }}>{t('Срок')} {short.format(due)}</span>
+    <p className="deadline-path-ends"><span aria-hidden="true">{t('Подано')} {short.format(start)}</span>
+      {ends === 'dates' ? <span aria-hidden="true" style={{ marginInlineEnd: percent(1 - at(due)) }}>{t('Срок')} {short.format(due)}</span>
         : <span className={late ? 'is-late' : undefined}>{late ? t('срок прошёл') : left <= 0 ? t('срок сегодня') : t('осталось дней: {count}', { count: left })}</span>}</p>
   </div>;
 }

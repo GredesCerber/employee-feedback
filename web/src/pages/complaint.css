@@ -94,7 +94,9 @@
 
 /* Следующий шаг ведёт карточку, срок стоит рядом. */
 .complaint-detail .next-action { display: grid; gap: var(--space-3); padding: 0; border: 0; background: transparent; }
-.complaint-detail .next-step { padding: var(--space-5); border-radius: var(--radius-xl); background: var(--color-primary); color: var(--color-on-primary); }
+.complaint-detail .next-step { padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface-muted); }
+/* Чёрный бокс — только пока есть что делать. */
+.complaint-detail .next-step.lead-box { border-color: var(--color-primary); background: var(--color-primary); color: var(--color-on-primary); }
 .complaint-detail .next-step h2 { font-size: var(--font-size-sm); font-weight: 400; }
 .complaint-detail .next-step p { margin: 0; max-width: 60ch; font-size: var(--font-size-lg); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
 .next-deadline { min-width: 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); }
@@ -109,5 +111,5 @@
 .registration-row.lead-box .copy-number-status { color: inherit; }
 .what-next .deadline-path { margin: var(--space-3) 0; }
 /* У завершённого обращения срока нет: остаётся только кнопка, рамка ей не нужна. */
-.complaint-detail .next-action:not(:has(.deadline-path)) { grid-template-columns: minmax(0, 1fr); }
-.next-deadline:not(:has(.deadline-path)) { padding: 0; border: 0; background: transparent; }
+.complaint-detail .next-action:not(:has(.deadline-ruler)) { grid-template-columns: minmax(0, 1fr); }
+.next-deadline:not(:has(.deadline-ruler)) { padding: 0; border: 0; background: transparent; }

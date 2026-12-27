@@ -70,6 +70,7 @@
 .overdue-scale span { position: absolute; inset-inline-start: 0; white-space: nowrap; }
 .overdue-scale span + span { transform: translateX(-50%); }
 .overdue-scale span:last-child { transform: translateX(-100%); }
+.dashboard-overdue { container-type: inline-size; }
 .dashboard-overdue .overdue-list { margin-top: 0; }
 .dashboard-overdue .overdue-list li { display: grid; grid-template-columns: 146px minmax(0, 1fr) 226px; gap: 12px; }
 .dashboard-overdue .overdue-meta { width: 100%; }
@@ -84,6 +85,13 @@
 @media (max-width: 640px) {
   .dashboard-lead .lead-box { min-height: 176px; }
   .dashboard-lead .metric-card:not(.lead-box) { padding: var(--space-3); }
+}
+@media (max-width: 480px) {
+  .dashboard-lead { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-lead .dashboard-tiles > :last-child { grid-column: 1 / -1; }
+}
+/* В узкой панели шкала занимает всю ширину строки. */
+@container (max-width: 540px) {
   .overdue-scale { margin-inline: 0; }
   .dashboard-overdue .overdue-list li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 }
