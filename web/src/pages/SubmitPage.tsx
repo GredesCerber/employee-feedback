@@ -25,8 +25,13 @@ import '../styles/feedback-layout.css';
 
 const fieldIds: Record<string, string> = { categoryId: 'category', description: 'description', proposedSolution: 'solution', type: 'complaint-type' };
 function focusFirstInvalid(errors: Record<string, string>) {
-  const first = ['type', 'categoryId', 'description', 'proposedSolution'].find(field => errors[field]);
-  if (first) document.getElementById(fieldIds[first]!)?.focus();
+  const first = ['type', 'categoryId', 'description', 'proposedSolution', 'location'].find(field => errors[field]);
+  if (first === 'location') {
+    // Поля координат лежат в сворачиваемом блоке: в закрытом фокус поставить нельзя.
+    const map = document.getElementById('complaint-location') as HTMLDetailsElement | null;
+    if (map) map.open = true;
+    map?.querySelector('input')?.focus();
+  } else if (first) document.getElementById(fieldIds[first]!)?.focus();
 }
 
 const describedBy = (...ids: (string | false | undefined)[]) => ids.filter(Boolean).join(' ') || undefined;
@@ -168,7 +173,7 @@ function SubmitForm({ userId }: { userId: string }) {
         <p className="field-hint inline-note">{t("Анонимность скрывает ваше имя от ответственного. Точка на карте и подробности в тексте всё равно могут указать на вас: отмечайте место, только если оно важно для решения.")}</p>
         <label className="checkbox-label"><input type="checkbox" checked={anonymous} onChange={event => setAnonymous(event.target.checked)} aria-describedby="anonymous-hint" />{t("Подать анонимно")}</label>
         <p id="anonymous-hint" className="field-hint">{t("Ответственный не видит автора, но по тексту автора могут узнать. Не указывайте лишних подробностей, по которым вас можно опознать.")}</p>
-        <details className="optional-map" open={mapOpen} onToggle={event => { setMapOpen(event.currentTarget.open); if (event.currentTarget.open) setMapLoaded(true); }}>
+        <details id="complaint-location" className="optional-map" open={mapOpen} onToggle={event => { setMapOpen(event.currentTarget.open); if (event.currentTarget.open) setMapLoaded(true); }}>
           <summary>{mapLabels.title}{point ? ` · ${mapLabels.selected}` : ''}</summary>
           {mapLoaded && <MapPicker key={mapKey} value={point} onChange={setPoint} onValidityChange={valid => {
             setLocationValid(valid);
