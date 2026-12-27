@@ -70,7 +70,9 @@ export default function MyComplaintsPage() {
   useEffect(() => {
     const q = search.trim().slice(0, MY_SEARCH_MAX);
     if (q === appliedRef.current.q) return;
-    const timer = setTimeout(() => update({ ...appliedRef.current, q }), searchDelayMs);
+    const openedAt = window.location.pathname;
+    // Как в очереди: после перехода по ссылке отложенный поиск не возвращает человека назад.
+    const timer = setTimeout(() => { if (window.location.pathname === openedAt) update({ ...appliedRef.current, q }); }, searchDelayMs);
     return () => clearTimeout(timer);
   }, [search, update]);
 

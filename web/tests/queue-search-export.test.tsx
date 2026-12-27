@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter, useLocation } from 'react-router-dom';
 import { TestApp, signInAs } from './testApp';
 
 // #126: поиск в очереди (debounce 300 мс, параметр q, адресная строка) и кнопка «Скачать CSV».
@@ -51,6 +51,20 @@ async function openQueue(entry = '/queue') {
 }
 
 describe('queue search', () => {
+  it.each([['manager', '/queue', 'Очередь обращений'], ['employee', '/my', 'Мои обращения']] as const)('a delayed search does not pull the %s back after a link was opened', async (role, path, heading) => {
+    window.history.replaceState(null, '', path);
+    const user = userEvent.setup();
+    render(<BrowserRouter><TestApp /></BrowserRouter>);
+    await signInAs(role);
+    await screen.findByRole('heading', { name: heading, level: 1 });
+    await user.type(await screen.findByLabelText('Поиск по номеру или тексту'), 'А');
+    // Переход React Router меняет адрес сразу, а страница ещё какое-то время остаётся прежней.
+    window.history.pushState(null, '', `${path}/id-A-001`);
+    await new Promise(resolve => setTimeout(resolve, 450));
+    expect(window.location.pathname + window.location.search).toBe(`${path}/id-A-001`);
+    window.history.replaceState(null, '', '/');
+  });
+
   it.each([
     '/queue?status=rejected',
     '/queue?status=rejected&q=нетТакого&departmentId=procurement&categoryId=cross_department&queue=unassigned&overdue=1&dueAfter=2026-11-01&dueBefore=2026-11-20',

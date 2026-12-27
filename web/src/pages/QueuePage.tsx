@@ -141,7 +141,10 @@ export default function QueuePage() {
   appliedRef.current = applied;
   useEffect(() => {
     if (search.trim().slice(0, 200) === applied.q) return;
+    const openedAt = window.location.pathname;
     const timer = setTimeout(() => {
+      // Уже перешли по ссылке, а очередь ещё на экране до конца перехода: поиск не должен вернуть человека назад.
+      if (window.location.pathname !== openedAt) return;
       const next = filtersToUrl({ ...appliedRef.current, q: search.trim().slice(0, 200) });
       setPendingKey(next.toString());
       setSearchParams(next);
