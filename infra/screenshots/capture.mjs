@@ -1,7 +1,7 @@
 // Снимает скриншоты для README.md (английский интерфейс) и README.ru.md (русский) на синтетических данных из tests/fixtures.
 // Сначала сборка и два процесса (API тестовый, с временным файлом), затем съёмка:
 //   npm --prefix api run build && npm --prefix web run build
-//   E2E_LANG=en E2E_RELATIVE_DATES=1 PORT=3000 WEB_ROOT=web/dist node tests/e2e/start-api.mjs
+//   E2E_LANG=en E2E_RELATIVE_DATES=1 PORT=3000 WEB_ROOT="$PWD/web/dist" node tests/e2e/start-api.mjs
 //   node infra/screenshots/capture.mjs --lang en --base-url http://127.0.0.1:3000
 // Для русских снимков то же с E2E_LANG=ru и --lang ru.
 // Нужен Playwright из tests/e2e: `npm --prefix tests/e2e ci && npm --prefix tests/e2e run e2e:install`.
