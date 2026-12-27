@@ -18,8 +18,10 @@ const hours = (value: number | null, locale: Locale) => value === null ? '—' :
 export type Bar = { label: string; value: number };
 
 const DEFAULT_WIDTH = 640, VALUE_WIDTH = 48, ROW = 34, BAR = 5, LABEL_LINE = 18;
-/** Оценка ширины подписи Play при 14 px и отступ до столбца. */
-const labelWidth = (label: string) => Math.ceil(label.length * 7.5) + 16;
+/** Ширина знака Play при 14 px с запасом: у самых широких подписей в среднем 8,3 px на знак («Коммуникации»). */
+const CHAR_WIDTH = 8.5;
+/** Оценка ширины подписи и отступ до столбца. */
+const labelWidth = (label: string) => Math.ceil(label.length * CHAR_WIDTH) + 16;
 
 /** Ширина контейнера в пикселях; без ResizeObserver (тесты, старые браузеры) — ширина по умолчанию. */
 export function useContainerWidth() {
@@ -37,7 +39,7 @@ export function useContainerWidth() {
 }
 
 function labelLines(label: string, width: number) {
-  const capacity = Math.max(8, Math.floor(width / 7.5));
+  const capacity = Math.max(8, Math.floor(width / CHAR_WIDTH));
   const words = label.split(/\s+/).flatMap(word => {
     const pieces: string[] = [];
     for (let index = 0; index < word.length; index += capacity) pieces.push(word.slice(index, index + capacity));
