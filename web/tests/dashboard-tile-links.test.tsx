@@ -51,6 +51,13 @@ describe('#285 dashboard tile links', () => {
     expect(link.getAttribute('href')).toBe('/queue?overdue=1');
   });
 
+  it('manager: «Просрочено» keeps the selected department, like the number on the tile', async () => {
+    render(<MemoryRouter initialEntries={['/dashboard?department=engineering']}><TestApp /></MemoryRouter>);
+    await signInAs('manager');
+    const link = await screen.findByRole('link', { name: 'Просрочено' });
+    expect(link.getAttribute('href')).toBe('/queue?overdue=1&departmentId=engineering');
+  });
+
   it('admin: «Просрочено» is not a link', async () => {
     await openDashboard('admin');
     const tile = await screen.findByRole('region', { name: 'Просрочено' });

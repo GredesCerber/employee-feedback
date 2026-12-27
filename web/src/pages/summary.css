@@ -95,3 +95,14 @@
   .summary-sections { grid-template-columns: minmax(0, 1fr); }
   .summary-table-panel, .metric-card, .summary-chart { break-inside: avoid; }
 }
+
+/* Просроченные ведут сводку, как на дашборде. На печати сетка прежняя. */
+@media screen {
+  .summary-metrics .lead-box .metric-value { margin-bottom: auto; font-size: clamp(56px, 7vw, 88px); line-height: .9; }
+  .summary-metrics .lead-box { min-height: 184px; padding: var(--space-5); }
+  .summary-metrics .lead-box h2 { font-size: var(--font-size-lg); }
+  .summary-metrics .lead-box a { color: inherit; }
+}
+@media screen and (min-width: 1051px) { .summary-metrics:has(.summary-overdue) { grid-template-columns: minmax(0, 1.55fr) repeat(3, minmax(0, 1fr)); } }
+@media screen and (max-width: 1050px) { .summary-metrics:has(.summary-overdue) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .summary-metrics .lead-box { grid-column: 1 / -1; } }
+@media screen and (max-width: 480px) { .summary-metrics:has(.summary-overdue) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summary-metrics:has(.summary-overdue) > :last-child { grid-column: 1 / -1; } }

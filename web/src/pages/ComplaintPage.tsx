@@ -12,6 +12,7 @@ import { MapPicker } from '../features/MapPicker';
 import { TranslatableText } from '../features/TranslatableText';
 import { AiAdvice } from '../features/AiAdvice';
 import { useRememberComplaint } from '../features/lastComplaintStore';
+import { DeadlinePath } from '../features/DeadlineRuler';
 import { useRevealOnView } from '../features/designMotion';
 import { AnonymousBadge, authorLabel, CommentKindBadge, fallbackQueueHint, priorityLabels, referenceName, routingReasonLabels } from '../features/complaintMeta';
 import { ResultFeedback, ProblemBanner } from '../features/ResultFeedback';
@@ -53,7 +54,8 @@ export default function ComplaintPage() {
   }, [item]);
   const queueSearch = (location.state as { queueSearch?: unknown } | null)?.queueSearch;
   const back = role === 'manager' ? { pathname: '/queue', search: typeof queueSearch === 'string' ? queueSearch : '' } : '/my';
-  const hasManagerActions = role === 'manager' && item && !['implemented', 'rejected', 'closed'].includes(item.status);
+  const isTerminal = Boolean(item && ['implemented', 'rejected', 'closed'].includes(item.status));
+  const hasManagerActions = role === 'manager' && item && !isTerminal;
   return <section className="section complaint-detail"><Link to={back}>{role === 'manager' ? t("К очереди") : t("К моим обращениям")}</Link>
     <p className={notice ? 'muted' : 'visually-hidden'} aria-live="polite">{notice && t(notice)}</p>
     {result.loading && <><h1>{t("Обращение")}</h1><Loading label={t("Загрузка обращения…")} /></>}
@@ -61,13 +63,23 @@ export default function ComplaintPage() {
     {item && <>
       <div className="detail-header"><h1 ref={heading} tabIndex={-1} id="complaint-heading">{t("Обращение")} <span id="complaint-number">{item.number}</span></h1>{item.anonymous && <AnonymousBadge />}<StatusBadge status={item.status} /><CopyNumber number={item.number} targetId="complaint-number" /></div>
       <StatusProgress item={item} />
-      <div className="next-action"><h2>{t("Следующий шаг")}</h2><p>{systemText(locale, item.nextAction)}</p><DeadlineOwnerLine item={item} reference={reference.data} /><AiAdvice complaintId={item.id} /></div>
+      <div className="next-action">
+        <div className={isTerminal ? 'next-step' : 'next-step lead-box'}><h2>{t("Следующий шаг")}</h2><p>{systemText(locale, item.nextAction)}</p></div>
+        <div className="next-deadline"><DeadlinePath item={item} ends="none" /><DeadlineOwnerLine item={item} reference={reference.data} /><AiAdvice complaintId={item.id} /></div>
+      </div>
       <UndoAction item={item} onUpdated={onUpdated} />
       {role === 'employee' && <AuthorReply item={item} onUpdated={onUpdated} />}
       <ProblemBanner item={item} />
       <div className={hasManagerActions ? 'detail-layout has-management' : 'detail-layout'}>
         <div className="detail-record">
           <div className="detail-copy">
+            <h2>{t("Описание")}</h2><TranslatableText complaintId={item.id} field="description" text={item.description} />
+      {item.location && <details className="optional-map" open={mapOpen} onToggle={event => setMapOpen(event.currentTarget.open)}>
+        <summary>{t("Место на карте")} · {item.location.latitude}, {item.location.longitude}</summary>
+        {mapOpen && <MapPicker value={item.location} readOnly />}
+      </details>}
+
+            {item.proposedSolution && <><h2>{t("Предлагаемое решение")}</h2><TranslatableText complaintId={item.id} field="proposedSolution" text={item.proposedSolution} /></>}
             <dl className="metadata">
               <div><dt>{t("Ответственный")}</dt><dd>{item.assignee?.name ?? t("Ожидает назначения")}</dd></div>
               <div><dt>{t("Срок")}</dt><dd className={item.overdue ? 'overdue' : ''}>{item.overdue ? t("Просрочено · ") : ''}{dateLabel(item.dueAt, locale)}</dd></div>
@@ -80,13 +92,6 @@ export default function ComplaintPage() {
               <div><dt>{t("Создано")}</dt><dd>{dateLabel(item.createdAt, locale)}</dd></div>
             </dl>
             {!item.assignee && <p className="fallback-queue-hint">{t(fallbackQueueHint)}</p>}
-            <h2>{t("Описание")}</h2><TranslatableText complaintId={item.id} field="description" text={item.description} />
-      {item.location && <details className="optional-map" open={mapOpen} onToggle={event => setMapOpen(event.currentTarget.open)}>
-        <summary>{t("Место на карте")} · {item.location.latitude}, {item.location.longitude}</summary>
-        {mapOpen && <MapPicker value={item.location} readOnly />}
-      </details>}
-
-            {item.proposedSolution && <><h2>{t("Предлагаемое решение")}</h2><TranslatableText complaintId={item.id} field="proposedSolution" text={item.proposedSolution} /></>}
             {item.decision && <div className="decision">
               <h2>{t("Итог рассмотрения")}</h2><StatusBadge status={item.decision.outcome} />
               <TranslatableText complaintId={item.id} field="decision" text={item.decision.explanation} />

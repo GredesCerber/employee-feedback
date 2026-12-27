@@ -18,8 +18,10 @@ const hours = (value: number | null, locale: Locale) => value === null ? '—' :
 export type Bar = { label: string; value: number };
 
 const DEFAULT_WIDTH = 640, VALUE_WIDTH = 48, ROW = 34, BAR = 5, LABEL_LINE = 18;
-/** Оценка ширины подписи Play при 14 px и отступ до столбца. */
-const labelWidth = (label: string) => Math.ceil(label.length * 7.5) + 16;
+/** Ширина знака Play при 14 px с запасом: у самых широких подписей в среднем 8,3 px на знак («Коммуникации»). */
+const CHAR_WIDTH = 8.5;
+/** Оценка ширины подписи и отступ до столбца. */
+const labelWidth = (label: string) => Math.ceil(label.length * CHAR_WIDTH) + 16;
 
 /** Ширина контейнера в пикселях; без ResizeObserver (тесты, старые браузеры) — ширина по умолчанию. */
 export function useContainerWidth() {
@@ -37,7 +39,7 @@ export function useContainerWidth() {
 }
 
 function labelLines(label: string, width: number) {
-  const capacity = Math.max(8, Math.floor(width / 7.5));
+  const capacity = Math.max(8, Math.floor(width / CHAR_WIDTH));
   const words = label.split(/\s+/).flatMap(word => {
     const pieces: string[] = [];
     for (let index = 0; index < word.length; index += capacity) pieces.push(word.slice(index, index + capacity));
@@ -149,10 +151,10 @@ export default function SummaryPage() {
       <div className="summary-toolbar"><p className="muted">{t("Сводка на")} <time dateTime={summary.generatedAt}>{dateLabel(summary.generatedAt, locale)}</time></p><div className="summary-actions" role="group" aria-label={t("Экспорт сводки")}><button type="button" onClick={downloadCsv}>{t("Скачать CSV")}</button><button type="button" onClick={printSummary}>{t("Печать")}</button><button onClick={result.reload}>{t("Обновить сводку")}</button></div></div>
       {exportMessage && <p className="summary-export-message" role="status">{exportMessage}</p>}
       <div ref={revealPanel} className="summary-metrics reveal-panel">
-        <section className="metric-card" aria-labelledby="summary-total"><h2 id="summary-total">{t("Всего обращений")}</h2><p className="metric-value"><CountUp value={summary.total} format={count} /></p><p className="muted">{t("За всё время")}</p></section>
-        <section className="metric-card" aria-labelledby="summary-closed"><h2 id="summary-closed">{t("Доля закрытых")}</h2><p className="metric-value"><CountUp value={summary.closedShare} format={percent.format} /></p><p className="muted">{t("Завершено")} {number.format(summary.closedCount)} {t("из")} {number.format(summary.total)}{t(". Включены реализованные, отклонённые и закрытые.")}</p></section>
+        {summary.overdueCount !== undefined && <section className="metric-card summary-overdue lead-box" aria-labelledby="summary-overdue"><h2 id="summary-overdue">{t("Просрочено")}<span className="visually-hidden">: {number.format(summary.overdueCount)}</span></h2><p className="metric-value" aria-hidden="true"><CountUp value={summary.overdueCount} format={count} /></p><p className="muted">{t("Срок прошёл, решения нет.")}</p>{role === 'admin' ? <span className="muted">{queueHint}</span> : <Link to="/queue?overdue=1">{t("Открыть просроченные в очереди")}</Link>}</section>}
         <section className="metric-card" aria-labelledby="summary-response"><h2 id="summary-response">{t("Среднее время первого ответа")}</h2><p className="metric-value">{summary.averageFirstResponseHours === null ? t("Нет ответов") : <CountUp value={summary.averageFirstResponseHours} format={value => number.format(value) + ' ' + hourUnit} />}</p><p className="muted">{summary.respondedCount > 0 ? t("По {count} обращениям с первым ответом", { count: number.format(summary.respondedCount) }) : t("Показатель появится после первого ответа руководителя")}</p></section>
-        {summary.overdueCount !== undefined && <section className="metric-card summary-overdue" aria-labelledby="summary-overdue"><h2 id="summary-overdue">{t("Просрочено")}<span className="visually-hidden">: {number.format(summary.overdueCount)}</span></h2><p className="metric-value" aria-hidden="true"><CountUp value={summary.overdueCount} format={count} /></p><p className="muted">{t("Срок прошёл, решения нет.")}</p>{role === 'admin' ? <span className="muted">{queueHint}</span> : <Link to="/queue?overdue=1">{t("Открыть просроченные в очереди")}</Link>}</section>}
+        <section className="metric-card" aria-labelledby="summary-closed"><h2 id="summary-closed">{t("Доля закрытых")}</h2><p className="metric-value"><CountUp value={summary.closedShare} format={percent.format} /></p><p className="muted">{t("Завершено")} {number.format(summary.closedCount)} {t("из")} {number.format(summary.total)}{t(". Включены реализованные, отклонённые и закрытые.")}</p></section>
+        <section className="metric-card" aria-labelledby="summary-total"><h2 id="summary-total">{t("Всего обращений")}</h2><p className="metric-value"><CountUp value={summary.total} format={count} /></p><p className="muted">{t("За всё время")}</p></section>
       </div>
       {summary.total === 0 && <p className="summary-empty" role="status">{t("Обращений пока нет — диаграммы появятся после первой подачи.")}</p>}
       <div className="summary-sections">

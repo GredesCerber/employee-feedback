@@ -25,8 +25,13 @@ import '../styles/feedback-layout.css';
 
 const fieldIds: Record<string, string> = { categoryId: 'category', description: 'description', proposedSolution: 'solution', type: 'complaint-type' };
 function focusFirstInvalid(errors: Record<string, string>) {
-  const first = ['type', 'categoryId', 'description', 'proposedSolution'].find(field => errors[field]);
-  if (first) document.getElementById(fieldIds[first]!)?.focus();
+  const first = ['type', 'categoryId', 'description', 'proposedSolution', 'location'].find(field => errors[field]);
+  if (first === 'location') {
+    // Поля координат лежат в сворачиваемом блоке: в закрытом фокус поставить нельзя.
+    const map = document.getElementById('complaint-location') as HTMLDetailsElement | null;
+    if (map) map.open = true;
+    map?.querySelector('input')?.focus();
+  } else if (first) document.getElementById(fieldIds[first]!)?.focus();
 }
 
 const describedBy = (...ids: (string | false | undefined)[]) => ids.filter(Boolean).join(' ') || undefined;
@@ -127,7 +132,7 @@ function SubmitForm({ userId }: { userId: string }) {
 
   if (created) return <><section className="section">
     <p className="eyebrow">{t("Отправлено")}</p><h1 ref={resultHeading} tabIndex={-1}>{t("Обращение зарегистрировано")}</h1>
-    <div className="registration-row"><p className="registration-number" id="registration-number">{created.number}</p><CopyNumber number={created.number} targetId="registration-number" /></div>{(created.anonymous ?? anonymous) && <p><AnonymousBadge /></p>}
+    <div className="registration-row lead-box"><p className="registration-number" id="registration-number">{created.number}</p><CopyNumber number={created.number} targetId="registration-number" /></div>{(created.anonymous ?? anonymous) && <p><AnonymousBadge /></p>}
     <WhatNext item={created} reference={reference.data} />
     <div className="actions"><Link className="primary-link" to={`/my/${created.id}`}>{t("Открыть обращение")}</Link><Link to="/my">{t("К моим обращениям")}</Link></div>
   </section>{announcement}</>;
@@ -147,6 +152,9 @@ function SubmitForm({ userId }: { userId: string }) {
         <CategoryCards categories={reference.data.categories} value={categoryId} suggestedId={assist.suggestion?.kind === 'found' ? assist.suggestion.category.id : undefined} onChange={chooseCategory} />
         <label htmlFor="category">{t("Категория")}</label><select id="category" value={categoryId} onChange={event => chooseCategory(event.target.value)} required aria-invalid={Boolean(errors.categoryId)} aria-describedby={errors.categoryId ? 'category-error' : undefined}><option value="">{t("Выберите категорию")}</option>{reference.data.categories.map(category => <option key={category.id} value={category.id}>{referenceLabel(locale, 'category', category.id, category.name)}</option>)}</select>
         {errors.categoryId && <p id="category-error" role="alert" className="field-error">{t(errors.categoryId)}</p>}
+        <p className="submit-guide-due" aria-live="polite">{dueInDays !== undefined
+          ? t("Срок первого ответа по выбранной категории: {count} календарных дней от подачи.", { count: dueInDays })
+          : t("Выберите категорию, чтобы увидеть срок")}</p>
         <button type="button" className="suggest-button" disabled={!assist.canSuggest} onClick={assist.suggest}>{t("Подсказать категорию")}</button>
         <SuggestionNote assist={assist} categoryId={categoryId} categoryName={reference.data.categories.find(item => item.id === categoryId)?.name} apply={chooseCategory} />
         <label htmlFor="description">{t("Описание")}</label><textarea id="description" value={description} onChange={event => {
@@ -168,7 +176,7 @@ function SubmitForm({ userId }: { userId: string }) {
         <p className="field-hint inline-note">{t("Анонимность скрывает ваше имя от ответственного. Точка на карте и подробности в тексте всё равно могут указать на вас: отмечайте место, только если оно важно для решения.")}</p>
         <label className="checkbox-label"><input type="checkbox" checked={anonymous} onChange={event => setAnonymous(event.target.checked)} aria-describedby="anonymous-hint" />{t("Подать анонимно")}</label>
         <p id="anonymous-hint" className="field-hint">{t("Ответственный не видит автора, но по тексту автора могут узнать. Не указывайте лишних подробностей, по которым вас можно опознать.")}</p>
-        <details className="optional-map" open={mapOpen} onToggle={event => { setMapOpen(event.currentTarget.open); if (event.currentTarget.open) setMapLoaded(true); }}>
+        <details id="complaint-location" className="optional-map" open={mapOpen} onToggle={event => { setMapOpen(event.currentTarget.open); if (event.currentTarget.open) setMapLoaded(true); }}>
           <summary>{mapLabels.title}{point ? ` · ${mapLabels.selected}` : ''}</summary>
           {mapLoaded && <MapPicker key={mapKey} value={point} onChange={setPoint} onValidityChange={valid => {
             setLocationValid(valid);
@@ -187,9 +195,6 @@ function SubmitForm({ userId }: { userId: string }) {
         <li><strong>{t("Рассмотрение.")}</strong> {t("Ответственный изучит обращение и при необходимости задаст вопрос.")}</li>
         <li><strong>{t("Решение.")}</strong> {t("Итог и пояснение появятся в «Моих обращениях».")}</li>
       </ol>
-      <p className="submit-guide-due" aria-live="polite">{dueInDays !== undefined
-        ? t("Срок первого ответа по выбранной категории: {count} календарных дней от подачи.", { count: dueInDays })
-        : t("Выберите категорию, чтобы увидеть срок")}</p>
     </aside></div>}
   </section>{announcement}</>;
 }

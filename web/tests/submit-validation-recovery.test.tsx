@@ -74,6 +74,23 @@ describe('#249 recover required-field validation as the user corrects input', ()
     expect(submitted).toEqual([{ type: 'problem', categoryId: 'cross_department', description: 'Нужен шаблон заявки' }]);
   });
 
+  it('focuses the latitude when only the location is wrong, even if the map section was closed again', async () => {
+    const { user, category, description, send } = await invalidForm();
+    await user.selectOptions(category, 'cross_department');
+    await user.type(description, 'Нужен шаблон заявки');
+    const map = document.querySelector<HTMLDetailsElement>('details.optional-map')!;
+    await user.click(map.querySelector('summary')!);
+    const latitude = await screen.findByLabelText('Широта');
+    await user.type(latitude, '91');
+    await user.click(map.querySelector('summary')!);
+    expect(map.open).toBe(false);
+    await user.click(send);
+    expect(screen.getByText('Проверьте широту и долготу или очистите координаты.')).toBeTruthy();
+    expect(map.open).toBe(true);
+    expect(document.activeElement).toBe(latitude);
+    expect(submitted).toHaveLength(0);
+  });
+
   it('also clears the category error when the assistant selects it for the user', async () => {
     const { user, category, description } = await invalidForm();
     await user.type(description, 'Нужен шаблон заявки');

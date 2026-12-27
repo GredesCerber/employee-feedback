@@ -11,6 +11,7 @@ import type { Complaint } from '../features/complaint';
 import { dateLabel, Loading, LoadError, StatusBadge, statusLabels, typeLabels } from '../features/complaint';
 import { PageCompletionSignal } from '../features/CompletionSignal';
 import { IdeaQuick } from '../features/IdeaQuick';
+import { DeadlinePath } from '../features/DeadlineRuler';
 import { useRevealOnView } from '../features/designMotion';
 import { answerDaysLabel, hasMyFilters, MY_FETCH_LIMIT, MY_FETCH_MAX_PAGES, MY_PAGE_SIZE, MY_SEARCH_MAX, myFiltersFromUrl, myFiltersToQuery, mySortFromUrl, mySortLabels, myStateToUrl, sortMyComplaints } from '../features/myComplaintsFilters';
 import type { MyFilters, MySort } from '../features/myComplaintsFilters';
@@ -69,7 +70,9 @@ export default function MyComplaintsPage() {
   useEffect(() => {
     const q = search.trim().slice(0, MY_SEARCH_MAX);
     if (q === appliedRef.current.q) return;
-    const timer = setTimeout(() => update({ ...appliedRef.current, q }), searchDelayMs);
+    const openedAt = window.location.pathname;
+    // Как в очереди: после перехода по ссылке отложенный поиск не возвращает человека назад.
+    const timer = setTimeout(() => { if (window.location.pathname === openedAt) update({ ...appliedRef.current, q }); }, searchDelayMs);
     return () => clearTimeout(timer);
   }, [search, update]);
 
@@ -109,7 +112,7 @@ export default function MyComplaintsPage() {
       <div><p className="eyebrow">{t("Личный кабинет")}</p><h1 ref={heading} tabIndex={-1}>{t("Мои обращения")}</h1></div>
     </div>
     {showTools && <nav className="my-quick-actions" aria-label={t("Быстрые действия")}>
-      <Link className="quick-action" to="/submit"><strong>{t("Подать обращение")}</strong><span>{t("Проблема, вопрос или благодарность")}</span></Link>
+      <Link className="quick-action lead-box" to="/submit"><strong>{t("Подать обращение")}</strong><span>{t("Проблема, вопрос или благодарность")}</span></Link>
       <Link className="quick-action" to="/submit?type=suggestion"><strong>{t("Предложить идею")}</strong><span>{t("Как сделать работу лучше")}</span></Link>
       <Link className="quick-action" to="/my?status=awaiting_clarification"><strong>{t("Ждут вашего ответа")}</strong><span>{t("Уточняющие вопросы руководителя")}</span></Link>
     </nav>}
@@ -142,10 +145,10 @@ export default function MyComplaintsPage() {
           <div className="item-header"><Link className="complaint-number" to={`/my/${item.id}`}>{item.number}</Link>{item.anonymous && <AnonymousBadge />}<StatusBadge status={item.status} /></div>
           <p className="item-description">{item.description}</p>
           <p className="muted">{t(typeLabels[item.type])} · {dateLabel(item.createdAt, locale)}</p>
-          <dl className="my-next-action">
+          <div className="my-deadline"><DeadlinePath item={item} /><dl className="my-next-action">
             <div><dt>{t("Следующий шаг")}</dt><dd className={item.status === 'awaiting_clarification' ? 'answer-needed' : undefined}>{systemText(locale, item.nextAction)}</dd></div>
             <div><dt>{t("Срок")}</dt><dd className={item.overdue ? 'overdue' : undefined}>{item.overdue && t("Просрочено · срок ")}{dateLabel(item.dueAt, locale)}</dd></div>
-          </dl>
+          </dl></div>
         </li>)}</ul>}
         {result.data.total > MY_PAGE_SIZE && <div className="pagination"><button disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - MY_PAGE_SIZE))}>{t("Назад")}</button><span>{t("Страница")} {Math.floor(offset / MY_PAGE_SIZE) + 1} {t("из")} {Math.max(1, Math.ceil(result.data.total / MY_PAGE_SIZE))}</span><button disabled={offset + visible.length >= result.data.total} onClick={() => setOffset(value => value + MY_PAGE_SIZE)}>{t("Далее")}</button></div>}
       </>}

@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { I18nProvider } from '../src/i18n';
+import { BarChart } from '../src/pages/SummaryPage';
 import { TestApp, signInAs } from './testApp';
 
 // #197: подписи диаграмм сводки читаются (≥ 14 px на экране) на 1280 px и на 360 px, без горизонтальной прокрутки.
@@ -72,6 +74,16 @@ describe('#197 readable summary charts', () => {
     const x = Number(label.getAttribute('x'));
     expect(label.getAttribute('text-anchor')).toBe('end');
     expect(x).toBeGreaterThanOrEqual('Категория без ответственного'.length * 7.5);
+  });
+
+  it('leaves room for the widest letters: the real width of a label at 14px Play is not cut on the left', () => {
+    // Ширины измерены в Chromium шрифтом Play Regular 14 px.
+    const measured = { 'Коммуникации': 99.4, 'Информационная прозрачность': 212 };
+    for (const [label, width] of Object.entries(measured)) {
+      render(<I18nProvider><BarChart title="Проверка" bars={[{ label, value: 1 }]} /></I18nProvider>);
+      expect(Number(screen.getByText(label, { selector: '.bar-label' }).getAttribute('x'))).toBeGreaterThanOrEqual(width);
+      cleanup();
+    }
   });
 
   it('at 360 px (≈300 px container) labels move above bars, chart fits the width, nothing overlaps', async () => {

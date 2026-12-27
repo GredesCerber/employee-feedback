@@ -22,7 +22,7 @@
   .my-intro-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 }
 
-/* #314: четыре быстрых действия на главной сотрудника. */
+/* #314: быстрые действия на главной сотрудника. */
 .my-quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 8px 0 16px; }
 .my-quick-actions .quick-action { display: grid; gap: var(--space-1); align-content: start; min-height: 44px; padding: var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); text-decoration: none; background: var(--color-quick-action-bg); color: var(--color-quick-action-fg); }
 .my-quick-actions .quick-action:is(:hover, :focus-visible) { background: var(--color-quick-action-hover-bg); color: var(--color-quick-action-hover-fg); box-shadow: var(--shadow-card-hover); }

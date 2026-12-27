@@ -11,6 +11,7 @@ import { requireData, useResource } from '../features/data';
 import { dateLabel, Loading, LoadError, StatusBadge, statusLabels } from '../features/complaint';
 import type { Complaint } from '../features/complaint';
 import { PageCompletionSignal } from '../features/CompletionSignal';
+import { DeadlinePath } from '../features/DeadlineRuler';
 import { QueueMergeHint } from '../features/sharedProblems';
 import '../styles/feedback-layout.css';
 
@@ -140,7 +141,10 @@ export default function QueuePage() {
   appliedRef.current = applied;
   useEffect(() => {
     if (search.trim().slice(0, 200) === applied.q) return;
+    const openedAt = window.location.pathname;
     const timer = setTimeout(() => {
+      // Уже перешли по ссылке, а очередь ещё на экране до конца перехода: поиск не должен вернуть человека назад.
+      if (window.location.pathname !== openedAt) return;
       const next = filtersToUrl({ ...appliedRef.current, q: search.trim().slice(0, 200) });
       setPendingKey(next.toString());
       setSearchParams(next);
@@ -291,7 +295,7 @@ export default function QueuePage() {
           </div>
           <div className="queue-status"><StatusBadge status={item.status} /></div>
           <p className="queue-owner muted"><span className="visually-hidden">{t("Ответственный:")} </span>{item.assignee?.name ?? t("Без ответственного")}</p>
-          <p className={`queue-due ${item.overdue ? 'overdue' : 'muted'}`}>{item.overdue ? t("Просрочено · срок ") : <span className="visually-hidden">{t("Срок:")} </span>}{dateLabel(item.dueAt, locale)}</p>
+          <p className={`queue-due ${item.overdue ? 'overdue' : 'muted'}`}>{item.overdue ? t("Просрочено · срок ") : <span className="visually-hidden">{t("Срок:")} </span>}{dateLabel(item.dueAt, locale)}<DeadlinePath item={item} ends="none" /></p>
         </li>)}</ul>
       </>}
       {shown.total > 20 && <div className="pagination"><button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}>{t("Назад")}</button><span>{t("Страница")} {Math.floor(offset / 20) + 1} {t("из")} {Math.max(1, Math.ceil(shown.total / 20))}</span><button disabled={offset + shown.items.length >= shown.total} onClick={() => setOffset(offset + 20)}>{t("Далее")}</button></div>}
