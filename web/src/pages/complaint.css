@@ -91,3 +91,23 @@
 .follow-up-relative { display: inline-block; padding: 0 6px; border-radius: var(--radius-sm); background: var(--color-surface-muted); color: var(--color-text); font-size: var(--font-size-sm); white-space: nowrap; }
 .follow-up-relative.is-overdue { background: var(--color-danger-bg); color: var(--color-danger); font-weight: 650; }
 .follow-up-line { margin: 8px 0 0; color: var(--color-text); }
+
+/* Следующий шаг ведёт карточку, срок стоит рядом. */
+.complaint-detail .next-action { display: grid; gap: var(--space-3); padding: 0; border: 0; background: transparent; }
+.complaint-detail .next-step { padding: var(--space-5); border-radius: var(--radius-xl); background: var(--color-primary); color: var(--color-on-primary); }
+.complaint-detail .next-step h2 { font-size: var(--font-size-sm); font-weight: 400; }
+.complaint-detail .next-step p { margin: 0; max-width: 60ch; font-size: var(--font-size-lg); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.next-deadline { min-width: 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); }
+.next-deadline .follow-up-line { margin: var(--space-2) 0 0; font-size: var(--font-size-sm); }
+.next-deadline .ai-advice:first-child { margin-top: 0; }
+.complaint-detail .detail-copy > h2:first-child { margin-top: 0; }
+.complaint-detail .detail-copy > .metadata { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--color-border); }
+@media (min-width: 900px) { .complaint-detail .next-action { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .complaint-detail .next-action:has([aria-expanded="true"]) { grid-template-columns: minmax(0, 1fr); } }
+
+.registration-row.lead-box { justify-content: space-between; margin: 0 0 var(--space-4); padding: var(--space-5); border-radius: var(--radius-xl); background: var(--color-primary); color: var(--color-on-primary); }
+.registration-row.lead-box .registration-number { color: inherit; font-size: clamp(2.5rem, 6vw, 4.25rem); line-height: 1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.registration-row.lead-box .copy-number-status { color: inherit; }
+.what-next .deadline-path { margin: var(--space-3) 0; }
+/* У завершённого обращения срока нет: остаётся только кнопка, рамка ей не нужна. */
+.complaint-detail .next-action:not(:has(.deadline-path)) { grid-template-columns: minmax(0, 1fr); }
+.next-deadline:not(:has(.deadline-path)) { padding: 0; border: 0; background: transparent; }

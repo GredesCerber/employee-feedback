@@ -178,3 +178,5 @@
   .my-complaints-page .my-deadline .my-next-action { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 0; border-top: 0; margin-block: 0; }
   .my-complaints-page .deadline-path + .my-next-action { margin-top: 12px; }
 }
+.queue-due .deadline-ruler { margin-top: 2px; }
+.complaint-form .submit-guide-due { margin: 0; font-weight: 700; }

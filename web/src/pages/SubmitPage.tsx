@@ -132,7 +132,7 @@ function SubmitForm({ userId }: { userId: string }) {
 
   if (created) return <><section className="section">
     <p className="eyebrow">{t("Отправлено")}</p><h1 ref={resultHeading} tabIndex={-1}>{t("Обращение зарегистрировано")}</h1>
-    <div className="registration-row"><p className="registration-number" id="registration-number">{created.number}</p><CopyNumber number={created.number} targetId="registration-number" /></div>{(created.anonymous ?? anonymous) && <p><AnonymousBadge /></p>}
+    <div className="registration-row lead-box"><p className="registration-number" id="registration-number">{created.number}</p><CopyNumber number={created.number} targetId="registration-number" /></div>{(created.anonymous ?? anonymous) && <p><AnonymousBadge /></p>}
     <WhatNext item={created} reference={reference.data} />
     <div className="actions"><Link className="primary-link" to={`/my/${created.id}`}>{t("Открыть обращение")}</Link><Link to="/my">{t("К моим обращениям")}</Link></div>
   </section>{announcement}</>;
@@ -152,6 +152,9 @@ function SubmitForm({ userId }: { userId: string }) {
         <CategoryCards categories={reference.data.categories} value={categoryId} suggestedId={assist.suggestion?.kind === 'found' ? assist.suggestion.category.id : undefined} onChange={chooseCategory} />
         <label htmlFor="category">{t("Категория")}</label><select id="category" value={categoryId} onChange={event => chooseCategory(event.target.value)} required aria-invalid={Boolean(errors.categoryId)} aria-describedby={errors.categoryId ? 'category-error' : undefined}><option value="">{t("Выберите категорию")}</option>{reference.data.categories.map(category => <option key={category.id} value={category.id}>{referenceLabel(locale, 'category', category.id, category.name)}</option>)}</select>
         {errors.categoryId && <p id="category-error" role="alert" className="field-error">{t(errors.categoryId)}</p>}
+        <p className="submit-guide-due" aria-live="polite">{dueInDays !== undefined
+          ? t("Срок первого ответа по выбранной категории: {count} календарных дней от подачи.", { count: dueInDays })
+          : t("Выберите категорию, чтобы увидеть срок")}</p>
         <button type="button" className="suggest-button" disabled={!assist.canSuggest} onClick={assist.suggest}>{t("Подсказать категорию")}</button>
         <SuggestionNote assist={assist} categoryId={categoryId} categoryName={reference.data.categories.find(item => item.id === categoryId)?.name} apply={chooseCategory} />
         <label htmlFor="description">{t("Описание")}</label><textarea id="description" value={description} onChange={event => {
@@ -192,9 +195,6 @@ function SubmitForm({ userId }: { userId: string }) {
         <li><strong>{t("Рассмотрение.")}</strong> {t("Ответственный изучит обращение и при необходимости задаст вопрос.")}</li>
         <li><strong>{t("Решение.")}</strong> {t("Итог и пояснение появятся в «Моих обращениях».")}</li>
       </ol>
-      <p className="submit-guide-due" aria-live="polite">{dueInDays !== undefined
-        ? t("Срок первого ответа по выбранной категории: {count} календарных дней от подачи.", { count: dueInDays })
-        : t("Выберите категорию, чтобы увидеть срок")}</p>
     </aside></div>}
   </section>{announcement}</>;
 }

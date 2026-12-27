@@ -2,6 +2,7 @@ import { referenceLabel, systemText, useI18n, type Locale } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { components } from '../api/client';
 import { dateLabel, type Complaint } from './complaint';
+import { DeadlinePath } from './DeadlineRuler';
 import { fallbackQueueHint } from './complaintMeta';
 import '../pages/complaint.css';
 
@@ -44,6 +45,7 @@ export function WhatNext({ item, reference, headingLevel = 2 }: { item: Complain
   return <section className="what-next" aria-labelledby={`what-next-${item.id}`}>
     <Heading id={`what-next-${item.id}`}>{t('Что будет дальше')}</Heading>
     <p className="what-next-action">{systemText(locale, item.nextAction)}</p>
+    <DeadlinePath item={item} ends="dates" />
     <dl className="metadata registration-meta">
       <div><dt>{t('Ответственный')}</dt><dd>{owner ?? t('Ожидает назначения')}</dd></div>
       <div><dt>{t('Срок')}</dt><dd>{validDue ? <>{t('до {date}', { date: dateLabel(item.dueAt, locale) })} <DueRelative item={item} /></> : t('Срок не указан')}</dd></div>

@@ -22,8 +22,11 @@ function Ruler({ ticks, tall, from = 0, to, limit }: { ticks: number[]; tall: nu
   </svg>;
 }
 
-/** Путь обращения от подачи до срока; после срока шкала продолжается просрочкой. На итоговых статусах не показывается. */
-export function DeadlinePath({ item, now = Date.now() }: { item: Pick<Complaint, 'createdAt' | 'dueAt' | 'status' | 'overdue'>; now?: number }) {
+/**
+ * Путь обращения от подачи до срока; после срока шкала продолжается просрочкой. На итоговых статусах не показывается.
+ * ends: 'left' — сколько осталось; 'dates' — даты, если остаток уже написан рядом; 'none' — только шкала.
+ */
+export function DeadlinePath({ item, now = Date.now(), ends = 'left' }: { item: Pick<Complaint, 'createdAt' | 'dueAt' | 'status' | 'overdue'>; now?: number; ends?: 'left' | 'dates' | 'none' }) {
   const { t, locale } = useI18n();
   const start = Date.parse(item.createdAt), due = Date.parse(item.dueAt);
   if (terminal.includes(item.status) || !(due > start)) return null;
@@ -34,10 +37,13 @@ export function DeadlinePath({ item, now = Date.now() }: { item: Pick<Complaint,
   const left = Math.ceil((due - now) / DAY);
   const late = item.overdue || due < now;
   const short = new Intl.DateTimeFormat(localeNames[locale], { day: 'numeric', month: 'short' });
+  const ruler = <Ruler ticks={ticks} tall={[at(due)]} to={at(Math.max(now, start))} limit={at(due)} />;
+  if (ends === 'none') return ruler;
   return <div className="deadline-path">
-    <Ruler ticks={ticks} tall={[at(due)]} to={at(Math.max(now, start))} limit={at(due)} />
+    {ruler}
     <p className="deadline-path-ends" aria-hidden="true"><span>{t('Подано')} {short.format(start)}</span>
-      <span className={late ? 'is-late' : undefined}>{late ? t('срок прошёл') : left <= 0 ? t('срок сегодня') : t('осталось дней: {count}', { count: left })}</span></p>
+      {ends === 'dates' ? <span style={{ marginInlineEnd: percent(1 - at(due)) }}>{t('Срок')} {short.format(due)}</span>
+        : <span className={late ? 'is-late' : undefined}>{late ? t('срок прошёл') : left <= 0 ? t('срок сегодня') : t('осталось дней: {count}', { count: left })}</span>}</p>
   </div>;
 }
 
