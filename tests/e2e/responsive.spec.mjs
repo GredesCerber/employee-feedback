@@ -58,18 +58,14 @@ for (const width of widths) {
     await switchRole(page, 'manager');
     await menuLink(page, 'Очередь обращений').click();
     await checkScreen(page, width, 'очередь', 'Очередь обращений');
-    if (width === narrow) {
-      const toggle = page.getByRole('button', { name: 'Фильтры', exact: true });
-      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.locator('form.filter-form')).toBeHidden();
-      await toggle.click();
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      await expect(page.locator('form.filter-form')).toBeVisible();
-      await expectNoHorizontalScroll(page, `${width}px очередь с фильтрами`);
-      await expectTapTargets(page, `${width}px очередь с фильтрами`);
-    } else {
-      await expect(page.locator('form.filter-form')).toBeVisible();
-    }
+    const toggle = page.getByRole('button', { name: 'Фильтры', exact: true });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('form.filter-form')).toBeHidden();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('form.filter-form')).toBeVisible();
+    await expectNoHorizontalScroll(page, `${width}px очередь с фильтрами`);
+    if (width === narrow) await expectTapTargets(page, `${width}px очередь с фильтрами`);
     await page.locator('.complaint-list .complaint-number').first().click();
     await checkScreen(page, width, 'карточка руководителя', /^Обращение /);
 

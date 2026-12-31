@@ -86,8 +86,14 @@ await page.getByRole('heading', { name: L('Обращение зарегистр
 const number = (await page.locator('.registration-number').textContent()).trim();
 
 // 2. Руководитель берёт в работу и запрашивает уточнение, автор отвечает, руководитель фиксирует итог.
+const openFilters = async () => {
+  const toggle = page.getByRole('button', { name: L('Фильтры'), exact: true });
+  await toggle.waitFor();
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+};
 const openInQueue = async () => {
   await menu().getByRole('link', { name: L('Очередь обращений') }).click();
+  await openFilters();
   await page.getByRole('button', { name: L('Сбросить') }).click();
   await page.getByLabel(L('Поиск по номеру или тексту')).fill(number);
   await page.getByRole('button', { name: L('Применить фильтры') }).click();
@@ -129,6 +135,7 @@ await shot('03-complaint-outcome', { fullPage: true });
 // 4. Очередь руководителя.
 await role('manager');
 await menu().getByRole('link', { name: L('Очередь обращений') }).click();
+await openFilters();
 await page.getByRole('button', { name: L('Сбросить') }).click();
 // Вкладка просроченных со свёрнутой панелью фильтров: на снимке видны уровни эскалации в строках.
 await page.getByRole('button', { name: L('Просроченные'), exact: true }).click();

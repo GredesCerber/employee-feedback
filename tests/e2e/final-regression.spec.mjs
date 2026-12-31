@@ -53,6 +53,13 @@ async function submitComplaint(page, data) {
   return number;
 }
 
+/** Панель фильтров очереди свёрнута, пока её не откроют. */
+async function openFilters(page) {
+  const toggle = page.getByRole('button', { name: 'Фильтры', exact: true });
+  await expect(toggle).toBeVisible();
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+}
+
 async function openInQueue(page, number) {
   await nav(page).getByRole('link', { name: 'Очередь обращений' }).click();
   await page.getByLabel('Поиск по номеру или тексту').fill(number);
@@ -124,6 +131,7 @@ test.describe('итоговое состояние глазами трёх ро�
     await test.step('R2: руководитель видит обращение без правила в запасной очереди', async () => {
       await switchRole(page, 'manager');
       await nav(page).getByRole('link', { name: 'Очередь обращений' }).click();
+      await openFilters(page);
       await page.locator('form.filter-form label').filter({ hasText: /^Очередь/ }).locator('select').selectOption('unassigned');
       await page.getByRole('button', { name: 'Применить фильтры' }).click();
       await expect(page.locator('.complaint-item').filter({ hasText: fallback })).toContainText('Без ответственного');
@@ -153,6 +161,7 @@ test.describe('итоговое состояние глазами трёх ро�
       const history = page.getByRole('list', { name: 'История обращения' }).getByRole('listitem');
       expect(await history.count()).toBeGreaterThanOrEqual(3);
       await nav(page).getByRole('link', { name: 'Очередь обращений' }).click();
+      await openFilters(page);
       await page.getByRole('button', { name: 'Сбросить' }).click();
       await page.locator('form.filter-form label').filter({ hasText: /^Статус/ }).locator('select').selectOption('rejected');
       await page.getByRole('button', { name: 'Применить фильтры' }).click();
@@ -321,6 +330,7 @@ test.describe('ошибки и восстановление', () => {
     await expect(page.getByLabel('Поиск по номеру или тексту')).toHaveValue('');
     await expect(page.locator('.complaint-list .complaint-item').first()).toBeVisible();
 
+    await openFilters(page);
     await page.locator('form.filter-form label').filter({ hasText: /^Категория/ }).locator('select').selectOption('no_rule');
     await page.locator('form.filter-form label').filter({ hasText: /^Статус/ }).locator('select').selectOption('implemented');
     await page.getByRole('button', { name: 'Применить фильтры' }).click();

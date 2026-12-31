@@ -13,6 +13,13 @@ function field(page, label) {
   return page.locator('.metadata > div').filter({ has: page.locator('dt', { hasText: label }) }).locator('dd');
 }
 
+/** Панель фильтров очереди свёрнута, пока её не откроют. */
+async function openFilters(page) {
+  const toggle = page.getByRole('button', { name: 'Фильтры', exact: true });
+  await expect(toggle).toBeVisible();
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+}
+
 /** Селект фильтра очереди: подпись оборачивает select, поэтому ищем по началу текста подписи. */
 function filterSelect(page, label) {
   return page.locator('form.filter-form label').filter({ hasText: new RegExp(`^${label}`) }).locator('select');
@@ -38,6 +45,7 @@ async function submitComplaint(page, { categoryId, description, solution }) {
 /** Руководитель находит обращение поиском по номеру и открывает карточку. */
 async function openInQueue(page, number) {
   await page.getByRole('navigation', { name: 'Основное меню' }).getByRole('link', { name: 'Очередь обращений' }).click();
+  await openFilters(page);
   await page.getByRole('button', { name: 'Сбросить' }).click();
   await page.getByLabel('Поиск по номеру или тексту').fill(number);
   await page.getByRole('button', { name: 'Применить фильтры' }).click();
@@ -85,6 +93,7 @@ test('основной путь: подача → назначение → ут�
     await switchRole(page, 'manager');
     await page.getByRole('navigation', { name: 'Основное меню' }).getByRole('link', { name: 'Очередь обращений' }).click();
     await expect(page.getByRole('heading', { name: 'Очередь обращений' })).toBeVisible();
+    await openFilters(page);
     await filterSelect(page, 'Очередь').selectOption('unassigned');
     await page.getByRole('button', { name: 'Применить фильтры' }).click();
     const item = page.locator('.complaint-item').filter({ hasText: fallback.number });
@@ -149,9 +158,7 @@ test('основной путь: подача → назначение → ут�
     await page.getByRole('navigation', { name: 'Основное меню' }).getByRole('link', { name: 'Очередь обращений' }).click();
     await expect(page.getByRole('heading', { name: 'Очередь обращений' })).toBeVisible();
     const filters = page.locator('form.filter-form');
-    const filterToggle = page.getByRole('button', { name: 'Фильтры', exact: true });
-    await expect(filterToggle).toBeVisible();
-    if (await filterToggle.getAttribute('aria-expanded') === 'false') await filterToggle.click();
+    await openFilters(page);
     await expect(filters).toBeVisible();
     await filterSelect(page, 'Подразделение').selectOption('procurement');
     await filterSelect(page, 'Категория').selectOption('cross_department');

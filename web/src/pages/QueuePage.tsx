@@ -50,6 +50,12 @@ function filtersFromUrl(params: URLSearchParams, reference?: Reference): Filters
   return filters;
 }
 
+function hasPanelOnlyFilter(params: URLSearchParams) {
+  if (['departmentId', 'categoryId', 'dueAfter', 'dueBefore'].some(key => params.get(key))) return true;
+  const { status, overdue, queue } = filtersFromUrl(params);
+  return !quickFilters.some(({ filters }) => filters.status === status && filters.overdue === overdue && filters.queue === queue);
+}
+
 function filtersToUrl(filters: Filters) {
   const params = new URLSearchParams();
   if (filters.statusGroup) params.set('status_group', 'open');
@@ -155,7 +161,8 @@ export default function QueuePage() {
   const [exportError, setExportError] = useState('');
   const query = useMemo(() => filtersToQuery(applied, offset), [applied, offset]);
   const [filterError, setFilterError] = useState('');
-  const [filtersOpen, setFiltersOpen] = useState(() => window.matchMedia?.('(min-width: 721px)').matches ?? false);
+  // Панель свёрнута, чтобы очередь была видна сразу. На широком экране она открыта, если в ссылке есть условие, которого не видно на вкладках.
+  const [filtersOpen, setFiltersOpen] = useState(() => hasPanelOnlyFilter(searchParams) && (window.matchMedia?.('(min-width: 721px)').matches ?? false));
   const ready = !needsReference || reference.data !== undefined || reference.error !== undefined;
   const load = useCallback(async () => {
     if (!ready) return new Promise<never>(() => {});
