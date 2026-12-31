@@ -87,6 +87,23 @@ test('TLS: hosted URLs use encryption without CA pinning, local ones skip TLS', 
   }
 });
 
+test('TLS: an sslmode in the connection string decides over the option of the pool', async t => {
+  const state = installFakePool(t);
+  t.mock.method(process, 'emitWarning', () => {});
+  const cases = [
+    ['postgres://u:p@db.example.com/app', { rejectUnauthorized: false }],
+    // Checked against the known certificate authorities: Node verifies unless it is told not to.
+    ['postgres://u:p@db.example.com/app?sslmode=require', {}],
+    ['postgres://u:p@db.example.com/app?sslmode=verify-full', {}],
+    ['postgres://u:p@localhost:5432/app?sslmode=verify-full', {}],
+    ['postgres://u:p@db.example.com/app?sslmode=disable', false],
+  ];
+  for (const [url, ssl] of cases) {
+    await createPgPersistence(url);
+    assert.deepEqual(new pg.Client(state.configs.at(-1)).connectionParameters.ssl, ssl, url);
+  }
+});
+
 test('saveMany writes a group in one transaction and rolls it back on a failure', async t => {
   const state = installFakePool(t, { failInsertId: 'group-2' });
   const db = await createPgPersistence('postgres://u:p@db.example.com/app');
