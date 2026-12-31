@@ -6,7 +6,7 @@ import { forgetLastComplaint } from '../features/lastComplaint';
 import { useSession } from '../app/session';
 import { requireData, useResource } from '../features/data';
 import { dateLabel, Loading, LoadError, StatusBadge, typeLabels } from '../features/complaint';
-import { AuthorReply, ManagerActions } from '../features/ComplaintActions';
+import { AuthorReply, ManagerActions, type ManagerDraft } from '../features/ComplaintActions';
 import { UndoAction } from '../features/UndoAction';
 import { MapPicker } from '../features/MapPicker';
 import { TranslatableText } from '../features/TranslatableText';
@@ -41,6 +41,7 @@ export default function ComplaintPage() {
   const loadReference = useCallback(async () => requireData((await api.GET('/reference-data')).data), [api]);
   const reference = useResource(loadReference);
   const [notice, setNotice] = useState('');
+  const [drafts] = useState(() => new Map<string, ManagerDraft>());
   const heading = useRef<HTMLHeadingElement>(null);
   const revealHistory = useRevealOnView<HTMLLIElement>();
   const focusPending = useRef(false);
@@ -113,7 +114,7 @@ export default function ComplaintPage() {
             </li>)}</ol>
           </div>
         </div>
-        {hasManagerActions && <div className="management-stack"><ManagerActions key={`${item.id}-${item.status}`} item={item} onUpdated={onUpdated} />
+        {hasManagerActions && <div className="management-stack"><ManagerActions key={`${item.id}-${item.status}`} item={item} onUpdated={onUpdated} drafts={drafts} />
           <MergeIntoProblem item={item} categoryName={referenceLabel(locale, 'category', item.categoryId, referenceName(reference.data?.categories, item.categoryId, reference.loading))} onUpdated={onUpdated} /></div>}
       </div>
     </>}

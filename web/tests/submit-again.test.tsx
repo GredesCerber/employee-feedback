@@ -1,0 +1,48 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { TestApp } from './testApp';
+
+const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
+const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
+const reference = contract.components.schemas.ReferenceData.examples[0];
+const example = contract.paths['/complaints'].post.responses['201'].content['application/json'].examples.routed.value;
+
+beforeEach(() => {
+  sessionStorage.clear();
+  vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:3000');
+  vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
+    const url = new URL(request.url);
+    if (url.pathname === '/reference-data') return Response.json(reference);
+    if (url.pathname === '/complaints' && request.method === 'POST') return Response.json(example, { status: 201 });
+    return Response.json({ items: [], total: 0, limit: 20, offset: 0 });
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+const openForm = async () => {
+  render(<MemoryRouter initialEntries={['/submit']}><TestApp /></MemoryRouter>);
+  return await screen.findByLabelText('Описание') as HTMLTextAreaElement;
+};
+
+it('«Новое обращение» в меню открывает пустую форму после отправки', async () => {
+  const user = userEvent.setup();
+  fireEvent.change(await openForm(), { target: { value: 'Не найти бланк заявки' } });
+  await user.selectOptions(screen.getByLabelText('Категория'), reference.categories[0].id);
+  await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
+  await screen.findByRole('heading', { level: 1, name: 'Обращение зарегистрировано' });
+  await user.click(screen.getByRole('link', { name: 'Новое обращение' }));
+  expect((await screen.findByLabelText('Описание') as HTMLTextAreaElement).value).toBe('');
+  expect((screen.getByLabelText('Категория') as HTMLSelectElement).value).toBe('');
+  expect(screen.queryByRole('heading', { name: 'Обращение зарегистрировано' })).toBeNull();
+});
+
+it('«Новое обращение» в меню не стирает ещё не отправленный текст', async () => {
+  const user = userEvent.setup();
+  fireEvent.change(await openForm(), { target: { value: 'Не найти бланк заявки' } });
+  await user.click(screen.getByRole('link', { name: 'Новое обращение' }));
+  expect((screen.getByLabelText('Описание') as HTMLTextAreaElement).value).toBe('Не найти бланк заявки');
+});

@@ -1,6 +1,6 @@
 import { useI18n, localizeError } from '../i18n';
 import { AnswerQualityHints } from './qualityHints';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from '../app/session';
 import type { components } from '../api/client';
 import { statusTransitions } from '../api/policy';
@@ -62,15 +62,19 @@ export function AuthorReply({ item, onUpdated }: { item: Complaint; onUpdated: O
   </form>;
 }
 
-export function ManagerActions({ item, onUpdated }: { item: Complaint; onUpdated: OnUpdated }) {
+export type ManagerDraft = { comment: string; explanation: string; actions: string };
+
+/** drafts — набранный, но не отправленный текст: карточка после каждого действия загружается заново, и форма создаётся с нуля. */
+export function ManagerActions({ item, onUpdated, drafts }: { item: Complaint; onUpdated: OnUpdated; drafts?: Map<string, ManagerDraft> }) {
   const { t } = useI18n();
   const { api } = useSession();
   const load = useCallback(async () => requireData((await api.GET('/reference-data')).data), [api]);
   const reference = useResource(load);
   const [assigneeId, setAssignee] = useState(item.assignee?.id ?? '');
-  const [comment, setComment] = useState('');
-  const [explanation, setExplanation] = useState('');
-  const [actions, setActions] = useState('');
+  const [comment, setComment] = useState(() => drafts?.get(item.id)?.comment ?? '');
+  const [explanation, setExplanation] = useState(() => drafts?.get(item.id)?.explanation ?? '');
+  const [actions, setActions] = useState(() => drafts?.get(item.id)?.actions ?? '');
+  useEffect(() => { drafts?.set(item.id, { comment, explanation, actions }); }, [drafts, item.id, comment, explanation, actions]);
   const allowed: readonly string[] = statusTransitions[item.status];
   const outcomes = (['implemented', 'rejected', 'closed'] as const).filter(value => allowed.includes(value));
   const [outcome, setOutcome] = useState<Outcome>(outcomes[0] ?? 'rejected');
