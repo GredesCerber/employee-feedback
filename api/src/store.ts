@@ -262,9 +262,11 @@ export class ComplaintStore {
     }
   }
 
+  /** File mode: requests are read-only until a copy of the damaged file is made. */
+  get readOnly(): boolean { return this.persistence?.recoveryPending ?? false; }
   list(): Complaint[] { return structuredClone([...this.records.values()]); }
   nextNumber(): number {
-    return Math.max(0, ...this.list().map(item => Number(item.number.slice(2)))) + 1;
+    return Math.max(this.persistence?.highestNumber ?? 0, ...this.list().map(item => Number(item.number.slice(2)))) + 1;
   }
   save(item: Complaint): void { this.saveMany([item]); }
   /** All or nothing: one file write, one database transaction (a common problem changes several complaints). */
