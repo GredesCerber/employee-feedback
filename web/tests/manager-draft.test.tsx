@@ -74,6 +74,41 @@ it.each([['in_review', 'Назначить', 'Ответственный наз�
     await waitFor(() => expect(decisions).toEqual([{ outcome: 'rejected', explanation: 'Нет бюджета' }]));
   });
 
+it('дальнейшие действия без обоснования возвращаются вместе со своим итогом', async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter initialEntries={[`/queue/${example.id}`]}><TestApp role="manager" /></MemoryRouter>);
+  await user.selectOptions(await screen.findByLabelText('Итог рассмотрения'), 'rejected');
+  fireEvent.change(await field('Дальнейшие действия (необязательно)'), { target: { value: 'Вернуться к вопросу весной' } });
+  await press(user, 'Назначить', 'Ответственный назначен.');
+  expect((await field('Дальнейшие действия (необязательно)')).value).toBe('Вернуться к вопросу весной');
+  expect((screen.getByLabelText('Итог рассмотрения') as HTMLSelectElement).value).toBe('rejected');
+  fireEvent.change(await field('Мотивированный отказ'), { target: { value: 'Нет бюджета' } });
+  await user.click(screen.getByRole('button', { name: 'Зафиксировать итог' }));
+  await waitFor(() => expect(decisions).toEqual([{ outcome: 'rejected', explanation: 'Нет бюджета', actions: 'Вернуться к вопросу весной' }]));
+});
+
+it('когда итог черновика больше недоступен, не возвращаются ни обоснование, ни дальнейшие действия', async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter initialEntries={[`/queue/${example.id}`]}><TestApp role="manager" /></MemoryRouter>);
+  fireEvent.change(await field('Обоснование решения'), { target: { value: 'Бланк обновлён' } });
+  fireEvent.change(await field('Дальнейшие действия (необязательно)'), { target: { value: 'Разослать новый бланк' } });
+  // Пока форма открыта, обращение вернули в «Новое»: доступен только отказ.
+  item = { ...item, status: 'new' };
+  await press(user, 'Назначить', 'Ответственный назначен.');
+  expect((await field('Мотивированный отказ')).value).toBe('');
+  expect((await field('Дальнейшие действия (необязательно)')).value).toBe('');
+});
+
+it('при смене итога в списке обоснование и дальнейшие действия остаются в форме', async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter initialEntries={[`/queue/${example.id}`]}><TestApp role="manager" /></MemoryRouter>);
+  fireEvent.change(await field('Обоснование решения'), { target: { value: 'Проверили на складе' } });
+  fireEvent.change(await field('Дальнейшие действия (необязательно)'), { target: { value: 'Обновить бланк' } });
+  await user.selectOptions(screen.getByLabelText('Итог рассмотрения'), 'rejected');
+  expect((await field('Мотивированный отказ')).value).toBe('Проверили на складе');
+  expect((await field('Дальнейшие действия (необязательно)')).value).toBe('Обновить бланк');
+});
+
 it('без набранного текста после начала рассмотрения предлагается первый доступный итог', async () => {
   item = { ...item, status: 'new' };
   const user = userEvent.setup();
