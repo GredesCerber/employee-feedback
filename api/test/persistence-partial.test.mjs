@@ -82,9 +82,9 @@ const create = app => app.inject({ method: 'POST', url: '/complaints', headers: 
 
 test('the number of a request set aside is not given to a new one, after a restart either', async t => {
   const { path, text, total, start, backups } = setup(t, records => {
-    // The highest number; the others have an unsafe number, no text at all, or a number only in the id.
+    // The highest number; the others have an impossible number, no text at all, or a number only in the id.
     Object.assign(records[2], { id: 'complaint-900', number: 'A-900', description: null });
-    records.push({ number: 'A-9007199254740991' }, { number: { toString: null } }, { id: 'complaint-901', number: 7 });
+    records.push({ number: 'A-9007199254740991' }, { number: 'A-9007199254740000' }, { number: { toString: null } }, { id: 'complaint-901', number: 7 });
   });
   const first = start(() => buildPlainApp()); await first.close();
   // Nothing was created before the restart: only the copy still has the number.
@@ -100,6 +100,15 @@ test('the number of a request set aside is not given to a new one, after a resta
   assert.equal(last.store.get('complaint-900').number, 'A-900');
   assert.equal(last.store.get('complaint-902').number, 'A-902');
   assert.equal(backups().length, 1);
+});
+
+test('numbers in the copies count without the file itself', async t => {
+  const { path, start, backups } = setup(t, records => { Object.assign(records[2], { id: 'complaint-900', number: 'A-900', description: null }); });
+  const first = start(() => buildPlainApp()); await first.close();
+  assert.equal(backups().length, 1);
+  fs.unlinkSync(path);
+  const next = start(() => buildPlainApp()); t.after(() => next.close());
+  assert.equal((await create(next)).json().number, 'A-901');
 });
 
 test('when the write after the copy fails, the API starts read-only and leaves no extra copies', async t => {

@@ -84,8 +84,9 @@ export function MapPicker({ value, onChange, onValidityChange, readOnly = false 
     if (!currentMap) return;
     if (!value) { marker.current?.remove(); marker.current = null; return; }
     const coords: [number, number] = [value.latitude, value.longitude];
+    // A correction keeps the zoom the person chose; only the first point brings the map closer.
+    if (marker.current) { marker.current.setLatLng(coords); currentMap.setView(coords, currentMap.getZoom()); return; }
     const zoom = Math.max(currentMap.getZoom(), cityZoom);
-    if (marker.current) { marker.current.setLatLng(coords); currentMap.setView(coords, zoom); return; }
     void import('leaflet').then(L => {
       if (map.current !== currentMap || !point.current) return;
       const icon = L.divIcon({ className: 'map-picker-marker', html: '', iconSize: [20, 20], iconAnchor: [10, 10] });

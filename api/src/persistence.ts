@@ -21,10 +21,13 @@ export function withoutRemovedFields<T>(stored: T): T {
 /** `setAside`: positions of the unreadable records when the others are kept; undefined when nothing could be read. */
 type Recovery = { reason: 'json_parse' | 'schema_validation'; setAside?: number[] };
 
+/** Requests are numbered one by one, so a number from here on is damage: numbering after it would run out of exact integers. */
+const numberLimit = 1e9;
+
 function readable(stored: unknown): Complaint | undefined {
   try {
     const item = validateBody<Complaint>('Complaint', withoutRemovedFields(stored));
-    return Number.isSafeInteger(Number(item.number.slice(2))) ? item : undefined;
+    return Number(item.number.slice(2)) < numberLimit ? item : undefined;
   } catch { return undefined; }
 }
 
@@ -35,7 +38,7 @@ function highestNumber(data: unknown): number {
     const { number, id } = (stored ?? {}) as { number?: unknown; id?: unknown };
     for (const [value, pattern] of [[number, /^A-(\d+)$/], [id, /^complaint-(\d+)$/]] as const) {
       const used = typeof value === 'string' ? Number(pattern.exec(value)?.[1] ?? 0) : 0;
-      if (used > highest && used < Number.MAX_SAFE_INTEGER) highest = used;
+      if (used > highest && used < numberLimit) highest = used;
     }
   }
   return highest;
@@ -55,13 +58,14 @@ export class FilePersistence {
   }
 
   load(): Complaint[] | undefined {
+    // Before the file itself: without it the copies are all that is left.
+    this.highestNumber = this.highestCopiedNumber();
     let text: string;
     try { text = fs.readFileSync(this.path, 'utf8'); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
       throw error;
     }
-    this.highestNumber = this.highestCopiedNumber();
     let data: unknown;
     try { data = JSON.parse(text); }
     catch { return this.recover({ reason: 'json_parse' }); }

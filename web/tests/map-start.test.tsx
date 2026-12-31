@@ -34,6 +34,10 @@ it('без точки карта открывается на всём Казах
   leaflet.zoom = 16;
   rerender(<MapPicker onChange={onChange} value={{ latitude: 43.25, longitude: 76.91 }} />); await settle();
   expect(leaflet.views.at(-1)).toEqual([43.25, 76.91, 16]);
+  // Отдалённая вручную карта при поправке точки тоже остаётся как есть.
+  leaflet.zoom = 7;
+  rerender(<MapPicker onChange={onChange} value={{ latitude: 43.3, longitude: 76.95 }} />); await settle();
+  expect(leaflet.views.at(-1)).toEqual([43.3, 76.95, 7]);
 });
 
 it('сохранённая точка открывается сразу на своём месте', async () => {
