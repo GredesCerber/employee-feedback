@@ -75,7 +75,11 @@ function createApp(options: FastifyServerOptions, store: ComplaintStore, spa = f
   store.log = app.log;
   store.saveInitial();
   // Requests stored by an older version, or left by a failed write, may still belong to somebody who is unavailable.
-  releaseUnavailable(store);
+  try { releaseUnavailable(store); }
+  catch (error) {
+    // File mode with a backup that could not be made yet: writes are refused, reading works. The next start tries again.
+    app.log.error({ event: 'release_unavailable_failed', code: (error as NodeJS.ErrnoException).code }, 'requests of unavailable people stay with them until the next start');
+  }
   app.decorate('store', store);
   // Without ANTHROPIC_API_KEY the provider never touches the network (keyword rules only).
   const ai = createAiProvider({ ...aiConfigFromEnv(), ...aiChainConfigFromEnv(),
