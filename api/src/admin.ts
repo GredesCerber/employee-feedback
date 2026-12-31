@@ -31,9 +31,13 @@ export function registerAdmin(app: FastifyInstance) {
     const target = app.store.allUsers.find(user => user.id === request.params.userId);
     if (!target) throw new ApiError(404, 'NOT_FOUND', 'Пользователь не найден.');
     if (Object.keys(body).length === 0) invalid('Укажите, что изменить.');
-    if (body.name !== undefined && !body.name.trim()) invalid('ФИО не может быть пустым.');
+    const name = body.name?.trim();
+    if (name === '') invalid('ФИО не может быть пустым.');
     if (body.departmentId !== undefined && !app.store.referenceData.departments.some(department => department.id === body.departmentId)) {
       invalid('Неизвестное подразделение.');
+    }
+    if (name !== undefined && app.store.allUsers.some(user => user.id !== target.id && user.name.toLowerCase() === name.toLowerCase())) {
+      throw new ApiError(409, 'CONFLICT', 'Пользователь с таким ФИО уже есть.');
     }
     const demoted = body.role !== undefined && body.role !== 'admin' && target.role === 'admin';
     const deactivated = body.active === false && target.active;
