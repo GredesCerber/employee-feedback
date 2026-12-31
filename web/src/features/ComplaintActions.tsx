@@ -80,7 +80,11 @@ export function ManagerActions({ item, onUpdated, drafts }: { item: Complaint; o
   const [explanation, setExplanation] = useState(decision?.explanation ?? '');
   const [actions, setActions] = useState(decision?.actions ?? '');
   const [outcome, setOutcome] = useState<Outcome>(decision?.outcome ?? outcomes[0] ?? 'rejected');
-  useEffect(() => { drafts?.set(item.id, { comment, explanation, actions, outcome }); }, [drafts, item.id, comment, explanation, actions, outcome]);
+  // Черновик, чей итог сейчас недоступен, на экране не показан, но хранится, пока итог не станет доступен снова или не набран новый текст.
+  useEffect(() => {
+    const waiting = saved && !decision && !explanation.trim() && !actions.trim();
+    drafts?.set(item.id, waiting ? { ...saved, comment } : { comment, explanation, actions, outcome });
+  }, [drafts, item.id, saved, decision, comment, explanation, actions, outcome]);
   const mutation = useMutation(onUpdated);
   const path = { complaintId: item.id };
   const terminal = ['implemented', 'rejected', 'closed'].includes(item.status);

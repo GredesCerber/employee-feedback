@@ -25,6 +25,7 @@ beforeEach(() => {
     if (pathname === '/reference-data') return Response.json(reference);
     if (pathname === `/complaints/${other.id}`) return Response.json(other);
     if (pathname.endsWith('/status')) item = { ...item, status: (await request.json()).status };
+    if (pathname.endsWith('/undo')) item = { ...item, canUndo: false, undoExpiresAt: null, status: 'new' };
     if (pathname.endsWith('/decision')) decisions.push(await request.json());
     if (pathname.startsWith(`/complaints/${example.id}`)) return Response.json(item, { status: request.method === 'POST' ? 201 : 200 });
     return Response.json({ items: [], total: 0 });
@@ -97,6 +98,29 @@ it('когда итог черновика больше недоступен, н
   await press(user, 'Назначить', 'Ответственный назначен.');
   expect((await field('Мотивированный отказ')).value).toBe('');
   expect((await field('Дальнейшие действия (необязательно)')).value).toBe('');
+});
+
+it.each([
+  ['без нового текста прежний черновик возвращается вместе со своим итогом', '', { outcome: 'implemented', explanation: 'Бланк обновлён', actions: 'Разослать новый бланк' }],
+  ['новый текст заменяет прежний черновик', 'Нет бюджета', { outcome: 'rejected', explanation: 'Нет бюджета', actions: '' }],
+])('отмена действия и новое начало рассмотрения: %s', async (_name, typed, expected) => {
+  item = { ...item, canUndo: true, undoExpiresAt: new Date(Date.now() + 60_000).toISOString() };
+  const user = userEvent.setup();
+  render(<MemoryRouter initialEntries={[`/queue/${example.id}`]}><TestApp role="manager" /></MemoryRouter>);
+  fireEvent.change(await field('Обоснование решения'), { target: { value: 'Бланк обновлён' } });
+  fireEvent.change(await field('Дальнейшие действия (необязательно)'), { target: { value: 'Разослать новый бланк' } });
+  await press(user, 'Отменить действие', 'Последнее действие отменено.');
+  expect((await field('Мотивированный отказ')).value).toBe('');
+  expect((await field('Дальнейшие действия (необязательно)')).value).toBe('');
+  if (typed) fireEvent.change(await field('Мотивированный отказ'), { target: { value: typed } });
+  // Комментарий в промежутке не затрагивает черновик решения.
+  fireEvent.change(await field('Комментарий или вопрос'), { target: { value: 'Уточняем' } });
+  await press(user, 'Добавить комментарий', 'Комментарий добавлен.');
+  await press(user, 'Начать рассмотрение', 'Статус обращения изменён.');
+  expect((await screen.findByLabelText('Итог рассмотрения') as HTMLSelectElement).value).toBe(expected.outcome);
+  expect((document.getElementById('explanation') as HTMLTextAreaElement).value).toBe(expected.explanation);
+  expect((await field('Дальнейшие действия (необязательно)')).value).toBe(expected.actions);
+  expect((await field('Комментарий или вопрос')).value).toBe('');
 });
 
 it('при смене итога в списке обоснование и дальнейшие действия остаются в форме', async () => {
