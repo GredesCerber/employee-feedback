@@ -780,7 +780,8 @@ export interface components {
             /** @description Result visible to author */
             explanation: string;
             actions: string | null;
-            author: components["schemas"]["User"];
+            /** @description Shown by the same rule as Comment.author, see x-anonymity. */
+            author: components["schemas"]["User"] | components["schemas"]["AnonymousActor"];
             /** Format: date-time */
             createdAt: string;
         };
@@ -947,7 +948,7 @@ export interface components {
         /** @description Public projection of an anonymous author. No id, departmentId, role or extra properties are allowed; no recoverable author identifier is embedded in another field. */
         AnonymousActor: {
             /**
-             * @description Аноним in Complaint.author; Автор (аноним) in author comments and history.
+             * @description Аноним in Complaint.author; Автор (аноним) in author comments, history and decision.
              * @enum {string}
              */
             name: "Аноним" | "Автор (аноним)";

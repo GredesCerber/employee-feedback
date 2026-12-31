@@ -102,6 +102,8 @@ export function present(item: Complaint, now = Date.now(), viewer?: User): Compl
       author: comment.author.id === item.author.id ? { name: 'Автор (аноним)' as const } : comment.author })),
     history: history.map(event => ({ ...event,
       actor: event.actor?.id === item.author.id ? { name: 'Автор (аноним)' as const } : event.actor })),
+    decision: item.decision && { ...item.decision,
+      author: item.decision.author.id === item.author.id ? { name: 'Автор (аноним)' as const } : item.decision.author },
   };
 }
 /** Adds derived escalation events (level 2 and up) by time; stored events keep their order. */
