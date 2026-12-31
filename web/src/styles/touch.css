@@ -13,6 +13,11 @@
   .app-shell .leaflet-container .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 }
 
+/* Safari на iPhone приближает страницу, когда фокус попадает в поле с текстом мельче 16 px. */
+@media (max-width: 720px) {
+  .app-shell :is(select, textarea, input:not([type="checkbox"]):not([type="radio"])) { font-size: 16px; }
+}
+
 /* #352: таблицы дашборда и сводки помещаются на 320–414 px: меньше отступы, длинные слова переносятся. */
 @media (max-width: 480px) {
   .app-shell :is(.impact-panel, .dashboard-table, .summary-table-panel) :is(th, td) { padding: 6px 2px; font-size: 12px; overflow-wrap: anywhere; hyphens: auto; }

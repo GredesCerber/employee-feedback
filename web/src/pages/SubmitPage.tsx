@@ -138,7 +138,7 @@ function SubmitForm({ userId }: { userId: string }) {
   </section>{announcement}</>;
 
   return <><section className="section submit-page"><p className="eyebrow">{t("Обратная связь")}</p><h1>{t("Новое обращение")}</h1>
-    <p className="muted">{t("Сообщите о проблеме или предложите улучшение. Обращение видят вы, руководители и администраторы.")}</p>
+    <p className="muted">{t("Сообщите о проблеме или предложите улучшение. Обращение видят вы, руководители и администраторы.")} {t("Имя можно скрыть: в конце формы есть «Подать анонимно».")}</p>
     {reference.loading && <Loading label={t("Загрузка категорий…")} />}
     {reference.error && <LoadError message={reference.error} retry={reference.reload} retryAfter={reference.retryAfter} />}
     {reference.data && <div className="submit-layout"><form onSubmit={submit} noValidate className="complaint-form">
@@ -155,14 +155,14 @@ function SubmitForm({ userId }: { userId: string }) {
         <p className="submit-guide-due" aria-live="polite">{dueInDays !== undefined
           ? t("Срок первого ответа по выбранной категории: {count} календарных дней от подачи.", { count: dueInDays })
           : t("Выберите категорию, чтобы увидеть срок")}</p>
-        <button type="button" className="suggest-button" disabled={!assist.canSuggest} onClick={assist.suggest}>{t("Подсказать категорию")}</button>
-        <SuggestionNote assist={assist} categoryId={categoryId} categoryName={reference.data.categories.find(item => item.id === categoryId)?.name} apply={chooseCategory} />
         <label htmlFor="description">{t("Описание")}</label><textarea id="description" value={description} onChange={event => {
           setDescription(event.target.value);
           if (event.target.value.trim()) clearFieldError('description');
         }} rows={5} maxLength={SUBMIT_LIMITS.description} required aria-invalid={Boolean(errors.description)} aria-describedby={describedBy('description-counter', errors.description && 'description-error')} />
         <CharCounter id="description-counter" length={description.length} max={SUBMIT_LIMITS.description} />
         {errors.description && <p id="description-error" role="alert" className="field-error">{t(errors.description)}</p>}
+        <button type="button" className="suggest-button" disabled={!assist.canSuggest} onClick={assist.suggest}>{t("Подсказать категорию")}</button>
+        <SuggestionNote assist={assist} categoryId={categoryId} categoryName={reference.data.categories.find(item => item.id === categoryId)?.name} apply={chooseCategory} />
         <CompletenessHints description={description} solution={solution} />
         <SimilarList items={assist.similar} />
       </fieldset>

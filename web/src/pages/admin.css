@@ -9,6 +9,24 @@
 .admin-inactive th, .admin-inactive td { opacity: .6; }
 @media (max-width: 720px) { .admin-form-grid { grid-template-columns: 1fr; } }
 
+/* На телефоне строка таблицы становится блоком: иначе роль и ответственный обрезаются до пары букв, а «Активен» рвётся по слогам. */
+@media screen and (max-width: 720px) {
+  .admin-table-wrap :is(.admin-users, .admin-routing) :is(thead, tbody) { display: block; }
+  .admin-table-wrap .admin-users thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .admin-table-wrap :is(.admin-users, .admin-routing) tr { display: grid; gap: 4px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+  .app-shell .admin-table-wrap :is(.admin-users, .admin-routing) :is(th, td) { padding: 0; border: 0; text-align: left; font-size: 14px; }
+
+  .admin-table-wrap .admin-users tr { grid-template-columns: minmax(0, 1fr) auto; }
+  .admin-table-wrap .admin-users :is(td:nth-child(4), td:nth-child(6)) { grid-column: 1 / -1; }
+  .admin-table-wrap .admin-users td:nth-child(5) { grid-area: 1 / 2; }
+  .app-shell .admin-table-wrap .admin-users :is(td:nth-child(3), td:nth-child(5)) { text-align: right; }
+  .admin-table-wrap :is(.admin-users, .admin-routing) tbody th { font-weight: 700; }
+  .admin-table-wrap .admin-users td:nth-child(6) { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .admin-table-wrap .admin-routing tr { grid-template-columns: minmax(0, 1fr) 72px; column-gap: 8px; }
+  .admin-table-wrap .admin-routing th:first-child { grid-column: 1 / -1; }
+}
+
 .admin-structure details { margin: 0 0 8px; }
 .admin-structure summary { cursor: pointer; font-weight: 600; }
 .admin-structure ul { margin: 6px 0 0; padding-left: 20px; }

@@ -261,3 +261,37 @@ for (const width of phoneWidths) {
     await checkPhone(page, `${width}px лента улучшений`);
   });
 }
+
+test('на телефоне в «Пользователи и права» роль, статус и ответственный читаются целиком', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/');
+  await switchRole(page, 'admin');
+  await menuLink(page, 'Пользователи и права').click();
+  const row = page.getByRole('table', { name: 'Пользователи' }).locator('tbody tr').first();
+  await expect(row.getByText('Активен', { exact: true })).toBeVisible();
+  const status = await row.getByText('Активен', { exact: true }).evaluate(cell => cell.getBoundingClientRect().height / parseFloat(getComputedStyle(cell).lineHeight));
+  expect(status, 'статус в одну строку').toBeLessThan(1.5);
+  expect((await row.getByRole('combobox').boundingBox()).width, 'поле роли').toBeGreaterThan(160);
+  const routing = page.getByRole('table', { name: 'Редактирование маршрутов категорий' }).locator('tbody tr').first();
+  expect((await routing.getByRole('combobox').boundingBox()).width, 'поле ответственного').toBeGreaterThan(200);
+});
+
+test('на телефоне обработка обращения стоит выше объединения, а поля не вызывают увеличение страницы', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/');
+  await switchRole(page, 'manager');
+  await menuLink(page, 'Очередь обращений').click();
+  await page.getByRole('button', { name: 'Новые', exact: true }).click();
+  await page.locator('.complaint-list .complaint-number').first().click();
+  const panel = page.getByRole('heading', { name: 'Обработка обращения' });
+  await expect(panel).toBeVisible();
+  const merge = page.locator('summary', { hasText: 'Объединить с похожими' });
+  expect((await panel.boundingBox()).y).toBeLessThan((await merge.boundingBox()).y);
+  // Safari на iPhone приближает страницу, если шрифт поля мельче 16 px.
+  const small = () => page.locator('select, textarea, input:not([type=checkbox]):not([type=radio])')
+    .evaluateAll(fields => fields.filter(field => parseFloat(getComputedStyle(field).fontSize) < 16).map(field => field.id || field.getAttribute('aria-label')));
+  expect(await small()).toEqual([]);
+  await menuLink(page, 'Дашборд').click();
+  await expect(page.getByRole('table', { name: 'Эффект пилота' })).toBeVisible();
+  expect(await small()).toEqual([]);
+});

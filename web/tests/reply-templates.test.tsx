@@ -51,3 +51,18 @@ describe('шаблоны ответа руководителя', () => {
     expect((screen.getByLabelText('Мотивированный отказ') as HTMLTextAreaElement).value).toContain('Причина:');
   });
 });
+
+describe('главная кнопка обработки', () => {
+  const main = () => screen.getAllByRole('button').filter(button => button.className.includes('primary-button')).map(button => button.textContent);
+  it('у нового обращения, где итогом может быть только отказ, это «Начать рассмотрение»', async () => {
+    render(<ManagerActions item={{ ...structuredClone(example), status: 'new' }} onUpdated={vi.fn()} />);
+    await screen.findByRole('combobox', { name: 'Назначить ответственного' });
+    expect(main()).toEqual(['Начать рассмотрение']);
+  });
+
+  it('на рассмотрении, как и раньше, «Зафиксировать итог»', async () => {
+    render(<ManagerActions item={{ ...structuredClone(example), status: 'in_review' }} onUpdated={vi.fn()} />);
+    await screen.findByRole('combobox', { name: 'Назначить ответственного' });
+    expect(main()).toEqual(['Зафиксировать итог']);
+  });
+});

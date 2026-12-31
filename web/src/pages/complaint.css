@@ -37,7 +37,7 @@
   .detail-layout.has-management { grid-template-columns: minmax(0, 1fr); }
   .detail-layout.has-management .detail-record { display: contents; }
   .detail-layout.has-management .detail-history { grid-row: 3; }
-  .detail-layout.has-management .management-panel { grid-row: 2; }
+  .detail-layout.has-management .management-stack { grid-row: 2; }
 }
 
 /* #312 A1: шкала статуса. Горизонтально на широком экране, вертикально на узком (≤ 560px, в т.ч. 360px). */
@@ -113,3 +113,6 @@
 /* У завершённого обращения срока нет: остаётся только кнопка, рамка ей не нужна. */
 .complaint-detail .next-action:not(:has(.deadline-ruler)) { grid-template-columns: minmax(0, 1fr); }
 .next-deadline:not(:has(.deadline-ruler)) { padding: 0; border: 0; background: transparent; }
+
+/* На телефоне сведения идут в две колонки, где помещаются: иначе до обработки обращения три экрана прокрутки. */
+@media (max-width: 520px) { .complaint-detail .detail-copy > .metadata { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); } }
