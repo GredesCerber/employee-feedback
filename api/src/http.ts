@@ -65,6 +65,12 @@ export function validateBody<T>(name: string, value: unknown): T {
   }
   return value as T;
 }
+const historyTextLimit = contract.components.schemas.HistoryEvent.properties.text.maxLength as number;
+/** History text within the contract limit, counted in characters as the contract does; a system note is never cut. */
+export function historyText(text: string, note = ''): string {
+  const characters = [...text], room = historyTextLimit - [...note].length;
+  return (characters.length > room ? characters.slice(0, room).join('') : text) + note;
+}
 export function identity(app: FastifyInstance, request: FastifyRequest, roles?: Role[]): User {
   const bearer = /^Bearer (\S+)$/.exec(String(request.headers.authorization ?? ''))?.[1];
   const id = bearer ? verifyToken(bearer) : null;

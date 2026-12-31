@@ -12,8 +12,10 @@ function integerSetting(name: string, fallback: number, minimum: number): number
   return parsed;
 }
 
-/** GET routes that may call the AI provider, so they cost like a write. */
-const AI_ROUTES = new Set(['/complaints/suggest-category', '/summary/digest']);
+/** Routes that may call the AI provider without changing data: they cost like a write, but have a window of their own. */
+const AI_ROUTES = new Set(['POST /complaints/suggest-category', 'GET /summary/digest']);
+/** A search that takes its text in the body: it is limited no more than any other read. */
+const SEARCH_ROUTE = 'POST /complaints/similar';
 /** Expired windows are dropped once a map grows past this: client addresses are not a finite catalogue. */
 const PRUNE_ABOVE = 1000;
 
@@ -25,9 +27,10 @@ export function registerRateLimit(app: FastifyInstance) {
   const limit = process.env.NODE_ENV === 'test' ? 0 : configuredLimit;
   const windows = new Map<string, { count: number; expiresAt: number }>();
   app.addHook('onRequest', async (request, reply) => {
-    const write = request.method === 'POST' || request.method === 'PATCH';
     // HEAD runs the same handler as GET.
-    const aiRead = (request.method === 'GET' || request.method === 'HEAD') && AI_ROUTES.has(request.routeOptions.url ?? '');
+    const route = `${request.method === 'HEAD' ? 'GET' : request.method} ${request.routeOptions.url ?? ''}`;
+    const aiRead = AI_ROUTES.has(route);
+    const write = !aiRead && route !== SEARCH_ROUTE && (request.method === 'POST' || request.method === 'PATCH');
     if (!write && !aiRead) return;
     reply.header('X-RateLimit-Limit', limit);
     if (limit === 0) {

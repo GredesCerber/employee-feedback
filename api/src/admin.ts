@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Role } from './model.js';
+import { releaseUnavailable } from './release.js';
 import { ApiError, identity, invalid, queryParameters, validateBody } from './http.js';
 
 /** Administration of the directory: users, roles, routing rules. */
@@ -44,7 +45,9 @@ export function registerAdmin(app: FastifyInstance) {
       && !app.store.allUsers.some(user => user.id !== target.id && user.role === 'admin' && user.active)) {
       throw new ApiError(409, 'CONFLICT', 'Должен остаться хотя бы один активный администратор.');
     }
-    return app.store.updateUser(target.id, { ...body, ...(body.name !== undefined ? { name: body.name.trim() } : {}) });
+    const updated = app.store.updateUser(target.id, { ...body, ...(body.name !== undefined ? { name: body.name.trim() } : {}) })!;
+    if (updated.role !== 'manager' || !updated.active) releaseUnavailable(app.store);
+    return updated;
   });
 
   app.patch<{ Params: { categoryId: string } }>('/admin/categories/:categoryId', async request => {

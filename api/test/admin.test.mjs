@@ -70,3 +70,60 @@ test('маршрутизация категории: ответственный 
   assert.equal(categories.find(item => item.id === 'cross_department').assigneeId, null);
   assert.equal((await call(app, 'PATCH', '/admin/categories/cross_department', 'admin-1', { assigneeId: null })).statusCode, 200);
 });
+
+for (const [name, patch] of [['деактивация', { active: false }], ['смена роли', { role: 'employee' }]]) {
+  test(`${name} руководителя возвращает его открытые обращения в очередь без ответственного`, async t => {
+    const app = buildApp(); t.after(() => app.close());
+    const submit = async () => {
+      const item = (await call(app, 'POST', '/complaints', 'employee-1', { type: 'problem', categoryId: 'no_rule', description: 'Обращение уходящего руководителя.' })).json();
+      return (await call(app, 'PATCH', `/complaints/${item.id}/assignment`, 'manager-1', { assigneeId: 'manager-2' })).json();
+    };
+    const waiting = await submit(), closed = await submit();
+    assert.equal(waiting.assignee.id, 'manager-2');
+    await call(app, 'PATCH', `/complaints/${closed.id}/status`, 'manager-1', { status: 'in_review' });
+    assert.equal((await call(app, 'POST', `/complaints/${closed.id}/decision`, 'manager-1', { outcome: 'closed', explanation: 'Решено.' })).statusCode, 201);
+    const others = app.store.list().filter(item => item.assignee?.id !== 'manager-2');
+    const seen = new Date().toISOString();
+    await new Promise(resolve => setTimeout(resolve, 5));
+
+    assert.equal((await call(app, 'PATCH', '/admin/users/manager-2', 'admin-1', patch)).statusCode, 200);
+    const released = (await call(app, 'GET', `/complaints/${waiting.id}`, 'manager-1')).json();
+    assert.equal(released.assignee, null);
+    assert.deepEqual(released.routing, { queue: 'unassigned', reason: 'no_rule' });
+    assert.equal(released.status, waiting.status);
+    assert.equal(released.dueAt, waiting.dueAt);
+    assert.equal(released.history.length, waiting.history.length + 1);
+    assert.deepEqual([released.history.at(-1).kind, released.history.at(-1).actor], ['assigned', null]);
+    assert.ok(app.store.list().every(item => item.assignee?.id !== 'manager-2' || item.closedAt !== null), 'открытых обращений за ним не осталось');
+    assert.equal(app.store.get(closed.id).assignee.id, 'manager-2', 'завершённое обращение не меняется');
+    for (const item of others) assert.deepEqual(app.store.get(item.id), item);
+    // Лента другого руководителя: событие новее того, что он уже видел.
+    const feed = (await call(app, 'GET', `/notifications?since=${encodeURIComponent(seen)}`, 'manager-1')).json();
+    assert.ok(feed.items.some(event => event.kind === 'unassigned' && event.complaintId === waiting.id));
+  });
+}
+
+for (const [name, patch] of [['деактивированному', { active: false }], ['снятому с роли', { role: 'employee' }]]) {
+  test(`отмена назначения не возвращает обращение ${name} руководителю`, async t => {
+    const app = buildApp(); t.after(() => app.close());
+    const { id } = (await call(app, 'POST', '/complaints', 'employee-1', { type: 'problem', categoryId: 'no_rule', description: 'Обращение сменило ответственного.' })).json();
+    await call(app, 'PATCH', `/complaints/${id}/assignment`, 'manager-1', { assigneeId: 'manager-2' });
+    await call(app, 'PATCH', `/complaints/${id}/status`, 'manager-1', { status: 'in_review' });
+    const taken = (await call(app, 'PATCH', `/complaints/${id}/assignment`, 'manager-1', { assigneeId: 'manager-1' })).json();
+    assert.equal((await call(app, 'PATCH', '/admin/users/manager-2', 'admin-1', patch)).statusCode, 200);
+
+    const undone = await call(app, 'POST', `/complaints/${id}/undo`, 'manager-1');
+    assert.equal(undone.statusCode, 200, undone.body);
+    const item = undone.json();
+    assert.equal(item.assignee, null);
+    assert.deepEqual(item.routing, { queue: 'unassigned', reason: 'no_rule' });
+    assert.equal(item.nextAction, 'Ожидается назначение ответственного руководителем.');
+    assert.equal(item.status, 'in_review');
+    assert.deepEqual(item.history.slice(taken.history.length).map(event => [event.kind, event.actor?.id ?? null]), [['undone', 'manager-1'], ['assigned', null]]);
+    assert.equal(new Set(item.history.map(event => event.id)).size, item.history.length);
+    // Предыдущее действие тоже можно отменить, с тем же итогом.
+    assert.equal(item.canUndo, true);
+    const earlier = (await call(app, 'POST', `/complaints/${id}/undo`, 'manager-1')).json();
+    assert.deepEqual([earlier.status, earlier.assignee, earlier.routing.queue], ['new', null, 'unassigned']);
+  });
+}

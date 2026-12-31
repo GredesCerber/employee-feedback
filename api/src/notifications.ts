@@ -51,7 +51,9 @@ function eventsFor(user: User, items: Complaint[], now: number): Event[] {
     const open = !terminalStatuses.includes(item.status);
     const mine = item.assignee?.id === user.id;
     if (open && !item.assignee) {
-      events.push({ ...base(item), id: `unassigned-${safeId(item.id)}`, kind: 'unassigned', createdAt: item.createdAt,
+      // Back in the queue without an owner is news again: the time of the system event, not of the submission.
+      const released = [...item.history].reverse().find(entry => entry.kind === 'assigned' && entry.actor === null);
+      events.push({ ...base(item), id: `unassigned-${safeId(item.id)}`, kind: 'unassigned', createdAt: released?.createdAt ?? item.createdAt,
         message: `Обращение ${item.number} поступило без ответственного.` });
     }
     if (mine) {

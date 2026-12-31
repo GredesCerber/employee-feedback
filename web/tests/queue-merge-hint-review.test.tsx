@@ -12,13 +12,14 @@ vi.mock('../src/app/session', () => ({ useSession: () => session }));
 
 const item = (n: number, extra: Record<string, unknown> = {}) => ({ id: `complaint-${n}`, number: `A-00${n}`, categoryId: 'documents', description: `Инструкция ${n}`, status: 'new', ...extra }) as Complaint;
 const match = (n: number) => ({ id: `complaint-${n}`, number: `A-00${n}`, categoryId: 'documents', categoryName: 'Документооборот', status: 'new', score: 0.6 });
-const similarTexts = () => session.api.GET.mock.calls.filter(call => call[0] === '/complaints/similar').map(call => call[1].params.query.text as string);
+const similarTexts = () => session.api.POST.mock.calls.filter(call => call[0] === '/complaints/similar').map(call => call[1].body.text as string);
 let similar: (text: string) => Promise<unknown>;
 beforeEach(() => {
   session.api.GET.mockReset(); session.api.POST.mockReset();
   similar = async () => ({ data: { items: [match(2), match(3)] } });
-  session.api.GET.mockImplementation((path: string, options: { params: { query: { text: string } } }) =>
-    path === '/problems' ? Promise.resolve({ data: { items: [] } }) : similar(options.params.query.text));
+  session.api.GET.mockResolvedValue({ data: { items: [] } });
+  session.api.POST.mockImplementation((path: string, options: { body: { text: string } }) =>
+    path === '/complaints/similar' ? similar(options.body.text) : Promise.resolve({ data: { id: 'problem-1' } }));
 });
 afterEach(cleanup);
 
@@ -33,7 +34,7 @@ const hint = () => screen.findByRole('region', { name: 'Похожие обра�
 const openForm = async (user: ReturnType<typeof userEvent.setup>) => user.click(within(await hint()).getByText('Объединить с похожими в общую проблему'));
 
 describe('#363 подсказка объединения: замечания ревью', () => {
-  it('в адрес поиска уходит не весь длинный текст', async () => {
+  it('в запрос поиска уходит не весь длинный текст', async () => {
     render(view([item(1, { description: 'ж'.repeat(5000) })]));
     await hint();
     expect(SIMILAR_QUERY_MAX).toBe(1500);
@@ -68,7 +69,8 @@ describe('#363 подсказка объединения: замечания р�
 
   it('после 409 кандидаты ищутся заново, сообщение об ошибке остаётся', async () => {
     const user = userEvent.setup();
-    session.api.POST.mockRejectedValue(new ApiError(409, 'INVALID_TRANSITION', 'Обращение A-002 уже входит в общую проблему.'));
+    session.api.POST.mockImplementation((path: string, options: { body: { text: string } }) => path === '/complaints/similar' ? similar(options.body.text)
+      : Promise.reject(new ApiError(409, 'INVALID_TRANSITION', 'Обращение A-002 уже входит в общую проблему.')));
     render(view([item(1), item(2), item(3)]));
     await openForm(user);
     similar = async () => ({ data: { items: [match(3)] } });

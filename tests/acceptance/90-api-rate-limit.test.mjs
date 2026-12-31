@@ -87,3 +87,14 @@ test('#90 rejected writes without a session do not lock out sign-in, which has i
   assert.ok(Number(blocked.headers['retry-after']) > 0);
   assert.equal((await signIn('Stored-password-90', '192.0.2.2')).statusCode, 200, 'другой адрес не заблокирован');
 });
+
+test('#90 hints for a draft do not use up the write quota: similar requests are not limited, suggestions have their own window', async t => {
+  const app = setup(t, { RATE_LIMIT_MAX: '1' });
+  const hint = path => app.inject({ method: 'POST', url: `/complaints/${path}`, headers: { authorization: bearer('employee-1') }, payload: { text: 'Черновик обращения.' } });
+  for (let i = 0; i < 5; i++) assert.equal((await hint('similar')).statusCode, 200);
+  assert.equal((await hint('suggest-category')).statusCode, 200);
+  assert.equal((await hint('suggest-category')).statusCode, 429);
+  assert.equal((await write(app)).statusCode, 201);
+  assert.equal((await write(app)).statusCode, 429);
+  assert.equal((await hint('similar')).statusCode, 200);
+});

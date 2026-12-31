@@ -51,3 +51,41 @@ test('#122 writes made while another one is in flight are all stored, the newest
   assert.deepEqual(state.records.get(state.added.id), newer);
   assert.ok(state.records.has('second-write-test'));
 });
+
+test('#475 a directory change made while a complaint is being written is stored too', async () => {
+  let saved = null, release = () => {};
+  const database = {
+    load: async () => [], close: async () => {},
+    save: () => new Promise(resolve => { release = resolve; }),
+    saveDirectory: async snapshot => { saved = snapshot; },
+  };
+  const store = new ComplaintStore(undefined, database, { ...dataset(), complaints: [] });
+  store.save({ ...dataset().complaints[0], id: 'slow-write-test', number: 'A-999' });
+  const writing = store.flush();
+  await setImmediate();
+  store.updateUser('employee-1', { name: 'Новое имя' });
+  release();
+  await writing;
+  assert.equal(saved?.users.find(user => user.id === 'employee-1').name, 'Новое имя');
+});
+
+for (const [name, code] of [['refused by the database', '22P02'], ['failed for another reason', undefined]]) {
+  test(`#122 later changes are stored after one ${name}`, async () => {
+    const stored = new Set();
+    const failure = () => Object.assign(new Error('write failed'), code ? { code } : {});
+    const store = new ComplaintStore(undefined, {
+      load: async () => [], close: async () => {},
+      save: async item => { if (item.id === 'refused') throw failure(); stored.add(item.id); },
+      saveDirectory: async () => { throw failure(); },
+    }, { ...dataset(), complaints: [] });
+    store.updateUser('employee-1', { name: 'Новое имя' });
+    for (const id of ['first', 'refused', 'second', 'third']) store.save({ ...dataset().complaints[0], id });
+    await store.flush();
+    // A refused change is skipped at once. Any other failure ends the attempt, and the next one starts with the other changes.
+    if (code) assert.deepEqual([...stored], ['first', 'second', 'third']);
+    await store.flush();
+    assert.deepEqual([...stored].sort(), ['first', 'second', 'third']);
+    assert.ok(store.writeError);
+    assert.equal(store.pendingWrites, 2);
+  });
+}

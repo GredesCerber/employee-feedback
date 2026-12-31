@@ -17,6 +17,14 @@ services:
       SESSION_SECRET: "${SESSION_SECRET:-}"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       AI_MODEL: "${AI_MODEL:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-}"
+      XAI_API_KEY: "${XAI_API_KEY:-}"
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      AI_FALLBACK_PROVIDER: "${AI_FALLBACK_PROVIDER:-}"
+      AI_FALLBACK_MODEL: "${AI_FALLBACK_MODEL:-}"
+      AI_FALLBACK_BASE_URL: "${AI_FALLBACK_BASE_URL:-}"
+      AI_TIMEOUT_MS: "${AI_TIMEOUT_MS:-}"
     volumes:
       - api-data:/app/data
     healthcheck:

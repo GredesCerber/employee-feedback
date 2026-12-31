@@ -209,7 +209,7 @@ export interface paths {
         put?: never;
         /**
          * Undo the latest eligible manager action
-         * @description Manager only. Undo the latest outstanding status change or assignment made by this same user within UNDO_WINDOW_S (default 600 seconds). At the exact expiry instant and later return 409 UNDO_EXPIRED; if the last outstanding action is by another user, a comment, decision or submission, or the complaint is terminal, return 409 NOTHING_TO_UNDO. Restore the previous status, assignee, routing, firstResponseAt and dueAt snapshot atomically, recompute overdue/nextAction, update updatedAt and append an undone history event without deleting prior history. Undo itself is not an eligible action: a repeated call can unwind the previous eligible action while that action is still inside its own window. No request body is needed. Return the complete current Complaint with refreshed manager canUndo/undoExpiresAt. Errors leave all state unchanged.
+         * @description Manager only. Undo the latest outstanding status change or assignment made by this same user within UNDO_WINDOW_S (default 600 seconds). At the exact expiry instant and later return 409 UNDO_EXPIRED; if the last outstanding action is by another user, a comment, decision or submission, or the complaint is terminal, return 409 NOTHING_TO_UNDO. Restore the previous status, assignee, routing, firstResponseAt and dueAt snapshot atomically, recompute overdue/nextAction, update updatedAt and append an undone history event without deleting prior history. If the previous assignee is no longer an active manager, the complaint returns to the fallback queue instead: assignee=null, unassigned/no_rule and a further history event assigned with actor=null. Undo itself is not an eligible action: a repeated call can unwind the previous eligible action while that action is still inside its own window. No request body is needed. Return the complete current Complaint with refreshed manager canUndo/undoExpiresAt. Errors leave all state unchanged.
          */
         post: operations["undoLastAction"];
         delete?: never;
@@ -227,7 +227,7 @@ export interface paths {
         };
         /**
          * Read the in-app notification feed
-         * @description Employee authors receive clarification requests and decisions for their own complaints only. Managers receive unassigned-queue events, author clarification responses for complaints assigned to them, and due-soon events for their assigned or unassigned nonterminal complaints when 0 < dueAt-now < 24 hours. Other assigned complaints do not enter a manager feed. For due-soon events use createdAt=dueAt minus 24 hours and a stable id tied to complaint/deadline, so polling does not create duplicates. History events keep their original timestamp and stable id. since is an exclusive date-time lower bound; unreadCount counts returned events. No server read state or POST endpoint, no external delivery. Apply anonymity before serializing text, IDs and links. Admin is not a feed recipient and receives 403.
+         * @description Employee authors receive clarification requests and decisions for their own complaints only. Managers receive unassigned-queue events (createdAt is the submission, or the return to the queue when the assignee became unavailable), author clarification responses for complaints assigned to them, and due-soon events for their assigned or unassigned nonterminal complaints when 0 < dueAt-now < 24 hours. Other assigned complaints do not enter a manager feed. For due-soon events use createdAt=dueAt minus 24 hours and a stable id tied to complaint/deadline, so polling does not create duplicates. History events keep their original timestamp and stable id. since is an exclusive date-time lower bound; unreadCount counts returned events. No server read state or POST endpoint, no external delivery. Apply anonymity before serializing text, IDs and links. Admin is not a feed recipient and receives 403.
          */
         get: operations["listNotifications"];
         put?: never;
@@ -245,13 +245,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Find visible complaints with similar wording
-         * @description Search only complaints readable by the current role: employees see their own records, managers/admins see the ordinary list scope. Normalize case and ё to е, tokenize Unicode letters/digits, remove a fixed documented Russian stop-word set, and compare description plus proposedSolution token sets using Jaccard similarity. Return the top three positive matches with number, category, status and score 0..1; stable tie-break by createdAt descending then id ascending. Trimmed input shorter than 10 characters, all stopwords or no matches yields items=[] with 200. Never expose other employees records to an employee via this endpoint; no real LLM or external requests.
+         * @description Search only complaints readable by the current role: employees see their own records, managers/admins see the ordinary list scope. Normalize case and ё to е, tokenize Unicode letters/digits, remove a fixed documented Russian stop-word set, and compare description plus proposedSolution token sets using Jaccard similarity. Return the top three positive matches with number, category, status and score 0..1; stable tie-break by createdAt descending then id ascending. Trimmed input shorter than 10 characters, all stopwords or no matches yields items=[] with 200. Never expose other employees records to an employee via this endpoint; no real LLM or external requests. The text travels in the request body; nothing is stored, and the search does not count as a write for the rate limit.
          */
-        get: operations["findSimilarComplaints"];
-        put?: never;
-        post?: never;
+        post: operations["findSimilarComplaints"];
         delete?: never;
         options?: never;
         head?: never;
@@ -265,13 +265,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Suggest a category for the text
-         * @description All roles may request a category suggestion for their submitted text. Preserve the category id/name or null response format. The optional provider reports source=llm only after successful live inference, source=rules for local fallback without a configured key or after failure, and source=none with category=null for unknown or trimmed-short text. Never expose provider keys or raw upstream errors. The client identifies the actual source and preserves a category the user already chose. Rate limited per user like write requests (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.
+         * @description All roles may request a category suggestion for their submitted text. Preserve the category id/name or null response format. The optional provider reports source=llm only after successful live inference, source=rules for local fallback without a configured key or after failure, and source=none with category=null for unknown or trimmed-short text. Never expose provider keys or raw upstream errors. The client identifies the actual source and preserves a category the user already chose. The text travels in the request body; nothing is stored. Rate limited per user like write requests, in a window shared with the summary digest (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.
          */
-        get: operations["suggestCategory"];
-        put?: never;
-        post?: never;
+        post: operations["suggestCategory"];
         delete?: never;
         options?: never;
         head?: never;
@@ -407,7 +407,7 @@ export interface paths {
         };
         /**
          * Check API readiness
-         * @description Public readiness endpoint available without a session. Returns status=ready and the number of loaded complaints once stored data is loaded. It does not assert external integration readiness or authenticated user access.
+         * @description Public readiness endpoint available without a session. Returns status=ready and the number of loaded complaints once stored data is loaded, and with a database the number of changes it has not stored yet (pendingWrites; above 0 for long means that writes fail). It does not assert external integration readiness or authenticated user access.
          */
         get: operations["getHealthReady"];
         put?: never;
@@ -547,7 +547,7 @@ export interface paths {
         head?: never;
         /**
          * Change a user's role, department, name or activity
-         * @description Admin only. Partial update. An administrator cannot demote or deactivate themselves, and the last active administrator cannot be removed (409). A user who stops being an active manager is released from the categories they were responsible for (they fall back to the manager queue). 404 for an unknown user, 422 for invalid fields.
+         * @description Admin only. Partial update. An administrator cannot demote or deactivate themselves, and the last active administrator cannot be removed (409). A user who stops being an active manager is released from the categories they were responsible for (they fall back to the manager queue), and their open complaints return to the fallback queue: assignee=null, unassigned/no_rule, history event assigned with actor=null. The same check runs at every start. 404 for an unknown user, 422 for invalid fields.
          */
         patch: operations["updateAdminUser"];
         trace?: never;
@@ -624,7 +624,7 @@ export interface paths {
         };
         /**
          * Action journal
-         * @description Admin only. Latest entries first: sign-ins and sign-outs, failed sign-in attempts, complaints created, assignments, status changes, comments, decisions, user and routing changes. Stored in the database, survives restarts.
+         * @description Admin only. Latest entries first: sign-ins and sign-outs, failed sign-in attempts, complaints created, assignments, status changes, comments, decisions, user and routing changes. With a database it survives restarts; otherwise the last 500 entries are kept in memory until a restart.
          */
         get: operations["listAuditLog"];
         put?: never;
@@ -798,7 +798,7 @@ export interface components {
             text: string;
         };
         Complaint: {
-            /** @description Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. Current level: the higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 only while the time since the last activity is ESCALATION_INACTIVITY_H hours or more, default 120; waiting for clarification does not count). Inactivity warns before the deadline and the overdue ladder rules after it: an inactivity crossing counts only when it falls strictly before dueAt. The next action ends the inactivity level; past crossings remain in history and notifications. 0 for implemented, rejected and closed; on a complaint the field is absent instead of 0. Not stored: changing the variable also changes past derived events. */
+            /** @description Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. Current level: the higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 only while the time since the last activity is ESCALATION_INACTIVITY_H hours or more, default 120; waiting for clarification does not count). Inactivity warns before the deadline and the overdue ladder rules after it: an inactivity crossing counts only when it falls strictly before dueAt. The next action ends the inactivity level, an automatic return to the fallback queue does not; past crossings remain in history and notifications. 0 for implemented, rejected and closed; on a complaint the field is absent instead of 0. Not stored: changing the variable also changes past derived events. */
             escalationLevel?: number;
             /** @description Russian text explaining escalationLevel; absent together with it. */
             escalationReason?: string;
@@ -994,6 +994,11 @@ export interface components {
             /** Format: date-time */
             generatedAt: string;
         };
+        /** @description Draft text for a hint. It is not stored. */
+        DraftText: {
+            /** @description Text of the request being written. Omitted or more than 5000 characters returns 422; trimmed length <10 returns an empty result. */
+            text: string;
+        };
         SimilarComplaint: {
             id: string;
             /** @description Unique human-readable registration number. */
@@ -1101,7 +1106,7 @@ export interface components {
         };
         /** @description Minimal manager/admin drill-down data. No author object, name, description, comments or personal identifiers. id identifies the complaint, never its author. */
         OverdueComplaint: {
-            /** @description Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. Current level: the higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 only while the time since the last activity is ESCALATION_INACTIVITY_H hours or more, default 120; waiting for clarification does not count). Inactivity warns before the deadline and the overdue ladder rules after it: an inactivity crossing counts only when it falls strictly before dueAt. The next action ends the inactivity level; past crossings remain in history and notifications. 0 for implemented, rejected and closed. Not stored: changing the variable also changes past derived events. */
+            /** @description Escalation level derived on read: 0 none, 1 reminder to the assignee, 2 department head, 3 administrator. Current level: the higher of the overdue thresholds (1/48/120 h past dueAt) and inactivity (level 2 only while the time since the last activity is ESCALATION_INACTIVITY_H hours or more, default 120; waiting for clarification does not count). Inactivity warns before the deadline and the overdue ladder rules after it: an inactivity crossing counts only when it falls strictly before dueAt. The next action ends the inactivity level, an automatic return to the fallback queue does not; past crossings remain in history and notifications. 0 for implemented, rejected and closed. Not stored: changing the variable also changes past derived events. */
             escalationLevel?: number;
             id: string;
             /** @description Unique human-readable registration number. */
@@ -1431,6 +1436,8 @@ export interface components {
             /** @constant */
             status: "ready";
             complaints: number;
+            /** @description Changes not yet stored in the database; present only when the service runs with a database. */
+            pendingWrites?: number;
         };
         /** @description Author's short rating after the review is finished. */
         FeedbackInput: {
@@ -2179,15 +2186,16 @@ export interface operations {
     };
     findSimilarComplaints: {
         parameters: {
-            query: {
-                /** @description Text to compare; trimmed length <10 returns an empty list. Omitted or oversized input returns 422. */
-                text: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftText"];
+            };
+        };
         responses: {
             /** @description Successful response. */
             200: {
@@ -2201,21 +2209,25 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["Unsupported"];
             422: components["responses"]["Validation"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
         };
     };
     suggestCategory: {
         parameters: {
-            query: {
-                /** @description Text for a suggestion; omitted or more than 5000 characters returns 422. Trimmed length <10 returns category=null and source=none. */
-                text: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftText"];
+            };
+        };
         responses: {
             /** @description Successful response. */
             200: {
@@ -2229,6 +2241,8 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["Unsupported"];
             422: components["responses"]["Validation"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];

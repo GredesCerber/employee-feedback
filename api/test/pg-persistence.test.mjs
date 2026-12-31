@@ -3,14 +3,15 @@
 // and stages writes inside BEGIN..COMMIT, so a failed saveMany can be checked
 // for rollback.
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import pg from 'pg';
 import { createPgPersistence } from '../dist/pg-persistence.js';
 
-function installFakePool(t, { failInsertId } = {}) {
-  const state = { configs: [], statements: [], rows: new Map(), ended: false, released: 0 };
-  class FakeClient {
-    constructor() { this.tx = null; }
+function installFakePool(t, { failInsertId, loseConnectionAt } = {}) {
+  const state = { configs: [], statements: [], rows: new Map(), ended: false, released: 0, clients: [], listeners: {} };
+  class FakeClient extends EventEmitter {
+    constructor() { super(); this.tx = null; }
     async query(sql, params = []) {
       const text = sql.replace(/\s+/g, ' ').trim();
       state.statements.push(text);
@@ -23,6 +24,8 @@ function installFakePool(t, { failInsertId } = {}) {
       if (text.startsWith('INSERT INTO complaints (id, data) VALUES ($1, $2::jsonb)')) {
         const [id, json] = params;
         assert.equal(typeof json, 'string', 'data must be sent as a JSON string for ::jsonb');
+        // A connection closed by the server fails the running query and emits "error" on the client, like pg does.
+        if (id === loseConnectionAt) { const lost = new Error('Connection terminated unexpectedly'); this.emit('error', lost); throw lost; }
         if (id === failInsertId) throw new Error('simulated insert failure');
         const upsert = text.includes('ON CONFLICT (id) DO UPDATE');
         if (target.has(id) && !upsert) throw new Error(`duplicate key value violates unique constraint "complaints_pkey"`);
@@ -31,12 +34,13 @@ function installFakePool(t, { failInsertId } = {}) {
       }
       throw new Error(`unexpected SQL in fake pool: ${text}`);
     }
-    release() { state.released += 1; }
+    release(error) { state.released += 1; this.releasedWith = error; }
   }
   class FakePool extends FakeClient {
     constructor(config) { super(); state.configs.push(config); }
-    async connect() { return new FakeClient(); }
+    async connect() { const client = new FakeClient(); state.clients.push(client); return client; }
     async end() { state.ended = true; }
+    on(event, listener) { state.listeners[event] = listener; return this; }
   }
   t.mock.property(pg, 'Pool', FakePool);
   return state;
@@ -94,4 +98,38 @@ test('saveMany writes a group in one transaction and rolls it back on a failure'
   assert.equal(state.released, 1);
   await db.saveMany([complaint('group-1', { status: 'resolved' }), complaint('group-3')]);
   assert.deepEqual((await db.load()).map(row => [row.id, row.status]), [['group-1', 'resolved'], ['group-3', 'new']]);
+});
+
+test('an idle connection closed by the server is logged instead of ending the process', async t => {
+  const state = installFakePool(t);
+  const errors = t.mock.method(console, 'error', () => {});
+  const db = await createPgPersistence('postgres://u:p@db.example.com/app');
+  state.listeners.error(Object.assign(new Error('terminating connection due to administrator command'), { code: '57P01' }));
+  const line = JSON.parse(errors.mock.calls[0].arguments[0]);
+  assert.deepEqual([line.level, line.code, line.errorCode], ['error', 'DATABASE_CONNECTION_CLOSED', '57P01']);
+  await db.save(complaint('complaint-1'));
+  assert.equal((await db.load()).length, 1);
+});
+
+test('a connection lost in the middle of a group write fails the write instead of ending the process', async t => {
+  const state = installFakePool(t, { loseConnectionAt: 'group-2' });
+  const db = await createPgPersistence('postgres://u:p@db.example.com/app');
+  await assert.rejects(db.saveMany([complaint('group-1'), complaint('group-2')]), /Connection terminated/);
+  await db.saveMany([complaint('group-1'), complaint('group-3')]);
+  assert.deepEqual((await db.load()).map(row => row.id), ['group-1', 'group-3']);
+  // The broken connection does not go back to the pool, the good one does; no listener stays on either.
+  assert.deepEqual(state.clients.map(client => client.releasedWith?.message), ['Connection terminated unexpectedly', undefined]);
+  assert.deepEqual(state.clients.map(client => client.listenerCount('error')), [0, 0]);
+});
+
+test('characters that jsonb does not have are stored as U+FFFD, the rest stays as it is', async t => {
+  installFakePool(t);
+  const db = await createPgPersistence('postgres://u:p@db.example.com/app');
+  const text = 'до\0после 🙂 \ud800 конец \udc00';
+  const expected = 'до\ufffdпосле 🙂 \ufffd конец \ufffd';
+  await db.save(complaint('complaint-1', { description: text }));
+  await db.saveMany([complaint('complaint-2', { history: [{ text }] }), complaint('complaint-3')]);
+  const rows = await db.load();
+  assert.equal(rows[0].description, expected);
+  assert.equal(rows[1].history[0].text, expected);
 });

@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
-import { validateBody } from './http.js';
+import { historyText, validateBody } from './http.js';
 import type { Complaint } from './model.js';
 
-/** Fields of earlier versions that no longer exist: old files and rows stay readable. */
+/** Old files and rows stay readable: fields that no longer exist are dropped, a history text over the limit is cut. */
 export function withoutRemovedFields<T>(stored: T): T {
   if (typeof stored !== 'object' || stored === null) return stored;
   const { simulated: _simulated, attachments: _attachments, ...item } = stored as Record<string, unknown>;
@@ -12,7 +12,7 @@ export function withoutRemovedFields<T>(stored: T): T {
     item.history = item.history.map((event: unknown) => {
       if (typeof event !== 'object' || event === null) return event;
       const { simulated: _event, ...rest } = event as Record<string, unknown>;
-      return rest;
+      return typeof rest.text === 'string' ? { ...rest, text: historyText(rest.text) } : rest;
     });
   }
   return item as T;
