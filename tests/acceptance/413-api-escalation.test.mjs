@@ -269,6 +269,24 @@ test('#413 after an action the card, the count and the history agree', async t =
   assert.equal(await count(), counted - 1);
 });
 
+test('#470 a neglected request that loses its assignee stays escalated', async t => {
+  const { app, id } = await stale(t, 200, -100);
+  const before = await card(app, id);
+  assert.equal(before.escalationLevel, 2);
+  const left = await req(app, 'PATCH', `/admin/users/${before.assignee.id}`, { active: false }, 'admin-1');
+  assert.equal(left.statusCode, 200, left.body);
+  const other = before.assignee.id === 'manager-1' ? 'manager-2' : 'manager-1';
+  const after = await card(app, id, other);
+  assert.equal(after.assignee, null);
+  assert.equal(after.history.at(-1).kind, 'assigned');
+  assert.equal(after.escalationLevel, 2);
+  assert.deepEqual(escalatedEvents(after), escalatedEvents(before));
+  // An assignment by a manager is an action.
+  const assigned = await req(app, 'PATCH', `/complaints/${id}/assignment`, { assigneeId: other }, other);
+  assert.equal(assigned.statusCode, 200, assigned.body);
+  assert.equal('escalationLevel' in assigned.json(), false);
+});
+
 test('#413 undo still works on an escalated request', async t => {
   const { app, id } = await stale(t, 200, 50);
   const changed = await req(app, 'PATCH', `/complaints/${id}/status`, { status: 'in_review' });
