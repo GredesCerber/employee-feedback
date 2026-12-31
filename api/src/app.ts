@@ -10,6 +10,7 @@ import type { DatabasePersistence } from './pg-persistence.js';
 import { configureErrors } from './http.js';
 import { registerComplaints } from './complaints.js';
 import { registerLifecycle } from './lifecycle.js';
+import { releaseUnavailable } from './release.js';
 import { registerUndo } from './undo.js';
 import { registerDiscovery } from './discovery.js';
 import { registerNotifications } from './notifications.js';
@@ -73,6 +74,8 @@ function createApp(options: FastifyServerOptions, store: ComplaintStore, spa = f
   });
   store.log = app.log;
   store.saveInitial();
+  // Requests stored by an older version, or left by a failed write, may still belong to somebody who is unavailable.
+  releaseUnavailable(store);
   app.decorate('store', store);
   // Without ANTHROPIC_API_KEY the provider never touches the network (keyword rules only).
   const ai = createAiProvider({ ...aiConfigFromEnv(), ...aiChainConfigFromEnv(),
