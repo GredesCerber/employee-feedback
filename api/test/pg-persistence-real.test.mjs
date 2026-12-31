@@ -64,4 +64,19 @@ test('real PostgreSQL: save, load, saveMany and rollback', { skip }, async t => 
   for (let n = 0; n < 100 && errors.mock.callCount() < closed.rows.length; n++) await setTimeout(50);
   assert.equal(errors.mock.callCount(), closed.rows.length);
   assert.deepEqual(byId(await db.load()), group);
+
+  // The same in the middle of a group write: a lock keeps the group waiting until its connection is closed.
+  await admin.query('BEGIN');
+  await admin.query(`SELECT 1 FROM ${schema}.complaints WHERE id = 'complaint-2' FOR UPDATE`);
+  const interrupted = assert.rejects(db.saveMany(group.map(item => ({ ...item, status: 'rejected' }))));
+  let ended = 0;
+  for (let n = 0; n < 100 && ended === 0; n++) {
+    await setTimeout(50);
+    ended = (await admin.query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = $1 AND wait_event_type = 'Lock'`, [schema])).rows.length;
+  }
+  await admin.query('COMMIT');
+  assert.equal(ended, 1, 'the group write was waiting for the lock');
+  await interrupted;
+  assert.deepEqual(byId(await db.load()), group);
+  await db.saveMany(group);
 });

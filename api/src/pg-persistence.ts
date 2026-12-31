@@ -83,6 +83,11 @@ export async function createPgPersistence(connectionString: string): Promise<Dat
     },
     async saveMany(items) {
       const client = await pool.connect();
+      // The pool listens only to idle connections. A connection lost in the middle of the group also fails the running
+      // query, so the caller gets the error there; without a listener the event would end the process.
+      const ignore = () => undefined;
+      client.on('error', ignore);
+      let failure: Error | undefined;
       try {
         await client.query('BEGIN');
         for (const item of items) {
@@ -95,9 +100,12 @@ export async function createPgPersistence(connectionString: string): Promise<Dat
         await client.query('COMMIT');
       } catch (error) {
         await client.query('ROLLBACK').catch(() => undefined);
+        failure = error as Error;
         throw error;
       } finally {
-        client.release();
+        // After a failure the pool closes this connection and opens a new one for the next query.
+        client.release(failure);
+        client.removeListener('error', ignore);
       }
     },
     close: () => pool.end(),
