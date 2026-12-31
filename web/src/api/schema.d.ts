@@ -245,13 +245,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Find visible complaints with similar wording
-         * @description Search only complaints readable by the current role: employees see their own records, managers/admins see the ordinary list scope. Normalize case and ё to е, tokenize Unicode letters/digits, remove a fixed documented Russian stop-word set, and compare description plus proposedSolution token sets using Jaccard similarity. Return the top three positive matches with number, category, status and score 0..1; stable tie-break by createdAt descending then id ascending. Trimmed input shorter than 10 characters, all stopwords or no matches yields items=[] with 200. Never expose other employees records to an employee via this endpoint; no real LLM or external requests.
+         * @description Search only complaints readable by the current role: employees see their own records, managers/admins see the ordinary list scope. Normalize case and ё to е, tokenize Unicode letters/digits, remove a fixed documented Russian stop-word set, and compare description plus proposedSolution token sets using Jaccard similarity. Return the top three positive matches with number, category, status and score 0..1; stable tie-break by createdAt descending then id ascending. Trimmed input shorter than 10 characters, all stopwords or no matches yields items=[] with 200. Never expose other employees records to an employee via this endpoint; no real LLM or external requests. The text travels in the request body; nothing is stored, and the search does not count as a write for the rate limit.
          */
-        get: operations["findSimilarComplaints"];
-        put?: never;
-        post?: never;
+        post: operations["findSimilarComplaints"];
         delete?: never;
         options?: never;
         head?: never;
@@ -265,13 +265,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Suggest a category for the text
-         * @description All roles may request a category suggestion for their submitted text. Preserve the category id/name or null response format. The optional provider reports source=llm only after successful live inference, source=rules for local fallback without a configured key or after failure, and source=none with category=null for unknown or trimmed-short text. Never expose provider keys or raw upstream errors. The client identifies the actual source and preserves a category the user already chose. Rate limited per user like write requests (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.
+         * @description All roles may request a category suggestion for their submitted text. Preserve the category id/name or null response format. The optional provider reports source=llm only after successful live inference, source=rules for local fallback without a configured key or after failure, and source=none with category=null for unknown or trimmed-short text. Never expose provider keys or raw upstream errors. The client identifies the actual source and preserves a category the user already chose. The text travels in the request body; nothing is stored. Rate limited per user like write requests, in a window shared with the summary digest (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.
          */
-        get: operations["suggestCategory"];
-        put?: never;
-        post?: never;
+        post: operations["suggestCategory"];
         delete?: never;
         options?: never;
         head?: never;
@@ -993,6 +993,11 @@ export interface components {
             unreadCount: number;
             /** Format: date-time */
             generatedAt: string;
+        };
+        /** @description Draft text for a hint. It is not stored. */
+        DraftText: {
+            /** @description Text of the request being written. Omitted or more than 5000 characters returns 422; trimmed length <10 returns an empty result. */
+            text: string;
         };
         SimilarComplaint: {
             id: string;
@@ -2181,15 +2186,16 @@ export interface operations {
     };
     findSimilarComplaints: {
         parameters: {
-            query: {
-                /** @description Text to compare; trimmed length <10 returns an empty list. Omitted or oversized input returns 422. */
-                text: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftText"];
+            };
+        };
         responses: {
             /** @description Successful response. */
             200: {
@@ -2203,21 +2209,25 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["Unsupported"];
             422: components["responses"]["Validation"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
         };
     };
     suggestCategory: {
         parameters: {
-            query: {
-                /** @description Text for a suggestion; omitted or more than 5000 characters returns 422. Trimmed length <10 returns category=null and source=none. */
-                text: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftText"];
+            };
+        };
         responses: {
             /** @description Successful response. */
             200: {
@@ -2231,6 +2241,8 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["Unsupported"];
             422: components["responses"]["Validation"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];

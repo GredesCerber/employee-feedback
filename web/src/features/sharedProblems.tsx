@@ -12,7 +12,7 @@ import './engagement.css';
 
 type Similar = components['schemas']['SimilarComplaint'];
 const open = (status: string) => !['implemented', 'rejected', 'closed'].includes(status);
-/** Текст уходит в адрес запроса: 5000 знаков кириллицы не проходят по размеру заголовков сервера (431). */
+/** Для поиска похожих хватает начала текста: очередь отправляет такой запрос по каждому обращению страницы. */
 export const SIMILAR_QUERY_MAX = 1500;
 
 /** Руководитель объединяет близкие обращения в одну общую проблему с планом (решение остаётся за человеком). */
@@ -32,7 +32,7 @@ export function MergeIntoProblem({ item, categoryName, onUpdated, found, onConfl
   useEffect(() => {
     if (!expanded || candidates !== null) return;
     let active = true;
-    api.GET('/complaints/similar', { params: { query: { text: item.description.slice(0, SIMILAR_QUERY_MAX) } } })
+    api.POST('/complaints/similar', { body: { text: item.description.slice(0, SIMILAR_QUERY_MAX) } })
       .then(result => { if (active) setCandidates((result.data?.items ?? []).filter(other => other.id !== item.id && open(other.status))); })
       .catch(() => { if (active) setCandidates([]); });
     return () => { active = false; };
@@ -116,7 +116,7 @@ export function QueueMergeHint({ items, categoryName, onUpdated, linkState }: { 
         if (!active) return;
         if (merged.has(seed.id)) continue;
         // Ошибка поиска по одному обращению не отменяет поиск по остальным.
-        const result = await api.GET('/complaints/similar', { params: { query: { text: seed.description.slice(0, SIMILAR_QUERY_MAX) } } }).catch(() => undefined);
+        const result = await api.POST('/complaints/similar', { body: { text: seed.description.slice(0, SIMILAR_QUERY_MAX) } }).catch(() => undefined);
         if (!result) continue;
         const others = (result.data?.items ?? []).filter(other => other.id !== seed.id && stillOpen(other.id, other.status)
           && !merged.has(other.id) && other.score >= MERGE_HINT_MIN_SCORE);

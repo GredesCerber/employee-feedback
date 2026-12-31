@@ -49,7 +49,7 @@ describe('author journey', () => {
     expect(await screen.findByRole('heading', { name: 'Обращение зарегистрировано' })).toBeTruthy();
     expect(screen.getByText(complaint.number)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Открыть обращение' }).getAttribute('href')).toBe(`/my/${complaint.id}`);
-    const request = requests.find(item => item.method === 'POST');
+    const request = requests.find(item => item.method === 'POST' && new URL(item.url).pathname === '/complaints');
     expect(requestUser(request!)).toBe('employee-1');
     expect(await request?.json()).toEqual({ type: 'problem', categoryId: 'cross_department', description: 'В заявках не хватает параметров.' });
   });

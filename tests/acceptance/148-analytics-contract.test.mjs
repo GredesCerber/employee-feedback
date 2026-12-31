@@ -59,7 +59,7 @@ test('#148 источники категории расширены без по�
   assert.deepEqual(suggestion.properties.source.enum, ['llm', 'rules', 'none']);
   assert.ok(suggestion.properties.category.oneOf.some(option => option.type === 'null'));
   assert.ok(suggestion.properties.category.oneOf.some(option => option.$ref === ref('SuggestedCategory')));
-  assert.equal(api.paths['/complaints/suggest-category'].get.responses['200'].content['application/json'].schema.$ref, ref('CategorySuggestion'));
+  assert.equal(api.paths['/complaints/suggest-category'].post.responses['200'].content['application/json'].schema.$ref, ref('CategorySuggestion'));
   assert.deepEqual(schemas.Summary.required, ['total', 'byType', 'closedCount', 'closedShare', 'averageFirstResponseHours', 'respondedCount', 'recurringTopics', 'generatedAt']);
 });
 

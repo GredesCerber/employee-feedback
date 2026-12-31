@@ -92,8 +92,9 @@ describe('общая проблема у руководителя', () => {
     session.role = 'manager';
     const user = userEvent.setup();
     const onUpdated = vi.fn();
-    session.api.GET.mockResolvedValue({ data: { items: [{ id: 'complaint-9', number: 'A-009', categoryId: 'documents', categoryName: 'Документооборот', status: 'new', score: 0.5 }] } });
-    session.api.POST.mockResolvedValue({ data: { id: 'problem-1' } });
+    session.api.POST.mockImplementation(async (path: string) => path === '/complaints/similar'
+      ? { data: { items: [{ id: 'complaint-9', number: 'A-009', categoryId: 'documents', categoryName: 'Документооборот', status: 'new', score: 0.5 }] } }
+      : { data: { id: 'problem-1' } });
     render(<MergeIntoProblem item={{ ...example, status: 'in_review' }} categoryName="Документооборот" onUpdated={onUpdated} />);
     await user.click(screen.getByText('Объединить с похожими в общую проблему'));
     await user.click(screen.getByRole('button', { name: 'Объединить' }));

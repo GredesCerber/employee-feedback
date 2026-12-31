@@ -51,6 +51,7 @@ async function expectOk(response, validate) {
 }
 
 const SUGGEST_TEXT = 'Заявка на закупку оборудования задерживается, поставщик не отвечает';
+const askSuggestion = app => ask(app, '/complaints/suggest-category', 'employee-1', { method: 'POST', payload: { text: SUGGEST_TEXT } });
 const DIGEST = '/summary/digest';
 const TRENDS = '/analytics/trends';
 
@@ -58,7 +59,7 @@ test('#154 K1: without a key, suggest-category, digest and trends answer from lo
   const { app } = setup(t);
   const network = forbidNetwork(t);
 
-  const suggestion = await expectOk(await ask(app, `/complaints/suggest-category?text=${encodeURIComponent(SUGGEST_TEXT)}`), validateSuggestion);
+  const suggestion = await expectOk(await askSuggestion(app), validateSuggestion);
   assert.ok(ALLOWED_SUGGESTION_SOURCES.includes(suggestion.source), `unexpected source ${suggestion.source}`);
   assert.notEqual(suggestion.source, 'llm');
 
@@ -80,7 +81,7 @@ test('#154 K2: when the provider fetch throws or times out, the same three endpo
   };
   app.ai = createAiProvider({ apiKey: FAKE_KEY, timeoutMs: 50, fetch: failing });
 
-  const suggestion = await expectOk(await ask(app, `/complaints/suggest-category?text=${encodeURIComponent(SUGGEST_TEXT)}`), validateSuggestion);
+  const suggestion = await expectOk(await askSuggestion(app), validateSuggestion);
   assert.notEqual(suggestion.source, 'llm');
   assert.ok(ALLOWED_SUGGESTION_SOURCES.includes(suggestion.source));
 
@@ -101,7 +102,7 @@ test('#154 K3: the fake key never appears in any response body or log line, incl
     fetch: async () => new Response(`bad request with ${FAKE_KEY}`, { status: 500 }),
   });
   const responses = [
-    await ask(app, `/complaints/suggest-category?text=${encodeURIComponent(SUGGEST_TEXT)}`),
+    await askSuggestion(app),
     await ask(app, DIGEST, 'manager-1'),
     await ask(app, TRENDS, 'manager-1'),
   ];
@@ -129,7 +130,7 @@ test('#154 K4: the main path works without network: create complaint, suggest ca
   });
   assert.ok([200, 201].includes(created.statusCode), created.body);
 
-  await expectOk(await ask(app, `/complaints/suggest-category?text=${encodeURIComponent(SUGGEST_TEXT)}`), validateSuggestion);
+  await expectOk(await askSuggestion(app), validateSuggestion);
   await expectOk(await ask(app, DIGEST, 'manager-1'), validateDigest);
   await expectOk(await ask(app, '/summary', 'admin-1'));
   await expectOk(await ask(app, TRENDS, 'manager-1'), validateTrends);

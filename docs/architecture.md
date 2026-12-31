@@ -58,7 +58,7 @@
 | GET | /session | кто я: роль, подразделение | все |
 | GET | /reference-data | категории, подразделения, ответственные | все |
 | POST | /complaints | подать обращение (флажок `anonymous`) | сотрудник |
-| GET | /complaints/suggest-category, /complaints/similar | подсказка категории, похожие обращения при подаче | все |
+| POST | /complaints/suggest-category, /complaints/similar | подсказка категории, похожие обращения при подаче; текст в теле запроса, ничего не сохраняется | все |
 | GET | /complaints, /complaints/{id} | мои обращения / очередь, карточка с историей | все (сотрудник — только свои) |
 | PATCH | /complaints/{id}/assignment, /status | назначить ответственного, сменить статус | руководитель |
 | POST | /complaints/{id}/comments | комментарий, запрос и ответ на уточнение | сотрудник, руководитель |

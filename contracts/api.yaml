@@ -1087,10 +1087,10 @@
       }
     },
     "/complaints/similar": {
-      "get": {
+      "post": {
         "operationId": "findSimilarComplaints",
         "summary": "Find visible complaints with similar wording",
-        "description": "Search only complaints readable by the current role: employees see their own records, managers/admins see the ordinary list scope. Normalize case and ё to е, tokenize Unicode letters/digits, remove a fixed documented Russian stop-word set, and compare description plus proposedSolution token sets using Jaccard similarity. Return the top three positive matches with number, category, status and score 0..1; stable tie-break by createdAt descending then id ascending. Trimmed input shorter than 10 characters, all stopwords or no matches yields items=[] with 200. Never expose other employees records to an employee via this endpoint; no real LLM or external requests.",
+        "description": "Search only complaints readable by the current role: employees see their own records, managers/admins see the ordinary list scope. Normalize case and ё to е, tokenize Unicode letters/digits, remove a fixed documented Russian stop-word set, and compare description plus proposedSolution token sets using Jaccard similarity. Return the top three positive matches with number, category, status and score 0..1; stable tie-break by createdAt descending then id ascending. Trimmed input shorter than 10 characters, all stopwords or no matches yields items=[] with 200. Never expose other employees records to an employee via this endpoint; no real LLM or external requests. The text travels in the request body; nothing is stored, and the search does not count as a write for the rate limit.",
         "tags": [
           "Complaints"
         ],
@@ -1125,32 +1125,39 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/Unsupported"
+          },
           "422": {
             "$ref": "#/components/responses/Validation"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "500": {
             "$ref": "#/components/responses/Internal"
           }
         },
-        "parameters": [
-          {
-            "name": "text",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "maxLength": 5000
-            },
-            "description": "Text to compare; trimmed length <10 returns an empty list. Omitted or oversized input returns 422."
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftText"
+              }
+            }
           }
-        ]
+        }
       }
     },
     "/complaints/suggest-category": {
-      "get": {
+      "post": {
         "operationId": "suggestCategory",
         "summary": "Suggest a category for the text",
-        "description": "All roles may request a category suggestion for their submitted text. Preserve the category id/name or null response format. The optional provider reports source=llm only after successful live inference, source=rules for local fallback without a configured key or after failure, and source=none with category=null for unknown or trimmed-short text. Never expose provider keys or raw upstream errors. The client identifies the actual source and preserves a category the user already chose. Rate limited per user like write requests (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.",
+        "description": "All roles may request a category suggestion for their submitted text. Preserve the category id/name or null response format. The optional provider reports source=llm only after successful live inference, source=rules for local fallback without a configured key or after failure, and source=none with category=null for unknown or trimmed-short text. Never expose provider keys or raw upstream errors. The client identifies the actual source and preserves a category the user already chose. The text travels in the request body; nothing is stored. Rate limited per user like write requests, in a window shared with the summary digest (RATE_LIMIT_MAX per RATE_LIMIT_WINDOW_S); requests without a known user share a window per client address.",
         "tags": [
           "Complaints"
         ],
@@ -1185,6 +1192,12 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/Unsupported"
+          },
           "422": {
             "$ref": "#/components/responses/Validation"
           },
@@ -1195,18 +1208,16 @@
             "$ref": "#/components/responses/Internal"
           }
         },
-        "parameters": [
-          {
-            "name": "text",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "maxLength": 5000
-            },
-            "description": "Text for a suggestion; omitted or more than 5000 characters returns 422. Trimmed length <10 returns category=null and source=none."
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftText"
+              }
+            }
           }
-        ]
+        }
       }
     },
     "/complaints/export": {
@@ -3812,6 +3823,21 @@
           }
         },
         "description": "Only events with createdAt strictly greater than since are included; omitted since includes all eligible events. unreadCount equals returned items.length, since is a client-owned lastSeen marker, no read-state mutation/storage. Stable order createdAt descending then id ascending."
+      },
+      "DraftText": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 5000,
+            "description": "Text of the request being written. Omitted or more than 5000 characters returns 422; trimmed length <10 returns an empty result."
+          }
+        },
+        "description": "Draft text for a hint. It is not stored."
       },
       "SimilarComplaint": {
         "type": "object",

@@ -10,8 +10,8 @@ const operations = Object.values(api.paths).flatMap((item) => ['get', 'post', 'p
 const expected = [
   ['/complaints/{complaintId}/undo', 'post', 'undoLastAction', ['manager']],
   ['/notifications', 'get', 'listNotifications', ['employee', 'manager']],
-  ['/complaints/similar', 'get', 'findSimilarComplaints', ['employee', 'manager', 'admin']],
-  ['/complaints/suggest-category', 'get', 'suggestCategory', ['employee', 'manager', 'admin']],
+  ['/complaints/similar', 'post', 'findSimilarComplaints', ['employee', 'manager', 'admin']],
+  ['/complaints/suggest-category', 'post', 'suggestCategory', ['employee', 'manager', 'admin']],
   ['/complaints/export', 'get', 'exportComplaints', ['manager', 'admin']],
 ];
 
@@ -127,7 +127,7 @@ test('#89 контракт уточняет окно отката, уведом�
   assert.ok(notifications.parameters.some((p) => p.name === 'since' && p.schema.format === 'date-time'));
   const score = api.components.schemas.SimilarComplaint.properties.score;
   assert.equal(score.minimum, 0); assert.equal(score.maximum, 1);
-  assert.match(api.paths['/complaints/similar'].get.description, /shorter than 10/);
+  assert.match(api.paths['/complaints/similar'].post.description, /shorter than 10/);
   for (const value of ['llm', 'rules', 'none']) assert.ok(api.components.schemas.CategorySuggestion.properties.source.enum.includes(value));
 });
 

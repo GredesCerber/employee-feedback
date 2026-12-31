@@ -42,7 +42,7 @@ function setup(t) {
 }
 
 async function suggest(app, text, user = 'employee-1') {
-  const response = await app.inject({ method: 'GET', url: `/complaints/suggest-category?text=${encodeURIComponent(text)}`,
+  const response = await app.inject({ method: 'POST', url: '/complaints/suggest-category', payload: { text },
     headers: { authorization: bearer(user) } });
   assert.equal(response.statusCode, 200, response.body);
   const body = response.json();
@@ -205,10 +205,9 @@ test('149 формат #121 сохранён: роли, 401 и 422 как ран
   restoreEnv(t, 'ANTHROPIC_API_KEY', undefined);
   const { app } = setup(t);
   for (const user of ['employee-1', 'manager-1', 'admin-1']) assert.equal((await suggest(app, IT_TEXT, user)).body.source, 'rules');
-  for (const url of ['/complaints/suggest-category', `/complaints/suggest-category?text=${'я'.repeat(5001)}`]) {
-    assert.equal((await app.inject({ method: 'GET', url, headers: { authorization: bearer('employee-1') } })).statusCode, 422);
-  }
-  assert.equal((await app.inject({ method: 'GET', url: '/complaints/suggest-category?text=достаточно длинный текст' })).statusCode, 401);
+  const send = (payload, headers) => app.inject({ method: 'POST', url: '/complaints/suggest-category', payload, headers });
+  for (const payload of [{}, { text: 'я'.repeat(5001) }]) assert.equal((await send(payload, { authorization: bearer('employee-1') })).statusCode, 422);
+  assert.equal((await send({ text: 'достаточно длинный текст' })).statusCode, 401);
 });
 
 test('149 переменные описаны в api/.env.example с пустыми значениями', () => {

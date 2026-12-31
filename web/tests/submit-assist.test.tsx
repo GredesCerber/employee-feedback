@@ -12,7 +12,7 @@ const categories = [
 const text = 'Склад не передаёт данные о приёмке отделу закупок вовремя';
 type Mode = 'ok' | 'empty' | 'server' | 'network' | 'rate' | 'none';
 let mode: { similar: Mode; suggest: Mode };
-let requests: { path: string; text: string | null }[];
+let requests: { path: string; search: string; text: string }[];
 let created: unknown[];
 
 beforeEach(() => {
@@ -25,7 +25,7 @@ beforeEach(() => {
     if (request.method === 'POST' && url.pathname === '/complaints') { created.push(await request.json()); return Response.json({ id: 'c-1', number: 'A-100', nextAction: 'ok' }, { status: 201 }); }
     const key = url.pathname === '/complaints/similar' ? 'similar' : url.pathname === '/complaints/suggest-category' ? 'suggest' : undefined;
     if (!key) return Response.json({});
-    requests.push({ path: url.pathname, text: url.searchParams.get('text') });
+    requests.push({ path: url.pathname, search: url.search, text: ((await request.json()) as { text: string }).text });
     const current = mode[key];
     if (current === 'network') throw new TypeError('Failed to fetch');
     if (current === 'server') return Response.json({ code: 'INTERNAL_ERROR', message: 'boom' }, { status: 500 });
@@ -77,6 +77,17 @@ describe('#128 similar complaints', () => {
     fireEvent.change(description, { target: { value: text } });
     await act(async () => { await vi.advanceTimersByTimeAsync(600); });
     expect(similarCalls().map(item => item.text)).toEqual([text]);
+  });
+
+  it('sends the longest allowed text whole, in the request body', async () => {
+    const { description } = await openForm();
+    const longest = 'ж'.repeat(5000);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.change(description, { target: { value: longest } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    fireEvent.click(screen.getByRole('button', { name: 'Подсказать категорию' }));
+    await waitFor(() => expect(requests.map(item => item.path)).toEqual(['/complaints/similar', '/complaints/suggest-category']));
+    expect(requests.every(item => item.text === longest && item.search === '')).toBe(true);
   });
 
   it('shows nothing when there are no matches', async () => {
