@@ -1,4 +1,4 @@
-import { useI18n } from '../i18n';
+import { referenceLabel, useI18n } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { ApiClient, components } from '../api/client';
 import { requireData, retryAfterOf, useCooldown } from './data';
@@ -78,20 +78,20 @@ export function useSubmitAssist(options: { api: ApiClient; description: string; 
     } finally { setSuggesting(false); }
   }
 
-  return { similar, suggestion, suggesting, cooldown, suggest, canSuggest: Boolean(text) && !suggesting && !cooldown.active };
+  return { similar, suggestion, suggesting, cooldown, suggest, canSuggest: Boolean(text) };
 }
 
 export function SimilarList({ items }: { items: Similar[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   if (!items.length) return null;
   return <div className="similar-box"><p className="field-hint">{t("Похожие обращения: возможно, вопрос уже подавали.")}</p>
     <ul className="similar-list" aria-label={t("Похожие обращения")}>{items.map(item => <li key={item.id}>
-      <span className="complaint-number">{item.number}</span> <span>{item.categoryName}</span> <StatusBadge status={item.status} />
+      <span className="complaint-number">{item.number}</span> <span>{referenceLabel(locale, 'category', item.categoryId, item.categoryName)}</span> <StatusBadge status={item.status} />
     </li>)}</ul></div>;
 }
 
 export function SuggestionNote({ assist, categoryId, categoryName, apply }: { assist: ReturnType<typeof useSubmitAssist>; categoryId: string; categoryName: string | undefined; apply: (id: string) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { suggestion, cooldown } = assist;
   if (!suggestion && !cooldown.active) return null;
   let body: React.ReactNode = null;
@@ -101,11 +101,12 @@ export function SuggestionNote({ assist, categoryId, categoryName, apply }: { as
   else if (suggestion?.kind === 'found') {
     const { category, source } = suggestion;
     const badge = sourceBadge[source];
+    const suggestedName = referenceLabel(locale, 'category', category.id, category.name);
     body = <>
-      <SourceBadge label={badge.label} hint={badge.hint} /> {t("Подсказка:")} <strong>{category.name}</strong>.
+      <SourceBadge label={badge.label} hint={badge.hint} /> {t("Подсказка:")} <strong>{suggestedName}</strong>.
       {categoryId === category.id
         ? t(" Эта категория уже выбрана.")
-        : <> {t("Выбрана другая категория")}{categoryName ? ` («${categoryName}»)` : ''}{t(", мы её не меняли.")} <button type="button" onClick={() => apply(category.id)}>{t("Применить:")} {category.name}</button></>}
+        : <> {t("Выбрана другая категория")}{categoryName ? ` («${referenceLabel(locale, 'category', categoryId, categoryName)}»)` : ''}{t(", мы её не меняли.")} <button type="button" onClick={() => apply(category.id)}>{t("Применить:")} {suggestedName}</button></>}
     </>;
   }
   return <div className="suggestion-note" role="status" aria-label={t("Подсказка категории")}>{body}</div>;

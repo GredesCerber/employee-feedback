@@ -8,16 +8,19 @@ import { TestApp } from './testApp';
 const categories = [
   { id: 'cross_department', name: 'Межотдельное взаимодействие', dueInDays: 7, assigneeId: null },
   { id: 'it_support', name: 'ИТ и доступы', dueInDays: 3, assigneeId: null },
+  { id: 'it', name: 'ИТ и технологии', dueInDays: 3, assigneeId: null },
 ];
 const text = 'Склад не передаёт данные о приёмке отделу закупок вовремя';
 type Mode = 'ok' | 'empty' | 'server' | 'network' | 'rate' | 'none';
 let mode: { similar: Mode; suggest: Mode };
 let requests: { path: string; search: string; text: string }[];
 let created: unknown[];
+let suggestGate: Promise<void> | undefined;
+let suggested: { id: string; name: string };
 
 beforeEach(() => {
   sessionStorage.clear(); // черновик формы подачи (#312 A2) не переходит между тестами
-  mode = { similar: 'ok', suggest: 'ok' }; requests = []; created = [];
+  mode = { similar: 'ok', suggest: 'ok' }; requests = []; created = []; suggestGate = undefined; suggested = { id: 'it_support', name: 'ИТ и доступы' };
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:3000');
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const url = new URL(request.url);
@@ -26,6 +29,7 @@ beforeEach(() => {
     const key = url.pathname === '/complaints/similar' ? 'similar' : url.pathname === '/complaints/suggest-category' ? 'suggest' : undefined;
     if (!key) return Response.json({});
     requests.push({ path: url.pathname, search: url.search, text: ((await request.json()) as { text: string }).text });
+    if (key === 'suggest') await suggestGate;
     const current = mode[key];
     if (current === 'network') throw new TypeError('Failed to fetch');
     if (current === 'server') return Response.json({ code: 'INTERNAL_ERROR', message: 'boom' }, { status: 500 });
@@ -34,10 +38,10 @@ beforeEach(() => {
       { id: 'a-1', number: 'A-001', categoryId: 'cross_department', categoryName: 'Межотдельное взаимодействие', status: 'in_review', score: 0.8 },
       { id: 'a-2', number: 'A-007', categoryId: 'it_support', categoryName: 'ИТ и доступы', status: 'closed', score: 0.3 },
     ] });
-    return Response.json(current === 'none' ? { category: null, source: 'none' } : { category: { id: 'it_support', name: 'ИТ и доступы' }, source: 'rules' });
+    return Response.json(current === 'none' ? { category: null, source: 'none' } : { category: suggested, source: 'rules' });
   }));
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => { cleanup(); localStorage.removeItem('employee-feedback.locale'); vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 async function openForm() {
   const user = userEvent.setup();
@@ -127,6 +131,43 @@ describe('#128 category suggestion', () => {
     expect((screen.getByLabelText('Категория') as HTMLSelectElement).value).toBe('it_support');
   });
 
+  it('keeps the keyboard focus: on the button after a suggestion, on the category after applying it', async () => {
+    const { user, description } = await openForm();
+    await user.selectOptions(screen.getByLabelText('Категория'), 'cross_department');
+    fireEvent.change(description, { target: { value: text } });
+    const button = screen.getByRole('button', { name: 'Подсказать категорию' }) as HTMLButtonElement;
+    let answer = () => {};
+    suggestGate = new Promise<void>(resolve => { answer = resolve; });
+    await user.click(button);
+    // Браузер снимает фокус с кнопки, которая стала неактивной, поэтому на время запроса она остаётся доступной.
+    expect(button.disabled).toBe(false);
+    await user.click(button);
+    answer();
+    const note = await screen.findByRole('status', { name: 'Подсказка категории' });
+    expect(requests.filter(item => item.path === '/complaints/suggest-category')).toHaveLength(1);
+    expect(document.activeElement).toBe(button);
+    await user.click(within(note).getByRole('button', { name: /Применить/ }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Категория'));
+  });
+
+  it('shows category names in the chosen language in the note and in similar requests', async () => {
+    suggested = { id: 'it', name: 'ИТ и технологии' };
+    const user = userEvent.setup();
+    localStorage.setItem('employee-feedback.locale', 'en');
+    render(<MemoryRouter initialEntries={['/submit']}><TestApp /></MemoryRouter>);
+    const description = await screen.findByLabelText('Description');
+    fireEvent.change(description, { target: { value: text } });
+    const list = await screen.findByRole('list', { name: 'Similar requests' });
+    expect(list.textContent).toContain('Cross-department collaboration');
+    expect(list.textContent).not.toContain('Межотдельное');
+    await user.selectOptions(screen.getByLabelText('Category'), 'cross_department');
+    await user.click(screen.getByRole('button', { name: 'Suggest a category' }));
+    const note = await screen.findByRole('status', { name: 'Category hint' });
+    expect(note.textContent).toContain('«Cross-department collaboration»');
+    expect(note.querySelector('strong')?.textContent).toBe('IT and technology');
+    expect(within(note).getByRole('button').textContent).toMatch(/IT and technology$/);
+  });
+
   it('says so when there is no suggestion and keeps the category empty', async () => {
     mode.suggest = 'none';
     const { user, description } = await openForm();
@@ -165,6 +206,14 @@ describe('#128 errors never block submission', () => {
     fireEvent.change(description, { target: { value: text } });
     await user.click(screen.getByRole('button', { name: 'Подсказать категорию' }));
     expect((await screen.findByRole('status', { name: 'Подсказка категории' })).textContent).toMatch(/Слишком много запросов/);
+    const suggest = screen.getByRole('button', { name: 'Подсказать категорию' }) as HTMLButtonElement;
+    expect(suggest.disabled).toBe(false);
+    expect(suggest.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(suggest);
+    const sent = requests.length;
+    await user.click(suggest);
+    expect(requests.filter(item => item.path === '/complaints/suggest-category')).toHaveLength(1);
+    expect(requests.length).toBe(sent);
     expect((screen.getByRole('button', { name: 'Отправить обращение' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
