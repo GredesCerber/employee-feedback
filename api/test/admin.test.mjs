@@ -102,3 +102,28 @@ for (const [name, patch] of [['деактивация', { active: false }], ['с
     assert.ok(feed.items.some(event => event.kind === 'unassigned' && event.complaintId === waiting.id));
   });
 }
+
+for (const [name, patch] of [['деактивированному', { active: false }], ['снятому с роли', { role: 'employee' }]]) {
+  test(`отмена назначения не возвращает обращение ${name} руководителю`, async t => {
+    const app = buildApp(); t.after(() => app.close());
+    const { id } = (await call(app, 'POST', '/complaints', 'employee-1', { type: 'problem', categoryId: 'no_rule', description: 'Обращение сменило ответственного.' })).json();
+    await call(app, 'PATCH', `/complaints/${id}/assignment`, 'manager-1', { assigneeId: 'manager-2' });
+    await call(app, 'PATCH', `/complaints/${id}/status`, 'manager-1', { status: 'in_review' });
+    const taken = (await call(app, 'PATCH', `/complaints/${id}/assignment`, 'manager-1', { assigneeId: 'manager-1' })).json();
+    assert.equal((await call(app, 'PATCH', '/admin/users/manager-2', 'admin-1', patch)).statusCode, 200);
+
+    const undone = await call(app, 'POST', `/complaints/${id}/undo`, 'manager-1');
+    assert.equal(undone.statusCode, 200, undone.body);
+    const item = undone.json();
+    assert.equal(item.assignee, null);
+    assert.deepEqual(item.routing, { queue: 'unassigned', reason: 'no_rule' });
+    assert.equal(item.nextAction, 'Ожидается назначение ответственного руководителем.');
+    assert.equal(item.status, 'in_review');
+    assert.deepEqual(item.history.slice(taken.history.length).map(event => [event.kind, event.actor?.id ?? null]), [['undone', 'manager-1'], ['assigned', null]]);
+    assert.equal(new Set(item.history.map(event => event.id)).size, item.history.length);
+    // Предыдущее действие тоже можно отменить, с тем же итогом.
+    assert.equal(item.canUndo, true);
+    const earlier = (await call(app, 'POST', `/complaints/${id}/undo`, 'manager-1')).json();
+    assert.deepEqual([earlier.status, earlier.assignee, earlier.routing.queue], ['new', null, 'unassigned']);
+  });
+}
