@@ -547,7 +547,7 @@ export interface paths {
         head?: never;
         /**
          * Change a user's role, department, name or activity
-         * @description Admin only. Partial update. An administrator cannot demote or deactivate themselves, and the last active administrator cannot be removed (409). A user who stops being an active manager is released from the categories they were responsible for (they fall back to the manager queue), and their open complaints return to the fallback queue: assignee=null, unassigned/no_rule, history event assigned with actor=null. The same check runs at every start. 404 for an unknown user, 422 for invalid fields.
+         * @description Admin only. Partial update. An administrator cannot demote or deactivate themselves, and the last active administrator cannot be removed (409). A name that another user has is refused (409). A user who stops being an active manager is released from the categories they were responsible for (they fall back to the manager queue), and their open complaints return to the fallback queue: assignee=null, unassigned/no_rule, history event assigned with actor=null. The same check runs at every start. 404 for an unknown user, 422 for invalid fields.
          */
         patch: operations["updateAdminUser"];
         trace?: never;
