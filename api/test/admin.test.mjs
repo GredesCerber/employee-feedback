@@ -54,6 +54,24 @@ test('администратор не лишает себя прав и посл
   assert.equal((await call(app, 'PATCH', `/admin/users/${second.id}`, 'admin-1', { active: false })).statusCode, 200);
 });
 
+test('переименовать участника в уже занятое ФИО нельзя', async t => {
+  const app = buildApp(); t.after(() => app.close());
+  const add = async name => (await call(app, 'POST', '/admin/users', 'admin-1', { name, role: 'employee', departmentId: 'sales' })).json();
+  const first = await add('Первый Участник'); const second = await add('Второй Участник');
+  const rename = (name, rest = {}) => call(app, 'PATCH', `/admin/users/${second.id}`, 'admin-1', { name, ...rest });
+  const taken = await rename(' первый участник ', { role: 'manager' });
+  assert.equal(taken.statusCode, 409, taken.body);
+  assert.equal(taken.json().code, 'CONFLICT');
+  const stored = app.store.allUsers.find(user => user.id === second.id);
+  assert.deepEqual([stored.name, stored.role], ['Второй Участник', 'employee'], 'отказ ничего не меняет');
+  // ФИО деактивированного тоже занято, как и при регистрации.
+  await call(app, 'PATCH', `/admin/users/${first.id}`, 'admin-1', { active: false });
+  assert.equal((await rename('Первый Участник')).statusCode, 409);
+  // Своё ФИО можно прислать снова или поправить в нём регистр, свободное — взять.
+  assert.equal((await rename('ВТОРОЙ участник')).json().name, 'ВТОРОЙ участник');
+  assert.equal((await rename('Третий Участник')).json().name, 'Третий Участник');
+});
+
 test('маршрутизация категории: ответственный и срок меняются и применяются к новым обращениям', async t => {
   const app = buildApp(); t.after(() => app.close());
   assert.equal((await call(app, 'PATCH', '/admin/categories/training', 'admin-1', { assigneeId: 'employee-1' })).statusCode, 422, 'не руководитель');

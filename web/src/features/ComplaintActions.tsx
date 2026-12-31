@@ -1,6 +1,6 @@
 import { useI18n, localizeError } from '../i18n';
 import { AnswerQualityHints } from './qualityHints';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from '../app/session';
 import type { components } from '../api/client';
 import { statusTransitions } from '../api/policy';
@@ -62,18 +62,25 @@ export function AuthorReply({ item, onUpdated }: { item: Complaint; onUpdated: O
   </form>;
 }
 
-export function ManagerActions({ item, onUpdated }: { item: Complaint; onUpdated: OnUpdated }) {
+export type ManagerDraft = { comment: string; explanation: string; actions: string; outcome: Outcome };
+
+/** drafts — набранный, но не отправленный текст: карточка после каждого действия загружается заново, и форма создаётся с нуля. */
+export function ManagerActions({ item, onUpdated, drafts }: { item: Complaint; onUpdated: OnUpdated; drafts?: Map<string, ManagerDraft> }) {
   const { t } = useI18n();
   const { api } = useSession();
   const load = useCallback(async () => requireData((await api.GET('/reference-data')).data), [api]);
   const reference = useResource(load);
   const [assigneeId, setAssignee] = useState(item.assignee?.id ?? '');
-  const [comment, setComment] = useState('');
-  const [explanation, setExplanation] = useState('');
-  const [actions, setActions] = useState('');
   const allowed: readonly string[] = statusTransitions[item.status];
   const outcomes = (['implemented', 'rejected', 'closed'] as const).filter(value => allowed.includes(value));
-  const [outcome, setOutcome] = useState<Outcome>(outcomes[0] ?? 'rejected');
+  const [saved] = useState(() => drafts?.get(item.id));
+  // Обоснование возвращается только вместе со своим итогом: текст отказа не должен уйти как «Реализовано».
+  const decision = saved?.explanation.trim() && (outcomes.length === 0 || outcomes.includes(saved.outcome)) ? saved : undefined;
+  const [comment, setComment] = useState(saved?.comment ?? '');
+  const [explanation, setExplanation] = useState(decision?.explanation ?? '');
+  const [actions, setActions] = useState(saved?.actions ?? '');
+  const [outcome, setOutcome] = useState<Outcome>(decision?.outcome ?? outcomes[0] ?? 'rejected');
+  useEffect(() => { drafts?.set(item.id, { comment, explanation, actions, outcome }); }, [drafts, item.id, comment, explanation, actions, outcome]);
   const mutation = useMutation(onUpdated);
   const path = { complaintId: item.id };
   const terminal = ['implemented', 'rejected', 'closed'].includes(item.status);
@@ -87,6 +94,9 @@ export function ManagerActions({ item, onUpdated }: { item: Complaint; onUpdated
     void mutation.run(async () => {
       requireData((await api.POST('/complaints/{complaintId}/comments', { params: { path }, body: { kind, text: comment.trim() } })).data);
       setComment('');
+      // Форму могли закрыть до ответа (открыли другую карточку): отправленный текст не должен вернуться черновиком.
+      const draft = drafts?.get(item.id);
+      if (draft) drafts?.set(item.id, { ...draft, comment: '' });
     },
       kind === 'clarification_request' ? 'Запрос уточнения отправлен автору.' : 'Комментарий добавлен.');
   }
