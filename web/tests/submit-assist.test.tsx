@@ -168,3 +168,13 @@ describe('#128 errors never block submission', () => {
     expect((screen.getByRole('button', { name: 'Отправить обращение' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
+
+describe('порядок формы', () => {
+  it('«Подсказать категорию» стоит после описания, по которому подсказывает, а об анонимности сказано до формы', async () => {
+    const { description } = await openForm();
+    const suggest = screen.getByRole('button', { name: 'Подсказать категорию' });
+    expect(description.compareDocumentPosition(suggest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const anonymity = screen.getByText(/Имя можно скрыть/);
+    expect(anonymity.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

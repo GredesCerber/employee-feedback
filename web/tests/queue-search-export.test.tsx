@@ -50,6 +50,26 @@ async function openQueue(entry = '/queue') {
   return user;
 }
 
+describe('queue filters on a wide screen', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 721px)', media: query, addEventListener() {}, removeEventListener() {} }));
+  });
+
+  it.each([
+    ['/queue', 'false'],
+    ['/queue?status=new', 'false'],
+    ['/queue?overdue=1', 'false'],
+    ['/queue?status_group=open', 'false'],
+    ['/queue?departmentId=procurement', 'true'],
+    ['/queue?overdue=1&departmentId=procurement', 'true'],
+    ['/queue?status=in_review', 'true'],
+    ['/queue?overdue=1&status=new', 'true'],
+  ])('opens the panel only for a condition the tabs do not show: %s', async (entry, expanded) => {
+    await openQueue(entry);
+    expect((await screen.findByRole('button', { name: 'Фильтры' })).getAttribute('aria-expanded')).toBe(expanded);
+  });
+});
+
 describe('queue search', () => {
   it.each([['manager', '/queue', 'Очередь обращений'], ['employee', '/my', 'Мои обращения']] as const)('a delayed search does not pull the %s back after a link was opened', async (role, path, heading) => {
     window.history.replaceState(null, '', path);

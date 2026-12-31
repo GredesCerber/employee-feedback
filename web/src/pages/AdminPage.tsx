@@ -70,7 +70,7 @@ export default function AdminPage() {
     {data && <>
       <section className="summary-table-panel" aria-labelledby="admin-users-title">
         <h2 id="admin-users-title">{t('Пользователи')} ({data.users.length})</h2>
-        <div className="admin-table-wrap"><table aria-label={t('Пользователи')}>
+        <div className="admin-table-wrap"><table className="admin-users" aria-label={t('Пользователи')}>
           <thead><tr><th scope="col">{t('ФИО')}</th><th scope="col">{t('Логин')}</th><th scope="col">{t('Подразделение')}</th><th scope="col">{t('Роль')}</th><th scope="col">{t('Статус')}</th><th scope="col">{t('Действие')}</th></tr></thead>
           <tbody>{data.users.map(user => <tr key={user.id} className={user.active ? undefined : 'admin-inactive'}>
             <th scope="row">{user.name}{user.id === userId && <small className="muted"> · {t('это вы')}</small>}</th>
@@ -100,7 +100,7 @@ export default function AdminPage() {
       <section className="summary-table-panel" aria-labelledby="admin-routing-title">
         <h2 id="admin-routing-title">{t('Категории и ответственные')}</h2>
         <p className="muted">{t('Новое обращение уходит ответственному по категории в указанный срок. Без ответственного оно попадает в запасную очередь руководителя. Изменения действуют для обращений, поданных после сохранения.')}</p>
-        <div className="admin-table-wrap"><table aria-label={t('Редактирование маршрутов категорий')}>
+        <div className="admin-table-wrap"><table className="admin-routing" aria-label={t('Редактирование маршрутов категорий')}>
           <thead><tr><th scope="col">{t('Категория')}</th><th scope="col">{t('Ответственный')}</th><th scope="col">{t('Срок ответа, дней')}</th></tr></thead>
           <tbody>{data.reference.categories.map(category => <tr key={`${category.id}-${category.assigneeId}-${category.dueInDays}-${version}`}>
             <th scope="row">{referenceLabel(locale, 'category', category.id, category.name)}</th>
