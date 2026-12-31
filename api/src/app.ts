@@ -71,6 +71,7 @@ function createApp(options: FastifyServerOptions, store: ComplaintStore, spa = f
     },
     ...options,
   });
+  store.log = app.log;
   store.saveInitial();
   app.decorate('store', store);
   // Without ANTHROPIC_API_KEY the provider never touches the network (keyword rules only).
@@ -94,7 +95,9 @@ function createApp(options: FastifyServerOptions, store: ComplaintStore, spa = f
   registerRateLimit(app);
   configureErrors(app);
   app.get('/health', async () => ({ status: 'ok', version }));
-  app.get('/health/ready', async () => ({ status: 'ready' as const, complaints: app.store.list().length }));
+  app.get('/health/ready', async () => ({ status: 'ready' as const, complaints: app.store.list().length,
+    // Only with a database: file writes are finished before the answer.
+    ...(app.store.pendingWrites === undefined ? {} : { pendingWrites: app.store.pendingWrites }) }));
   registerComplaints(app);
   registerDiscovery(app);
   registerLifecycle(app);
@@ -122,6 +125,9 @@ export async function buildHostedApp(options: FastifyServerOptions = {}, extra: 
   const app = createApp(options, store, hosting, extra.translator);
   app.addHook('onClose', async () => {
     await store.flush();
+    if (store.pendingWrites) {
+      app.log.error({ event: 'database_writes_lost', pendingWrites: store.pendingWrites }, 'stopping with changes the database did not store');
+    }
     await extra.database?.close();
   });
   if (hosting && extra.webRoot) {

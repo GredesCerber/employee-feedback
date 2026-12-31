@@ -407,7 +407,7 @@ export interface paths {
         };
         /**
          * Check API readiness
-         * @description Public readiness endpoint available without a session. Returns status=ready and the number of loaded complaints once stored data is loaded. It does not assert external integration readiness or authenticated user access.
+         * @description Public readiness endpoint available without a session. Returns status=ready and the number of loaded complaints once stored data is loaded, and with a database the number of changes it has not stored yet (pendingWrites; above 0 for long means that writes fail). It does not assert external integration readiness or authenticated user access.
          */
         get: operations["getHealthReady"];
         put?: never;
@@ -1431,6 +1431,8 @@ export interface components {
             /** @constant */
             status: "ready";
             complaints: number;
+            /** @description Changes not yet stored in the database; present only when the service runs with a database. */
+            pendingWrites?: number;
         };
         /** @description Author's short rating after the review is finished. */
         FeedbackInput: {

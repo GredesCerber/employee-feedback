@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Writable } from 'node:stream';
 import test from 'node:test';
 import { buildHostedApp, bearer } from '../../tests/fixtures/api.mjs';
 
@@ -102,4 +103,48 @@ test('a failed database write is retried and not lost', async () => {
   failing = false;
   await app.close();
   assert.ok(persistence.rows.has(id), 'close() must write the pending complaint once the database is back');
+});
+
+/** App whose database can be switched off, with its log lines. */
+async function loggedApp() {
+  const lines = [];
+  const stream = new Writable({ write(chunk, _encoding, done) { lines.push(JSON.parse(chunk.toString())); done(); } });
+  const state = { failing: false };
+  const persistence = fakePersistence();
+  const refused = () => Object.assign(new Error('invalid input syntax for type json'), { code: '22P02', where: `JSON data, line 1: ${newComplaint.description}` });
+  const app = await buildHostedApp({ logger: { level: 'info', stream } }, { database: { ...persistence,
+    save: async item => { if (state.failing) throw refused(); return persistence.save(item); } } });
+  app.store.retryDelayMs = 10_000;
+  await app.store.flush();
+  const submit = () => app.inject({ method: 'POST', url: '/complaints', payload: newComplaint, headers: { authorization: bearer('employee-1') } });
+  const ready = async () => (await app.inject({ url: '/health/ready' })).json();
+  const events = name => lines.filter(line => line.event === name);
+  return { app, state, submit, ready, events, text: () => JSON.stringify(lines) };
+}
+
+test('failed database writes are logged once, counted in /health/ready and logged again on recovery', async () => {
+  const { app, state, submit, ready, events, text } = await loggedApp();
+  assert.equal((await ready()).pendingWrites, 0);
+  state.failing = true;
+  for (let n = 0; n < 2; n++) assert.equal((await submit()).statusCode, 201);
+  await app.store.flush();
+  assert.equal((await ready()).pendingWrites, 2);
+  assert.equal(events('database_write_failed').length, 1);
+  assert.equal(events('database_write_failed')[0].code, '22P02');
+  assert.equal(events('database_write_recovered').length, 0);
+  state.failing = false;
+  await app.store.flush();
+  assert.equal((await ready()).pendingWrites, 0);
+  assert.equal(events('database_write_recovered').length, 1);
+  await app.close();
+  assert.equal(events('database_writes_lost').length, 0);
+  assert.ok(!text().includes(newComplaint.description), 'the log must not contain request text');
+});
+
+test('stopping with unsaved changes is logged', async () => {
+  const { app, state, submit, events } = await loggedApp();
+  state.failing = true;
+  await submit();
+  await app.close();
+  assert.deepEqual(events('database_writes_lost').map(line => line.pendingWrites), [1]);
 });

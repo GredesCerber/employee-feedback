@@ -3,6 +3,7 @@ import { defaults, type InitialData } from './defaults.js';
 import { FilePersistence, withoutRemovedFields } from './persistence.js';
 import type { AuditEntry, DatabasePersistence, DirectorySnapshot } from './pg-persistence.js';
 import { randomUUID } from 'node:crypto';
+import type { FastifyBaseLogger } from 'fastify';
 import { checkPassword, hashPassword } from './auth-token.js';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 
@@ -21,6 +22,8 @@ export class ComplaintStore {
   /** Last database write error, null after a fully successful drain. */
   writeError: unknown = null;
   retryDelayMs = 5_000;
+  /** Set by the app: the first failed database write and the recovery are logged there. */
+  log?: Pick<FastifyBaseLogger, 'info' | 'error'>;
 
   /** `database` (DATABASE_URL) takes precedence over the single-file snapshot (PERSIST_FILE). */
   constructor(persistFile?: string, database?: DatabasePersistence, private readonly initial?: InitialData) {
@@ -112,6 +115,21 @@ export class ComplaintStore {
     return this.draining;
   }
 
+  /** Changes the database has not confirmed yet; undefined without a database. */
+  get pendingWrites(): number | undefined {
+    return this.database ? this.dirty.size + (this.directoryDirty ? 1 : 0) : undefined;
+  }
+
+  /** Only the code and the message are logged: the other fields of a PostgreSQL error can quote the stored text. */
+  private writeFailed(error: unknown): void {
+    const first = this.writeError === null;
+    this.writeError = error;
+    const { code, message } = error as { code?: unknown; message?: unknown };
+    if (first) this.log?.error({ event: 'database_write_failed', code, reason: message, pendingWrites: this.pendingWrites },
+      'a database write failed; the changes are kept in memory and retried');
+    this.scheduleRetry();
+  }
+
   private async drain(): Promise<void> {
     const database = this.database!;
     while (this.directoryDirty && database.saveDirectory) {
@@ -119,10 +137,8 @@ export class ComplaintStore {
       try {
         await database.saveDirectory(pending.snapshot);
         if (this.directoryDirty === pending) this.directoryDirty = null;
-        this.writeError = null;
       } catch (error) {
-        this.writeError = error;
-        this.scheduleRetry();
+        this.writeFailed(error);
         return;
       }
     }
@@ -139,15 +155,15 @@ export class ComplaintStore {
         if (batch.length > 1) await database.saveMany!(batch.map(([, item]) => item));
         else await database.save(batch[0]![1]);
         for (const [id, item] of batch) if (this.dirty.get(id) === item) { this.dirty.delete(id); this.dirtyGroups.delete(id); }
-        this.writeError = null;
       } catch (error) {
-        this.writeError = error;
-        this.scheduleRetry();
+        this.writeFailed(error);
         return;
       }
     }
     // Writes queued while draining.
-    if (this.dirty.size > 0 && !this.writeError) await this.drain();
+    if (this.dirty.size > 0) return this.drain();
+    if (this.writeError !== null) this.log?.info({ event: 'database_write_recovered' }, 'database writes work again');
+    this.writeError = null;
   }
 
   private scheduleRetry(): void {
