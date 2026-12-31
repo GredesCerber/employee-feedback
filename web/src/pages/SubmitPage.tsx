@@ -1,7 +1,7 @@
 import { referenceLabel, useI18n } from '../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { useSession } from '../app/session';
 import { ApiError } from '../api/client';
 import { errorMessage, requireData, retryAfterOf, useCooldown, useResource } from '../features/data';
@@ -98,12 +98,14 @@ function SubmitForm({ userId }: { userId: string }) {
   }
 
   // «Новое обращение» в меню ведёт на этот же адрес: после отправки показываем пустую форму, а не прежний итог.
+  // POP — это «Перейти к содержимому» (#main): номер обращения остаётся на экране.
   const { key: visit } = useLocation();
+  const navigationType = useNavigationType();
   const shownVisit = useRef(visit);
   useEffect(() => {
     if (shownVisit.current === visit) return;
     shownVisit.current = visit;
-    if (created) { setCreated(undefined); resetDraft(); }
+    if (created && navigationType !== 'POP') { setCreated(undefined); resetDraft(); }
   });
 
   async function submit(event: FormEvent<HTMLFormElement>) {

@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import type { Complaint } from '../src/features/complaint';
 import { TestApp } from './testApp';
 
@@ -11,21 +11,34 @@ const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contra
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
 const reference = contract.components.schemas.ReferenceData.examples[0];
 const example: Complaint = contract.paths['/complaints'].post.responses['201'].content['application/json'].examples.routed.value;
+const other: Complaint = { ...structuredClone(example), id: 'complaint-other', number: 'A-999', status: 'in_review' };
 let item: Complaint;
+let decisions: unknown[];
 
 beforeEach(() => {
-  item = { ...structuredClone(example), status: 'in_review' };
+  item = { ...structuredClone(example), status: 'in_review' }; decisions = [];
   vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:3000');
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const { pathname } = new URL(request.url);
+    // Без задержки экран загрузки не появляется, и форма не создаётся заново, как в браузере.
+    await new Promise(resolve => setTimeout(resolve, 20));
     if (pathname === '/reference-data') return Response.json(reference);
-    if (pathname.endsWith('/status')) item = { ...item, status: 'in_progress' };
+    if (pathname === `/complaints/${other.id}`) return Response.json(other);
+    if (pathname.endsWith('/status')) item = { ...item, status: (await request.json()).status };
+    if (pathname.endsWith('/decision')) decisions.push(await request.json());
     if (pathname.startsWith(`/complaints/${example.id}`)) return Response.json(item, { status: request.method === 'POST' ? 201 : 200 });
     return Response.json({ items: [], total: 0 });
   }));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
+/** Нажать кнопку и дождаться, пока карточка загрузится заново: прежняя форма исчезает со страницы. */
+async function press(user: ReturnType<typeof userEvent.setup>, name: string, notice: string) {
+  const before = await screen.findByRole('button', { name });
+  await user.click(before);
+  await waitFor(() => expect(before.isConnected).toBe(false));
+  await screen.findByText(notice);
+}
 const field = async (label: string) => await screen.findByLabelText(label) as HTMLTextAreaElement;
 
 it('набранное решение переживает назначение, комментарий и смену статуса', async () => {
@@ -35,18 +48,50 @@ it('набранное решение переживает назначение,
   fireEvent.change(await field('Дальнейшие действия (необязательно)'), { target: { value: 'Обновить бланк' } });
   fireEvent.change(await field('Комментарий или вопрос'), { target: { value: 'Черновик комментария' } });
 
-  await user.click(await screen.findByRole('button', { name: 'Назначить' }));
-  await screen.findByText('Ответственный назначен.');
+  await press(user, 'Назначить', 'Ответственный назначен.');
   expect((await field('Обоснование решения')).value).toBe('Длинное обоснование');
   expect((await field('Комментарий или вопрос')).value).toBe('Черновик комментария');
 
-  await user.click(screen.getByRole('button', { name: 'Добавить комментарий' }));
-  await screen.findByText('Комментарий добавлен.');
+  await press(user, 'Добавить комментарий', 'Комментарий добавлен.');
   expect((await field('Комментарий или вопрос')).value).toBe('');
 
-  await user.click(screen.getByRole('button', { name: 'Взять в работу' }));
-  await screen.findByText('Статус обращения изменён.');
+  await press(user, 'Взять в работу', 'Статус обращения изменён.');
   await screen.findByRole('button', { name: 'Вернуть на рассмотрение' });
   expect((await field('Обоснование решения')).value).toBe('Длинное обоснование');
   expect((await field('Дальнейшие действия (необязательно)')).value).toBe('Обновить бланк');
+});
+
+it.each([['in_review', 'Назначить', 'Ответственный назначен.'], ['new', 'Начать рассмотрение', 'Статус обращения изменён.']] as const)(
+  'текст отказа не превращается в «Реализовано»: %s, «%s»', async (status, button, notice) => {
+    item = { ...item, status };
+    const user = userEvent.setup();
+    render(<MemoryRouter initialEntries={[`/queue/${example.id}`]}><TestApp role="manager" /></MemoryRouter>);
+    await user.selectOptions(await screen.findByLabelText('Итог рассмотрения'), 'rejected');
+    fireEvent.change(await field('Мотивированный отказ'), { target: { value: 'Нет бюджета' } });
+    await press(user, button, notice);
+    expect((await field('Мотивированный отказ')).value).toBe('Нет бюджета');
+    await user.click(screen.getByRole('button', { name: 'Зафиксировать итог' }));
+    await waitFor(() => expect(decisions).toEqual([{ outcome: 'rejected', explanation: 'Нет бюджета' }]));
+  });
+
+it('без набранного текста после начала рассмотрения предлагается первый доступный итог', async () => {
+  item = { ...item, status: 'new' };
+  const user = userEvent.setup();
+  render(<MemoryRouter initialEntries={[`/queue/${example.id}`]}><TestApp role="manager" /></MemoryRouter>);
+  await press(user, 'Начать рассмотрение', 'Статус обращения изменён.');
+  expect((await screen.findByLabelText('Итог рассмотрения') as HTMLSelectElement).value).toBe('implemented');
+});
+
+it('отправленный комментарий не возвращается черновиком после перехода на другую карточку', async () => {
+  let go: (path: string) => void = () => undefined;
+  function Navigator() { const navigate = useNavigate(); go = path => { void navigate(path); }; return null; }
+  const user = userEvent.setup();
+  render(<MemoryRouter initialEntries={[`/queue/${example.id}`]}><Navigator /><TestApp role="manager" /></MemoryRouter>);
+  fireEvent.change(await field('Комментарий или вопрос'), { target: { value: 'Уже отправлено' } });
+  await user.click(screen.getByRole('button', { name: 'Добавить комментарий' }));
+  await act(async () => { go(`/queue/${other.id}`); });
+  await screen.findByText('A-999');
+  await act(async () => { go(`/queue/${example.id}`); });
+  await screen.findByText(example.number);
+  expect((await field('Комментарий или вопрос')).value).toBe('');
 });
