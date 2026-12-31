@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Comment, Complaint, Decision, HistoryEvent, Status, User } from './model.js';
 import { terminalStatuses } from './model.js';
-import { ApiError, contract, identity, queryParameters, validateBody, visibleComplaint } from './http.js';
+import { ApiError, contract, historyText, identity, queryParameters, validateBody, visibleComplaint } from './http.js';
 import { presentFor, recordAction, snapshot } from './undo.js';
 import type { LinkedChange } from './undo.js';
 
@@ -152,7 +152,8 @@ function propagateDecision(app: FastifyInstance, source: Complaint, user: User, 
     other.decision = { outcome: decision.outcome, explanation: decision.explanation, actions: decision.actions, author: user, createdAt: now };
     other.status = decision.outcome;
     other.closedAt = now;
-    appendHistory(other, user, now, 'decided', `${decision.explanation} (Решено в рамках общей проблемы «${source.problem!.title}».)`, previous, other.status);
+    appendHistory(other, user, now, 'decided',
+      historyText(decision.explanation, ` (Решено в рамках общей проблемы «${source.problem!.title}».)`), previous, other.status);
     update(other, user, now);
     changed.push(other);
   }
