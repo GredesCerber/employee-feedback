@@ -128,6 +128,8 @@ export async function buildHostedApp(options: FastifyServerOptions = {}, extra: 
   const app = createApp(options, store, hosting, extra.translator);
   app.addHook('onClose', async () => {
     await store.flush();
+    // The first call may have joined a write that was already running and failed: one more attempt, never a loop.
+    if (store.pendingWrites) await store.flush();
     if (store.pendingWrites) {
       app.log.error({ event: 'database_writes_lost', pendingWrites: store.pendingWrites }, 'stopping with changes the database did not store');
     }

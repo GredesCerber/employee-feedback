@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import test from 'node:test';
-import { buildHostedApp, bearer } from '../../tests/fixtures/api.mjs';
+import { buildHostedApp, bearer, dataset } from '../../tests/fixtures/api.mjs';
 
 /** Fake durable storage: survives "restarts" of the app, no network. */
 function fakePersistence() {
@@ -109,11 +109,11 @@ test('a failed database write is retried and not lost', async () => {
 async function loggedApp() {
   const lines = [];
   const stream = new Writable({ write(chunk, _encoding, done) { lines.push(JSON.parse(chunk.toString())); done(); } });
-  const state = { failing: false };
+  const state = { failing: false, attempts: 0 };
   const persistence = fakePersistence();
   const refused = () => Object.assign(new Error('invalid input syntax for type json'), { code: '22P02', where: `JSON data, line 1: ${newComplaint.description}` });
   const app = await buildHostedApp({ logger: { level: 'info', stream } }, { database: { ...persistence,
-    save: async item => { if (state.failing) throw refused(); return persistence.save(item); } } });
+    save: async item => { state.attempts += 1; if (state.failing) throw refused(); return persistence.save(item); } } });
   app.store.retryDelayMs = 10_000;
   await app.store.flush();
   const submit = () => app.inject({ method: 'POST', url: '/complaints', payload: newComplaint, headers: { authorization: bearer('employee-1') } });
@@ -147,4 +147,32 @@ test('stopping with unsaved changes is logged', async () => {
   await submit();
   await app.close();
   assert.deepEqual(events('database_writes_lost').map(line => line.pendingWrites), [1]);
+});
+
+test('stopping during a write that fails tries once more', async () => {
+  const persistence = fakePersistence();
+  let attempts = 0, fail;
+  const app = await buildHostedApp({}, { initialData: { ...dataset(), complaints: [] }, database: { ...persistence, save: async item => {
+    attempts += 1;
+    if (attempts === 1) await new Promise((_resolve, reject) => { fail = () => reject(new Error('connection lost')); });
+    return persistence.save(item);
+  } } });
+  const submit = () => app.inject({ method: 'POST', url: '/complaints', payload: newComplaint, headers: { authorization: bearer('employee-1') } });
+  const ids = [(await submit()).json().id, (await submit()).json().id];
+  const closed = app.close();
+  setTimeout(() => fail(), 50);
+  await closed;
+  assert.deepEqual([...persistence.rows.keys()].sort(), ids);
+  assert.equal(attempts, 3);
+});
+
+test('stopping during an outage ends after a second attempt', async () => {
+  const { app, state, submit, events } = await loggedApp();
+  state.failing = true;
+  await submit();
+  await app.store.flush();
+  const before = state.attempts;
+  await app.close();
+  assert.equal(state.attempts - before, 2);
+  assert.equal(events('database_writes_lost').length, 1);
 });
