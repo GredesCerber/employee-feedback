@@ -268,6 +268,9 @@ export class ComplaintStore {
   nextNumber(): number {
     return Math.max(this.persistence?.highestNumber ?? 0, ...this.list().map(item => Number(item.number.slice(2)))) + 1;
   }
+  nextProblemNumber(): number {
+    return Math.max(this.persistence?.highestProblem ?? 0, ...this.list().map(item => Number(item.problem?.id.replace('problem-', '')) || 0)) + 1;
+  }
   save(item: Complaint): void { this.saveMany([item]); }
   /** All or nothing: one file write, one database transaction (a common problem changes several complaints). */
   saveMany(items: Complaint[]): void {

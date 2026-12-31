@@ -111,9 +111,8 @@ export function registerEngagement(app: FastifyInstance) {
       if (terminalStatuses.includes(item.status)) throw new ApiError(409, 'INVALID_TRANSITION', `Обращение ${item.number} уже завершено.`);
       if (item.problem) throw new ApiError(409, 'INVALID_TRANSITION', `Обращение ${item.number} уже входит в общую проблему.`);
     }
-    const nextIndex = Math.max(0, ...app.store.list().map(item => Number(item.problem?.id.replace('problem-', '')) || 0)) + 1;
     const now = new Date().toISOString();
-    const ref = { id: `problem-${nextIndex}`, title: body.title.trim(), plan: body.plan?.trim() || null, createdAt: now };
+    const ref = { id: `problem-${app.store.nextProblemNumber()}`, title: body.title.trim(), plan: body.plan?.trim() || null, createdAt: now };
     for (const item of members) {
       item.problem = ref;
       appendHistory(item, user, new Date(Math.max(Date.parse(now), Date.parse(item.updatedAt))).toISOString(), 'commented',

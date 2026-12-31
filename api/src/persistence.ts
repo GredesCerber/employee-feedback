@@ -31,15 +31,18 @@ function readable(stored: unknown): Complaint | undefined {
   } catch { return undefined; }
 }
 
-/** The highest number that the records use, unreadable ones included; ids count too, they are built from the number. */
-function highestNumber(data: unknown): number {
-  let highest = 0;
+function usedNumber(value: unknown, pattern: RegExp): number {
+  const used = typeof value === 'string' ? Number(pattern.exec(value)?.[1] ?? 0) : 0;
+  return used < numberLimit ? used : 0;
+}
+
+/** The highest numbers of requests and of shared problems that the records use, unreadable ones included; ids of requests count too, they are built from the number. */
+function highestNumbers(data: unknown): { request: number; problem: number } {
+  const highest = { request: 0, problem: 0 };
   for (const stored of Array.isArray(data) ? data : []) {
-    const { number, id } = (stored ?? {}) as { number?: unknown; id?: unknown };
-    for (const [value, pattern] of [[number, /^A-(\d+)$/], [id, /^complaint-(\d+)$/]] as const) {
-      const used = typeof value === 'string' ? Number(pattern.exec(value)?.[1] ?? 0) : 0;
-      if (used > highest && used < numberLimit) highest = used;
-    }
+    const { number, id, problem } = (stored ?? {}) as { number?: unknown; id?: unknown; problem?: { id?: unknown } | null };
+    highest.request = Math.max(highest.request, usedNumber(number, /^A-(\d+)$/), usedNumber(id, /^complaint-(\d+)$/));
+    highest.problem = Math.max(highest.problem, usedNumber(problem?.id, /^problem-(\d+)$/));
   }
   return highest;
 }
@@ -52,6 +55,8 @@ export class FilePersistence {
   private unconfirmedCopy?: { path: string; recovery: Recovery };
   /** New requests are numbered above this: set-aside ones keep their numbers and addresses. */
   highestNumber = 0;
+  /** The same for shared problems. */
+  highestProblem = 0;
   constructor(path: string) {
     if (!path.trim()) throw new Error('PERSIST_FILE must not be blank');
     this.path = resolve(path);
@@ -59,7 +64,8 @@ export class FilePersistence {
 
   load(): Complaint[] | undefined {
     // Before the file itself: without it the copies are all that is left.
-    this.highestNumber = this.highestCopiedNumber();
+    this.highestNumber = 0; this.highestProblem = 0;
+    this.countCopiedNumbers();
     let text: string;
     try { text = fs.readFileSync(this.path, 'utf8'); }
     catch (error) {
@@ -69,7 +75,7 @@ export class FilePersistence {
     let data: unknown;
     try { data = JSON.parse(text); }
     catch { return this.recover({ reason: 'json_parse' }); }
-    this.highestNumber = Math.max(this.highestNumber, highestNumber(data));
+    this.countNumbers(data);
     if (!Array.isArray(data)) return this.recover({ reason: 'schema_validation' });
     const records: Complaint[] = [], setAside: number[] = [];
     const ids = new Set<string>(), numbers = new Set<string>();
@@ -84,17 +90,22 @@ export class FilePersistence {
     return records;
   }
 
+  private countNumbers(data: unknown): void {
+    const { request, problem } = highestNumbers(data);
+    this.highestNumber = Math.max(this.highestNumber, request);
+    this.highestProblem = Math.max(this.highestProblem, problem);
+  }
+
   /** After a restart the numbers of set-aside requests are only in the copies. */
-  private highestCopiedNumber(): number {
+  private countCopiedNumbers(): void {
     const folder = dirname(this.path);
-    let highest = 0, names: string[] = [];
+    let names: string[] = [];
     try { names = fs.readdirSync(folder).filter(name => name.startsWith(`${basename(this.path)}.bak-`)); }
     catch { /* A folder that cannot be listed must not stop the start. */ }
     for (const name of names) {
-      try { highest = Math.max(highest, highestNumber(JSON.parse(fs.readFileSync(join(folder, name), 'utf8')))); }
+      try { this.countNumbers(JSON.parse(fs.readFileSync(join(folder, name), 'utf8'))); }
       catch { /* A copy that cannot be read has no numbers to keep. */ }
     }
-    return highest;
   }
 
   private recover(recovery: Recovery): undefined {

@@ -102,6 +102,34 @@ test('the number of a request set aside is not given to a new one, after a resta
   assert.equal(backups().length, 1);
 });
 
+test('the id of a shared problem whose requests are set aside is not given to a new one, after a restart either', async t => {
+  const problem = (id, title) => ({ id, title, plan: null, createdAt: '2026-11-10T10:00:00.000Z' });
+  const { path, text, start } = setup(t, records => {
+    records[1].problem = problem('problem-2', 'Общий принтер');
+    Object.assign(records[2], { problem: problem('problem-7', 'Нет пропусков'), description: null });
+    // Damaged links have no number to keep.
+    records.push({ problem: 'problem-90' }, { problem: { id: 91 } }, { problem: { id: 'problem-9007199254740991' } }, { problem: null });
+  });
+  const merge = async app => {
+    const free = app.store.list().filter(item => !item.problem && ['new', 'in_review', 'in_progress'].includes(item.status)).slice(0, 2);
+    const response = await app.inject({ method: 'POST', url: '/problems', headers: { authorization: bearer('manager-1') },
+      payload: { title: 'Новая общая проблема', complaintIds: free.map(item => item.id) } });
+    assert.equal(response.statusCode, 201, response.body);
+    return response.json().id;
+  };
+  const first = start(() => buildPlainApp()); await first.close();
+  const next = start(() => buildPlainApp());
+  assert.equal(await merge(next), 'problem-8');
+  await next.close();
+  // The repaired request goes back with its own problem.
+  const repaired = { ...JSON.parse(text)[2], description: 'Исправленный текст.' };
+  fs.writeFileSync(path, JSON.stringify([...JSON.parse(fs.readFileSync(path, 'utf8')), repaired]));
+  const last = start(() => buildPlainApp()); t.after(() => last.close());
+  const items = last.store.list().filter(item => item.problem);
+  assert.deepEqual(items.filter(item => item.problem.id === 'problem-7').map(item => item.id), [repaired.id]);
+  assert.equal(items.filter(item => item.problem.id === 'problem-8').length, 2);
+});
+
 test('numbers in the copies count without the file itself', async t => {
   const { path, start, backups } = setup(t, records => { Object.assign(records[2], { id: 'complaint-900', number: 'A-900', description: null }); });
   const first = start(() => buildPlainApp()); await first.close();
