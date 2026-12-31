@@ -172,8 +172,9 @@ function SubmitForm({ userId }: { userId: string }) {
         }} rows={5} maxLength={SUBMIT_LIMITS.description} required aria-invalid={Boolean(errors.description)} aria-describedby={describedBy('description-counter', errors.description && 'description-error')} />
         <CharCounter id="description-counter" length={description.length} max={SUBMIT_LIMITS.description} />
         {errors.description && <p id="description-error" role="alert" className="field-error">{t(errors.description)}</p>}
-        <button type="button" className="suggest-button" disabled={!assist.canSuggest} onClick={assist.suggest}>{t("Подсказать категорию")}</button>
-        <SuggestionNote assist={assist} categoryId={categoryId} categoryName={reference.data.categories.find(item => item.id === categoryId)?.name} apply={chooseCategory} />
+        <button type="button" className="suggest-button" disabled={!assist.canSuggest} aria-busy={assist.suggesting} aria-disabled={assist.cooldown.active || undefined} onClick={assist.suggest}>{t("Подсказать категорию")}</button>
+        <SuggestionNote assist={assist} categoryId={categoryId} categoryName={reference.data.categories.find(item => item.id === categoryId)?.name}
+          apply={id => { chooseCategory(id); document.getElementById('category')?.focus(); }} />
         <CompletenessHints description={description} solution={solution} />
         <SimilarList items={assist.similar} />
       </fieldset>

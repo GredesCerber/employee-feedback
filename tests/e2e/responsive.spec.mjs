@@ -268,6 +268,17 @@ test('на телефоне в «Пользователи и права» рол
   const status = await row.getByText('Активен', { exact: true }).evaluate(cell => cell.getBoundingClientRect().height / parseFloat(getComputedStyle(cell).lineHeight));
   expect(status, 'статус в одну строку').toBeLessThan(1.5);
   expect((await row.getByRole('combobox').boundingBox()).width, 'поле роли').toBeGreaterThan(160);
+  await row.getByRole('button', { name: 'Сменить пароль' }).click();
+  for (const width of [320, 1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const password = await row.getByLabel(/^Новый пароль/).boundingBox();
+    const save = await row.getByRole('button', { name: 'Сохранить' }).boundingBox();
+    const cancel = await row.getByRole('button', { name: 'Отмена' }).boundingBox();
+    expect(password.width, `${width}px: поле пароля`).toBeGreaterThan(190);
+    expect(save.y - password.y - password.height, `${width}px: зазор между полем и кнопкой`).toBeGreaterThanOrEqual(7.5);
+    expect(Math.abs(cancel.y - save.y), `${width}px: кнопки в одном ряду`).toBeLessThan(1);
+  }
+  await row.getByRole('button', { name: 'Отмена' }).click();
   const routing = page.getByRole('table', { name: 'Редактирование маршрутов категорий' }).locator('tbody tr').first();
   expect((await routing.getByRole('combobox').boundingBox()).width, 'поле ответственного').toBeGreaterThan(200);
 });
