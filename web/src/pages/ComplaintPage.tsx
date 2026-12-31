@@ -97,7 +97,7 @@ export default function ComplaintPage() {
               <h2>{t("Итог рассмотрения")}</h2><StatusBadge status={item.decision.outcome} />
               <TranslatableText complaintId={item.id} field="decision" text={item.decision.explanation} />
               {item.decision.actions && <><h3>{t("Дальнейшие действия")}</h3><TranslatableText complaintId={item.id} field="actions" text={item.decision.actions} /></>}
-              <p className="muted">{item.decision.author.name} · {dateLabel(item.decision.createdAt, locale)}</p>
+              <p className="muted">{'id' in item.decision.author ? item.decision.author.name : t(item.decision.author.name)} · {dateLabel(item.decision.createdAt, locale)}</p>
             </div>}
             <ResultFeedback item={item} onUpdated={onUpdated} />
           </div>

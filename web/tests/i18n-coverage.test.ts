@@ -30,6 +30,7 @@ for (const name of readdirSync(api).filter(file => file.endsWith('.ts'))) {
   for (const match of text.matchAll(/new ApiError\(\s*\d+\s*,\s*'[A-Z_]+'\s*,\s*'([^']+)'/g)) keys.set(match[1]!, `api/${name}`);
   for (const match of text.matchAll(/\b(?:conflict|badRequest|invalid)\(\s*'([^']+)'/g)) if (cyrillic.test(match[1]!)) keys.set(match[1]!, `api/${name}`);
   for (const match of text.matchAll(/\b(?:action|actorName): '([^']+)'/g)) keys.set(match[1]!, `api/${name}`);
+  for (const match of text.matchAll(/\bname: '([^']+)' as const/g)) keys.set(match[1]!, `api/${name}`);
   const labels = /const actionLabels[^}]+}/.exec(text)?.[0] ?? '';
   for (const match of labels.matchAll(/: '([^']+)'/g)) keys.set(match[1]!, `api/${name}`);
 }

@@ -74,13 +74,17 @@ export function ManagerActions({ item, onUpdated, drafts }: { item: Complaint; o
   const allowed: readonly string[] = statusTransitions[item.status];
   const outcomes = (['implemented', 'rejected', 'closed'] as const).filter(value => allowed.includes(value));
   const [saved] = useState(() => drafts?.get(item.id));
-  // Обоснование возвращается только вместе со своим итогом: текст отказа не должен уйти как «Реализовано».
-  const decision = saved?.explanation.trim() && (outcomes.length === 0 || outcomes.includes(saved.outcome)) ? saved : undefined;
+  // Обоснование и дальнейшие действия возвращаются только вместе со своим итогом: текст отказа не должен уйти как «Реализовано».
+  const decision = saved && (saved.explanation.trim() || saved.actions.trim()) && (outcomes.length === 0 || outcomes.includes(saved.outcome)) ? saved : undefined;
   const [comment, setComment] = useState(saved?.comment ?? '');
   const [explanation, setExplanation] = useState(decision?.explanation ?? '');
-  const [actions, setActions] = useState(saved?.actions ?? '');
+  const [actions, setActions] = useState(decision?.actions ?? '');
   const [outcome, setOutcome] = useState<Outcome>(decision?.outcome ?? outcomes[0] ?? 'rejected');
-  useEffect(() => { drafts?.set(item.id, { comment, explanation, actions, outcome }); }, [drafts, item.id, comment, explanation, actions, outcome]);
+  // Черновик, чей итог сейчас недоступен, на экране не показан, но хранится, пока итог не станет доступен снова или не набран новый текст.
+  useEffect(() => {
+    const waiting = saved && !decision && !explanation.trim() && !actions.trim();
+    drafts?.set(item.id, waiting ? { ...saved, comment } : { comment, explanation, actions, outcome });
+  }, [drafts, item.id, saved, decision, comment, explanation, actions, outcome]);
   const mutation = useMutation(onUpdated);
   const path = { complaintId: item.id };
   const terminal = ['implemented', 'rejected', 'closed'].includes(item.status);
