@@ -161,7 +161,7 @@ export class ComplaintStore {
       }
     }
     // Writes queued while draining.
-    if (this.dirty.size > 0) return this.drain();
+    if (this.dirty.size > 0 || this.directoryDirty) return this.drain();
     if (this.writeError !== null) this.log?.info({ event: 'database_write_recovered' }, 'database writes work again');
     this.writeError = null;
   }

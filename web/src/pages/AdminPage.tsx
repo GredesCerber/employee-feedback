@@ -129,7 +129,7 @@ export default function AdminPage() {
 
       <section className="summary-table-panel" aria-labelledby="admin-audit-title">
         <h2 id="admin-audit-title">{t('Журнал действий')}</h2>
-        <p className="muted">{t('Кто и когда входил, выходил, создавал, назначал и отвечал. Хранится в базе.')}</p>
+        <p className="muted">{t('Кто и когда входил, выходил, создавал, назначал и отвечал.')}</p>
         <div className="admin-table-wrap"><table aria-label={t('Журнал действий')}>
           <thead><tr><th scope="col">{t('Время')}</th><th scope="col">{t('Кто')}</th><th scope="col">{t('Действие')}</th><th scope="col">{t('Объект')}</th></tr></thead>
           <tbody>{data.audit.map(entry => <tr key={entry.id}>

@@ -51,3 +51,20 @@ test('#122 writes made while another one is in flight are all stored, the newest
   assert.deepEqual(state.records.get(state.added.id), newer);
   assert.ok(state.records.has('second-write-test'));
 });
+
+test('#475 a directory change made while a complaint is being written is stored too', async () => {
+  let saved = null, release = () => {};
+  const database = {
+    load: async () => [], close: async () => {},
+    save: () => new Promise(resolve => { release = resolve; }),
+    saveDirectory: async snapshot => { saved = snapshot; },
+  };
+  const store = new ComplaintStore(undefined, database, { ...dataset(), complaints: [] });
+  store.save({ ...dataset().complaints[0], id: 'slow-write-test', number: 'A-999' });
+  const writing = store.flush();
+  await setImmediate();
+  store.updateUser('employee-1', { name: 'Новое имя' });
+  release();
+  await writing;
+  assert.equal(saved?.users.find(user => user.id === 'employee-1').name, 'Новое имя');
+});

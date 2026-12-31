@@ -624,7 +624,7 @@ export interface paths {
         };
         /**
          * Action journal
-         * @description Admin only. Latest entries first: sign-ins and sign-outs, failed sign-in attempts, complaints created, assignments, status changes, comments, decisions, user and routing changes. Stored in the database, survives restarts.
+         * @description Admin only. Latest entries first: sign-ins and sign-outs, failed sign-in attempts, complaints created, assignments, status changes, comments, decisions, user and routing changes. With a database it survives restarts; otherwise the last 500 entries are kept in memory until a restart.
          */
         get: operations["listAuditLog"];
         put?: never;
