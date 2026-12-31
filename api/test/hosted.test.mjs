@@ -113,7 +113,12 @@ async function loggedApp() {
   const persistence = fakePersistence();
   const refused = () => Object.assign(new Error('invalid input syntax for type json'), { code: '22P02', where: `JSON data, line 1: ${newComplaint.description}` });
   const app = await buildHostedApp({ logger: { level: 'info', stream } }, { database: { ...persistence,
-    save: async item => { state.attempts += 1; if (state.failing) throw refused(); return persistence.save(item); } } });
+    save: async item => {
+      state.attempts += 1;
+      if (state.outage) throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+      if (state.failing || item.id === state.refusedId) throw refused();
+      return persistence.save(item);
+    } } });
   app.store.retryDelayMs = 10_000;
   await app.store.flush();
   const submit = () => app.inject({ method: 'POST', url: '/complaints', payload: newComplaint, headers: { authorization: bearer('employee-1') } });
@@ -175,4 +180,29 @@ test('stopping during an outage ends after a second attempt', async () => {
   await app.close();
   assert.equal(state.attempts - before, 2);
   assert.equal(events('database_writes_lost').length, 1);
+});
+
+test('an outage is logged while a refused change is still pending, once per outage', async () => {
+  const { app, state, submit, events } = await loggedApp();
+  const codes = () => events('database_write_failed').map(line => line.code);
+  const retry = async times => { for (let n = 0; n < times; n++) await app.store.flush(); };
+  state.refusedId = (await submit()).json().id;
+  await app.store.flush();
+  app.store.save(app.store.get(state.refusedId));
+  await retry(3);
+  assert.deepEqual(codes(), ['22P02']);
+  state.outage = true;
+  await submit();
+  await retry(3);
+  assert.deepEqual(codes(), ['22P02', 'ECONNREFUSED']);
+  state.outage = false;
+  await retry(3);
+  assert.equal(app.store.pendingWrites, 1);
+  state.outage = true;
+  await retry(3);
+  // One line when the refused change is the only trouble again, one for the second outage; none per retry.
+  assert.deepEqual(codes(), ['22P02', 'ECONNREFUSED', '22P02', 'ECONNREFUSED']);
+  state.outage = state.refusedId = null;
+  await app.close();
+  assert.equal(events('database_write_recovered').length, 1);
 });

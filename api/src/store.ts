@@ -22,7 +22,10 @@ export class ComplaintStore {
   /** Last database write error, null after a fully successful drain. */
   writeError: unknown = null;
   retryDelayMs = 5_000;
-  /** Set by the app: the first failed database write and the recovery are logged there. */
+  /** Error codes of the current attempt and of the one before it: the same trouble is logged once, not with every retry. */
+  private errorCodes = new Set<unknown>();
+  private previousErrorCodes = new Set<unknown>();
+  /** Set by the app: a failed database write, a change of its error code and the recovery are logged there. */
   log?: Pick<FastifyBaseLogger, 'info' | 'error'>;
 
   /** `database` (DATABASE_URL) takes precedence over the single-file snapshot (PERSIST_FILE). */
@@ -122,16 +125,19 @@ export class ComplaintStore {
 
   /** Only the code and the message are logged: the other fields of a PostgreSQL error can quote the stored text. */
   private writeFailed(error: unknown): void {
-    const first = this.writeError === null;
     this.writeError = error;
     const { code, message } = error as { code?: unknown; message?: unknown };
-    if (first) this.log?.error({ event: 'database_write_failed', code, reason: message, pendingWrites: this.pendingWrites },
+    const known = this.errorCodes.has(code) || this.previousErrorCodes.has(code);
+    this.errorCodes.add(code);
+    if (!known) this.log?.error({ event: 'database_write_failed', code, reason: message, pendingWrites: this.pendingWrites },
       'a database write failed; the changes are kept in memory and retried');
     this.scheduleRetry();
   }
 
   private async drain(): Promise<void> {
     const database = this.database!;
+    this.previousErrorCodes = this.errorCodes;
+    this.errorCodes = new Set();
     let failed = false;
     while (this.directoryDirty && database.saveDirectory) {
       const pending = this.directoryDirty;
