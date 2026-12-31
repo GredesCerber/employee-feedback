@@ -105,6 +105,14 @@ test('#459 docker compose публикует сайт только на этом
   assert.match(readFileSync(new URL('../../docker-compose.yml', import.meta.url), 'utf8'), /- "127\.0\.0\.1:\$\{WEB_PORT:-8080\}:80"/);
 });
 
+test('#474 docker compose передаёт API все переменные из .env.example', () => {
+  const read = name => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
+  const names = [...read('.env.example').matchAll(/^([A-Z][A-Z0-9_]*)=/gm)].map(match => match[1]).filter(name => !name.startsWith('VITE_'));
+  assert.ok(names.includes('GEMINI_API_KEY'), names.join());
+  const compose = read('docker-compose.yml');
+  for (const name of names) assert.ok(compose.includes(`${name}: "\${${name}:-}"`), `${name} не попадает в контейнер API`);
+});
+
 test('#58 README: шаги запуска и первый администратор', () => {
   const readme = readFileSync(new URL('../../infra/README.md', import.meta.url), 'utf8');
   for (const needle of ['npm start', 'docker compose up', 'ADMIN_PASSWORD', 'admin-1']) assert.ok(readme.includes(needle), needle);
