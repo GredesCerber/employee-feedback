@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { readDraft } from '../src/features/submitDraft';
+import { readDraft, writeDraft } from '../src/features/submitDraft';
+import type { SubmitDraft } from '../src/features/submitDraft';
 import { TestApp } from './testApp';
 
 // #312 B1: блок «Предложить идею» на главной сотрудника — тип «Предложение», категория, одно поле, ссылка на полную форму.
@@ -73,5 +74,35 @@ describe('#312 B1 «Предложить идею» на главной сотр
     expect(description.value).toBe('Курс по 1С для новичков');
     expect((screen.getByLabelText('Тип обращения') as HTMLSelectElement).value).toBe('suggestion');
     expect(submitted).toHaveLength(0);
+  });
+
+  const started: SubmitDraft = { type: 'problem', categoryId: 'it', description: 'Не открывается база', solution: 'Перезапустить сервер', anonymous: true, location: { latitude: 43.24, longitude: 76.9 } };
+
+  it('«Полная форма» без набранной идеи открывает начатое обращение как есть', async () => {
+    writeDraft('employee-1', started);
+    const { user, block } = await openHome();
+    await user.click(block.getByRole('button', { name: /Полная форма/ }));
+    expect((await screen.findByLabelText('Описание') as HTMLTextAreaElement).value).toBe('Не открывается база');
+    expect(readDraft('employee-1')).toEqual(started);
+  });
+
+  it('«Полная форма» дописывает идею к начатому обращению, остальное не меняет', async () => {
+    writeDraft('employee-1', started);
+    const { user, block } = await openHome();
+    await user.selectOptions(block.getByLabelText('Категория идеи'), 'training');
+    await user.type(block.getByLabelText('Ваша идея'), 'Курс по 1С для новичков');
+    await user.click(block.getByRole('button', { name: /Полная форма/ }));
+    expect((await screen.findByLabelText('Описание') as HTMLTextAreaElement).value).toBe('Не открывается база\n\nКурс по 1С для новичков');
+    expect(readDraft('employee-1')).toEqual({ ...started, description: 'Не открывается база\n\nКурс по 1С для новичков' });
+  });
+
+  it('«Полная форма» ставит идею в начатое обращение без описания, как предложение', async () => {
+    writeDraft('employee-1', { ...started, description: '' });
+    const { user, block } = await openHome();
+    await user.selectOptions(block.getByLabelText('Категория идеи'), 'training');
+    await user.type(block.getByLabelText('Ваша идея'), 'Курс по 1С для новичков');
+    await user.click(block.getByRole('button', { name: /Полная форма/ }));
+    expect((await screen.findByLabelText('Описание') as HTMLTextAreaElement).value).toBe('Курс по 1С для новичков');
+    expect(readDraft('employee-1')).toEqual({ ...started, type: 'suggestion', categoryId: 'training', description: 'Курс по 1С для новичков' });
   });
 });
