@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { historyText, validateBody } from './http.js';
 import type { Complaint } from './model.js';
 
@@ -18,18 +18,48 @@ export function withoutRemovedFields<T>(stored: T): T {
   return item as T;
 }
 
-type RecoveryReason = 'json_parse' | 'schema_validation';
+/** `setAside`: positions of the unreadable records when the others are kept; undefined when nothing could be read. */
+type Recovery = { reason: 'json_parse' | 'schema_validation'; setAside?: number[] };
+
+/** Requests are numbered one by one, so a number from here on is damage: numbering after it would run out of exact integers. */
+const numberLimit = 1e9;
+
+function readable(stored: unknown): Complaint | undefined {
+  try {
+    const item = validateBody<Complaint>('Complaint', withoutRemovedFields(stored));
+    return Number(item.number.slice(2)) < numberLimit ? item : undefined;
+  } catch { return undefined; }
+}
+
+/** The highest number that the records use, unreadable ones included; ids count too, they are built from the number. */
+function highestNumber(data: unknown): number {
+  let highest = 0;
+  for (const stored of Array.isArray(data) ? data : []) {
+    const { number, id } = (stored ?? {}) as { number?: unknown; id?: unknown };
+    for (const [value, pattern] of [[number, /^A-(\d+)$/], [id, /^complaint-(\d+)$/]] as const) {
+      const used = typeof value === 'string' ? Number(pattern.exec(value)?.[1] ?? 0) : 0;
+      if (used > highest && used < numberLimit) highest = used;
+    }
+  }
+  return highest;
+}
 
 /** Optional single-writer JSON snapshot; no database or migration contract. */
 export class FilePersistence {
   readonly path: string;
-  private pendingRecovery?: RecoveryReason;
+  private pendingRecovery?: Recovery;
+  /** The copy of a file whose readable records are kept, until the first write after it succeeds. */
+  private unconfirmedCopy?: { path: string; recovery: Recovery };
+  /** New requests are numbered above this: set-aside ones keep their numbers and addresses. */
+  highestNumber = 0;
   constructor(path: string) {
     if (!path.trim()) throw new Error('PERSIST_FILE must not be blank');
     this.path = resolve(path);
   }
 
   load(): Complaint[] | undefined {
+    // Before the file itself: without it the copies are all that is left.
+    this.highestNumber = this.highestCopiedNumber();
     let text: string;
     try { text = fs.readFileSync(this.path, 'utf8'); }
     catch (error) {
@@ -38,34 +68,54 @@ export class FilePersistence {
     }
     let data: unknown;
     try { data = JSON.parse(text); }
-    catch { return this.recover('json_parse'); }
-    try {
-      if (!Array.isArray(data)) throw new Error('Expected an array');
-      const records = data.map(item => validateBody<Complaint>('Complaint', withoutRemovedFields(item)));
-      if (new Set(records.map(item => item.id)).size !== records.length
-        || new Set(records.map(item => item.number)).size !== records.length
-        || records.some(item => !Number.isSafeInteger(Number(item.number.slice(2))))) {
-        throw new Error('Invalid identifiers');
-      }
-      return records;
-    } catch { return this.recover('schema_validation'); }
+    catch { return this.recover({ reason: 'json_parse' }); }
+    this.highestNumber = Math.max(this.highestNumber, highestNumber(data));
+    if (!Array.isArray(data)) return this.recover({ reason: 'schema_validation' });
+    const records: Complaint[] = [], setAside: number[] = [];
+    const ids = new Set<string>(), numbers = new Set<string>();
+    for (const [index, stored] of data.entries()) {
+      const item = readable(stored);
+      if (!item || ids.has(item.id) || numbers.has(item.number)) { setAside.push(index); continue; }
+      ids.add(item.id); numbers.add(item.number); records.push(item);
+    }
+    if (setAside.length === 0) return records;
+    if (records.length === 0) return this.recover({ reason: 'schema_validation' });
+    this.recover({ reason: 'schema_validation', setAside });
+    return records;
   }
 
-  private recover(reason: RecoveryReason): undefined {
-    this.pendingRecovery = reason;
-    this.backupInvalidFile(reason);
+  /** After a restart the numbers of set-aside requests are only in the copies. */
+  private highestCopiedNumber(): number {
+    const folder = dirname(this.path);
+    let highest = 0, names: string[] = [];
+    try { names = fs.readdirSync(folder).filter(name => name.startsWith(`${basename(this.path)}.bak-`)); }
+    catch { /* A folder that cannot be listed must not stop the start. */ }
+    for (const name of names) {
+      try { highest = Math.max(highest, highestNumber(JSON.parse(fs.readFileSync(join(folder, name), 'utf8')))); }
+      catch { /* A copy that cannot be read has no numbers to keep. */ }
+    }
+    return highest;
+  }
+
+  private recover(recovery: Recovery): undefined {
+    this.pendingRecovery = recovery;
+    this.backupInvalidFile(recovery);
     return undefined;
   }
 
-  private backupInvalidFile(reason: RecoveryReason): boolean {
+  private backupInvalidFile(recovery: Recovery): boolean {
+    const { reason, setAside } = recovery;
     // UUID suffix also distinguishes starts in the same millisecond or after a clock reset.
     let backupPath: string;
     do { backupPath = `${this.path}.bak-${new Date().toISOString().replace(/:/g, '-')}-${randomUUID()}`; }
     while (fs.existsSync(backupPath));
     let created = false;
     try {
-      fs.renameSync(this.path, backupPath);
+      // With readable records the original stays in place until the next write replaces it.
+      if (setAside) fs.copyFileSync(this.path, backupPath, fs.constants.COPYFILE_EXCL);
+      else fs.renameSync(this.path, backupPath);
       this.pendingRecovery = undefined;
+      if (setAside) this.unconfirmedCopy = { path: backupPath, recovery };
       created = true;
     } catch (error) {
       console.error(JSON.stringify({ level: 'error', code: 'PERSIST_BACKUP_FAILED', path: this.path,
@@ -74,14 +124,21 @@ export class FilePersistence {
     }
     // Do not include malformed JSON or validation values: they may contain private text.
     process.emitWarning(JSON.stringify({ level: 'warn', path: this.path, backupPath, reason,
-      backupCreated: created, message: 'Invalid snapshot; starting without complaints.' }), { code: 'PERSIST_FILE_INVALID' });
+      backupCreated: created, ...(setAside ? { setAside } : {}),
+      message: setAside ? 'Invalid records set aside; starting with the others.' : 'Invalid snapshot; starting without complaints.',
+    }), { code: 'PERSIST_FILE_INVALID' });
     return created;
   }
 
-  /** Recovery may start empty in memory, but must never erase an unbacked original. */
+  /** Writes are refused until a copy of the original is made. */
+  get recoveryPending(): boolean { return this.pendingRecovery !== undefined; }
+
+  /** Recovery may start empty or with a part of the records, but must never erase an unbacked original. */
   saveInitial(records: Complaint[]): void {
     if (this.pendingRecovery) return;
-    this.save(records);
+    try { this.save(records); }
+    // The original is still in place: reading works, and the next write tries again.
+    catch (error) { if (!this.pendingRecovery) throw error; }
   }
 
   save(records: Complaint[]): void {
@@ -94,8 +151,25 @@ export class FilePersistence {
       // The temporary file is a sibling so rename stays on the same filesystem.
       fs.writeFileSync(temporary, JSON.stringify(records), { encoding: 'utf8', flag: 'wx', mode: 0o600 });
       fs.renameSync(temporary, this.path);
+      this.unconfirmedCopy = undefined;
+    } catch (error) {
+      this.dropUnconfirmedCopy(error);
+      throw error;
     } finally {
       if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
     }
+  }
+
+  /** The write after the copy failed, so the original is still there: without this every attempt would leave one more copy. */
+  private dropUnconfirmedCopy(error: unknown): void {
+    if (!this.unconfirmedCopy) return;
+    const { path: backupPath, recovery } = this.unconfirmedCopy;
+    this.unconfirmedCopy = undefined;
+    this.pendingRecovery = recovery;
+    let backupRemoved = true;
+    try { fs.unlinkSync(backupPath); } catch { backupRemoved = false; }
+    console.error(JSON.stringify({ level: 'error', code: 'PERSIST_WRITE_FAILED', path: this.path, backupPath, backupRemoved,
+      errorCode: (error as NodeJS.ErrnoException).code ?? 'UNKNOWN',
+      message: 'Original snapshot preserved; the next write makes a new backup first.' }));
   }
 }

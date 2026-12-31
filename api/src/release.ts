@@ -22,5 +22,12 @@ export function releaseUnavailable(store: ComplaintStore): void {
   const unavailable = unavailableAssignees(store);
   const released = store.list().filter(item => item.assignee && unavailable.has(item.assignee.id) && !terminalStatuses.includes(item.status));
   for (const item of released) releaseComplaint(item, new Date(Math.max(Date.now(), Date.parse(item.updatedAt))).toISOString());
-  if (released.length > 0) store.saveMany(released);
+  if (released.length === 0) return;
+  try { store.saveMany(released); }
+  catch (error) {
+    // Known since the start: the change of the user itself is saved, the requests follow at the next start.
+    if (!store.readOnly) throw error;
+    store.log?.error({ event: 'release_unavailable_failed', code: (error as NodeJS.ErrnoException).code },
+      'requests of unavailable people stay with them until the next start');
+  }
 }

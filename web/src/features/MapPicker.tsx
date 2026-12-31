@@ -4,6 +4,10 @@ import { useI18n } from '../i18n';
 import 'leaflet/dist/leaflet.css';
 import './map.css';
 
+/** Без точки карта открывается на всём Казахстане; выбранную точку показываем не дальше масштаба города. */
+const countryView = { center: [48.2, 67.3] as [number, number], zoom: 4 };
+const cityZoom = 11;
+
 export type LocationPoint = { latitude: number; longitude: number };
 export type MapPickerProps = { value?: LocationPoint; onChange?: (value: LocationPoint | undefined) => void; onValidityChange?: (valid: boolean) => void; readOnly?: boolean };
 const words = {
@@ -53,7 +57,7 @@ export function MapPicker({ value, onChange, onValidityChange, readOnly = false 
     void import('leaflet').then(L => {
       if (disposed || !container.current) return;
       const initial = point.current;
-      activeMap = L.map(container.current, { zoomControl: false }).setView(initial ? [initial.latitude, initial.longitude] : [54.99, 73.37], initial ? 15 : 11);
+      activeMap = L.map(container.current, { zoomControl: false }).setView(initial ? [initial.latitude, initial.longitude] : countryView.center, initial ? 15 : countryView.zoom);
       L.control.zoom({ zoomInTitle: currentZoomTitles.current[0], zoomOutTitle: currentZoomTitles.current[1] }).addTo(activeMap);
       map.current = activeMap;
       const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' });
@@ -80,13 +84,15 @@ export function MapPicker({ value, onChange, onValidityChange, readOnly = false 
     if (!currentMap) return;
     if (!value) { marker.current?.remove(); marker.current = null; return; }
     const coords: [number, number] = [value.latitude, value.longitude];
-    if (marker.current) { marker.current.setLatLng(coords); currentMap.panTo(coords); return; }
+    // A correction keeps the zoom the person chose; only the first point brings the map closer.
+    if (marker.current) { marker.current.setLatLng(coords); currentMap.setView(coords, currentMap.getZoom()); return; }
+    const zoom = Math.max(currentMap.getZoom(), cityZoom);
     void import('leaflet').then(L => {
       if (map.current !== currentMap || !point.current) return;
       const icon = L.divIcon({ className: 'map-picker-marker', html: '', iconSize: [20, 20], iconAnchor: [10, 10] });
       marker.current = L.marker([point.current.latitude, point.current.longitude], { draggable: !readOnly, icon }).addTo(currentMap);
       marker.current.on('dragend', () => { const position = marker.current?.getLatLng(); if (position) selectPointRef.current({ latitude: position.wrap().lat, longitude: position.wrap().lng }); });
-      currentMap.panTo([point.current.latitude, point.current.longitude]);
+      currentMap.setView([point.current.latitude, point.current.longitude], zoom);
     });
   }, [value?.latitude, value?.longitude, readOnly]);
   function updateDraft(nextLat: string, nextLng: string) {
