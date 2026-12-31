@@ -68,3 +68,24 @@ test('#475 a directory change made while a complaint is being written is stored 
   await writing;
   assert.equal(saved?.users.find(user => user.id === 'employee-1').name, 'Новое имя');
 });
+
+for (const [name, code] of [['refused by the database', '22P02'], ['failed for another reason', undefined]]) {
+  test(`#122 later changes are stored after one ${name}`, async () => {
+    const stored = new Set();
+    const failure = () => Object.assign(new Error('write failed'), code ? { code } : {});
+    const store = new ComplaintStore(undefined, {
+      load: async () => [], close: async () => {},
+      save: async item => { if (item.id === 'refused') throw failure(); stored.add(item.id); },
+      saveDirectory: async () => { throw failure(); },
+    }, { ...dataset(), complaints: [] });
+    store.updateUser('employee-1', { name: 'Новое имя' });
+    for (const id of ['first', 'refused', 'second', 'third']) store.save({ ...dataset().complaints[0], id });
+    await store.flush();
+    // A refused change is skipped at once. Any other failure ends the attempt, and the next one starts with the other changes.
+    if (code) assert.deepEqual([...stored], ['first', 'second', 'third']);
+    await store.flush();
+    assert.deepEqual([...stored].sort(), ['first', 'second', 'third']);
+    assert.ok(store.writeError);
+    assert.equal(store.pendingWrites, 2);
+  });
+}

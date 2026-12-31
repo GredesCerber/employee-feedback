@@ -132,6 +132,7 @@ export class ComplaintStore {
 
   private async drain(): Promise<void> {
     const database = this.database!;
+    let failed = false;
     while (this.directoryDirty && database.saveDirectory) {
       const pending = this.directoryDirty;
       try {
@@ -139,11 +140,12 @@ export class ComplaintStore {
         if (this.directoryDirty === pending) this.directoryDirty = null;
       } catch (error) {
         this.writeFailed(error);
-        return;
+        failed = true;
+        break;
       }
     }
     // A group queued by saveMany shares a transaction; unrelated complaints are written one by one,
-    // so a row the database refuses does not hold back the writes queued before it.
+    // so a row the database refuses does not hold back the others.
     const pending = [...this.dirty];
     const batches = new Map<Set<string> | string, [string, Complaint][]>();
     for (const entry of pending) {
@@ -157,9 +159,14 @@ export class ComplaintStore {
         for (const [id, item] of batch) if (this.dirty.get(id) === item) { this.dirty.delete(id); this.dirtyGroups.delete(id); }
       } catch (error) {
         this.writeFailed(error);
-        return;
+        failed = true;
+        // Last in line for the next attempt: it starts with the other changes.
+        for (const [id] of batch) { const latest = this.dirty.get(id)!; this.dirty.delete(id); this.dirty.set(id, latest); }
+        // Anything but a refused change means that the database is unavailable: the rest waits for the retry.
+        if (!isRefusedChange(error)) return;
       }
     }
+    if (failed) return;
     // Writes queued while draining.
     if (this.dirty.size > 0 || this.directoryDirty) return this.drain();
     if (this.writeError !== null) this.log?.info({ event: 'database_write_recovered' }, 'database writes work again');
@@ -275,6 +282,11 @@ export class ComplaintStore {
     const record = this.records.get(id);
     return record ? structuredClone(record) : undefined;
   }
+}
+
+/** PostgreSQL refused this very change: SQLSTATE classes 22 (data), 23 (constraint) and 54 (size limits). */
+function isRefusedChange(error: unknown): boolean {
+  return /^(?:22|23|54)[0-9A-Z]{3}$/.test(String((error as { code?: unknown }).code));
 }
 
 function isDirectory(value: unknown): value is DirectorySnapshot {

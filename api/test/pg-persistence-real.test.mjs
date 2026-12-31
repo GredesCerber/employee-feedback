@@ -46,6 +46,9 @@ test('real PostgreSQL: save, load, saveMany and rollback', { skip }, async t => 
   await db.save({ ...first, status: 'closed' });
   assert.deepEqual(await db.load(), [{ ...first, status: 'closed' }]);
 
+  await db.save({ ...first, description: 'до\0после 🙂 \ud800' });
+  assert.equal((await db.load())[0].description, 'до\ufffdпосле 🙂 \ufffd');
+
   const group = [complaint('complaint-1', { status: 'in_review' }), complaint('complaint-2')];
   await db.saveMany(group);
   assert.deepEqual(byId(await db.load()), group);

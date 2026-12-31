@@ -107,3 +107,15 @@ test('an idle connection closed by the server is logged instead of ending the pr
   await db.save(complaint('complaint-1'));
   assert.equal((await db.load()).length, 1);
 });
+
+test('characters that jsonb does not have are stored as U+FFFD, the rest stays as it is', async t => {
+  installFakePool(t);
+  const db = await createPgPersistence('postgres://u:p@db.example.com/app');
+  const text = 'до\0после 🙂 \ud800 конец \udc00';
+  const expected = 'до\ufffdпосле 🙂 \ufffd конец \ufffd';
+  await db.save(complaint('complaint-1', { description: text }));
+  await db.saveMany([complaint('complaint-2', { history: [{ text }] }), complaint('complaint-3')]);
+  const rows = await db.load();
+  assert.equal(rows[0].description, expected);
+  assert.equal(rows[1].history[0].text, expected);
+});
