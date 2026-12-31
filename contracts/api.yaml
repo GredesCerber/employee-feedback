@@ -1031,7 +1031,7 @@
       "get": {
         "operationId": "listNotifications",
         "summary": "Read the in-app notification feed",
-        "description": "Employee authors receive clarification requests and decisions for their own complaints only. Managers receive unassigned-queue events, author clarification responses for complaints assigned to them, and due-soon events for their assigned or unassigned nonterminal complaints when 0 < dueAt-now < 24 hours. Other assigned complaints do not enter a manager feed. For due-soon events use createdAt=dueAt minus 24 hours and a stable id tied to complaint/deadline, so polling does not create duplicates. History events keep their original timestamp and stable id. since is an exclusive date-time lower bound; unreadCount counts returned events. No server read state or POST endpoint, no external delivery. Apply anonymity before serializing text, IDs and links. Admin is not a feed recipient and receives 403.",
+        "description": "Employee authors receive clarification requests and decisions for their own complaints only. Managers receive unassigned-queue events (createdAt is the submission, or the return to the queue when the assignee became unavailable), author clarification responses for complaints assigned to them, and due-soon events for their assigned or unassigned nonterminal complaints when 0 < dueAt-now < 24 hours. Other assigned complaints do not enter a manager feed. For due-soon events use createdAt=dueAt minus 24 hours and a stable id tied to complaint/deadline, so polling does not create duplicates. History events keep their original timestamp and stable id. since is an exclusive date-time lower bound; unreadCount counts returned events. No server read state or POST endpoint, no external delivery. Apply anonymity before serializing text, IDs and links. Admin is not a feed recipient and receives 403.",
         "tags": [
           "Complaints"
         ],
@@ -2231,7 +2231,7 @@
       "patch": {
         "operationId": "updateAdminUser",
         "summary": "Change a user's role, department, name or activity",
-        "description": "Admin only. Partial update. An administrator cannot demote or deactivate themselves, and the last active administrator cannot be removed (409). A user who stops being an active manager is released from the categories they were responsible for (they fall back to the manager queue). 404 for an unknown user, 422 for invalid fields.",
+        "description": "Admin only. Partial update. An administrator cannot demote or deactivate themselves, and the last active administrator cannot be removed (409). A user who stops being an active manager is released from the categories they were responsible for (they fall back to the manager queue), and their open complaints return to the fallback queue: assignee=null, unassigned/no_rule, history event assigned with actor=null. 404 for an unknown user, 422 for invalid fields.",
         "tags": [
           "Administration"
         ],

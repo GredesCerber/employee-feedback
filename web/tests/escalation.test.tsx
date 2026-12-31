@@ -18,6 +18,11 @@ describe('escalation level from the API', () => {
   it('counts levels 2 and 3', () => {
     expect(escalatedCount([{}, { escalationLevel: 0 }, { escalationLevel: 1 }, { escalationLevel: 2 }, { escalationLevel: 3 }])).toBe(2);
   });
+  it('translates the history event of a request returned to the fallback queue', () => {
+    const text = 'Ответственный больше недоступен. Обращение в запасной очереди руководителя.';
+    for (const locale of ['en', 'kk'] as const) expect(systemText(locale, text)).toBe(catalog[locale][text]);
+    expect(systemText('en', text)).toContain('fallback queue');
+  });
   it('translates the server texts in the history and in notifications', () => {
     const reasons = ['Срок рассмотрения истёк: напоминание ответственному.', 'Просрочка от 48 часов: эскалация руководителю направления.',
       'Просрочка от 120 часов: эскалация администратору.', 'Долго не было действий: эскалация руководителю направления.'];

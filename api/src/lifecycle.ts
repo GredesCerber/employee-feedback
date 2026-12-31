@@ -16,7 +16,7 @@ function assertTransition(item: Complaint, target: Status) {
 function timestamp(item: Complaint): string {
   return new Date(Math.max(Date.now(), Date.parse(item.updatedAt))).toISOString();
 }
-export function appendHistory(item: Complaint, actor: User, createdAt: string, kind: HistoryEvent['kind'],
+export function appendHistory(item: Complaint, actor: User | null, createdAt: string, kind: HistoryEvent['kind'],
   text: string, fromStatus: Status | null = null, toStatus: Status | null = null) {
   item.history.push({ id: `${item.id}-event-${String(item.history.length + 1).padStart(6, '0')}`,
     kind, actor, createdAt, fromStatus, toStatus, text });
@@ -158,4 +158,18 @@ function propagateDecision(app: FastifyInstance, source: Complaint, user: User, 
     changed.push(other);
   }
   return changed;
+}
+
+/** Open complaints of a person who can no longer be responsible go back to the fallback queue, like their categories do. */
+export function releaseComplaints(app: FastifyInstance, userId: string): void {
+  const released = app.store.list().filter(item => item.assignee?.id === userId && !terminalStatuses.includes(item.status));
+  for (const item of released) {
+    const now = timestamp(item);
+    item.assignee = null;
+    item.routing = { queue: 'unassigned', reason: 'no_rule' };
+    item.updatedAt = now;
+    if (item.status !== 'awaiting_clarification') item.nextAction = 'Ожидается назначение ответственного руководителем.';
+    appendHistory(item, null, now, 'assigned', 'Ответственный больше недоступен. Обращение в запасной очереди руководителя.');
+  }
+  if (released.length > 0) app.store.saveMany(released);
 }
