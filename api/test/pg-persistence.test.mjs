@@ -8,7 +8,7 @@ import pg from 'pg';
 import { createPgPersistence } from '../dist/pg-persistence.js';
 
 function installFakePool(t, { failInsertId } = {}) {
-  const state = { configs: [], statements: [], rows: new Map(), ended: false, released: 0 };
+  const state = { configs: [], statements: [], rows: new Map(), ended: false, released: 0, listeners: {} };
   class FakeClient {
     constructor() { this.tx = null; }
     async query(sql, params = []) {
@@ -37,6 +37,7 @@ function installFakePool(t, { failInsertId } = {}) {
     constructor(config) { super(); state.configs.push(config); }
     async connect() { return new FakeClient(); }
     async end() { state.ended = true; }
+    on(event, listener) { state.listeners[event] = listener; return this; }
   }
   t.mock.property(pg, 'Pool', FakePool);
   return state;
@@ -94,4 +95,15 @@ test('saveMany writes a group in one transaction and rolls it back on a failure'
   assert.equal(state.released, 1);
   await db.saveMany([complaint('group-1', { status: 'resolved' }), complaint('group-3')]);
   assert.deepEqual((await db.load()).map(row => [row.id, row.status]), [['group-1', 'resolved'], ['group-3', 'new']]);
+});
+
+test('an idle connection closed by the server is logged instead of ending the process', async t => {
+  const state = installFakePool(t);
+  const errors = t.mock.method(console, 'error', () => {});
+  const db = await createPgPersistence('postgres://u:p@db.example.com/app');
+  state.listeners.error(Object.assign(new Error('terminating connection due to administrator command'), { code: '57P01' }));
+  const line = JSON.parse(errors.mock.calls[0].arguments[0]);
+  assert.deepEqual([line.level, line.code, line.errorCode], ['error', 'DATABASE_CONNECTION_CLOSED', '57P01']);
+  await db.save(complaint('complaint-1'));
+  assert.equal((await db.load()).length, 1);
 });

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
 import { createPgPersistence } from '../dist/pg-persistence.js';
 
@@ -32,6 +33,7 @@ test('real PostgreSQL: save, load, saveMany and rollback', { skip }, async t => 
 
   const scoped = new URL(url);
   scoped.searchParams.set('options', `-c search_path=${schema}`);
+  scoped.searchParams.set('application_name', schema);
   db = await createPgPersistence(scoped.href);
   // Stop before any write if the server or a pooler ignored the search_path.
   const tables = await admin.query('SELECT table_name FROM information_schema.tables WHERE table_schema = $1', [schema]);
@@ -50,5 +52,13 @@ test('real PostgreSQL: save, load, saveMany and rollback', { skip }, async t => 
 
   // A row without an id fails the second insert: the first change of the group is rolled back too.
   await assert.rejects(db.saveMany([complaint('complaint-1', { status: 'rejected' }), { ...complaint('complaint-3'), id: null }]), /null value/);
+  assert.deepEqual(byId(await db.load()), group);
+
+  // The server closes the idle connections: the process goes on and the next query opens a new one.
+  const errors = t.mock.method(console, 'error', () => {});
+  const closed = await admin.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = $1', [schema]);
+  assert.ok(closed.rows.length > 0, 'the pool keeps an idle connection');
+  for (let n = 0; n < 100 && errors.mock.callCount() < closed.rows.length; n++) await setTimeout(50);
+  assert.equal(errors.mock.callCount(), closed.rows.length);
   assert.deepEqual(byId(await db.load()), group);
 });

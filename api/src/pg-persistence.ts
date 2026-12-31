@@ -36,6 +36,10 @@ export async function createPgPersistence(connectionString: string): Promise<Dat
     ssl: /sslmode=disable|localhost|127\.0\.0\.1/.test(connectionString) ? false : { rejectUnauthorized: false },
     connectionTimeoutMillis: 15_000,
   });
+  // The server may close a connection nobody is using (restart, failover, a hosted database going to sleep).
+  // The pool drops it and opens a new one for the next query; without a listener the event would end the process.
+  pool.on('error', error => console.error(JSON.stringify({ level: 'error', code: 'DATABASE_CONNECTION_CLOSED',
+    errorCode: (error as { code?: string }).code ?? 'UNKNOWN', reason: error.message })));
   await pool.query(`CREATE TABLE IF NOT EXISTS complaints (
     id text PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`);
   await pool.query(`CREATE TABLE IF NOT EXISTS app_state (
