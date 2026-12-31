@@ -28,15 +28,16 @@ export function MergeIntoProblem({ item, categoryName, onUpdated, found, onConfl
   const [plan, setPlan] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [searchFailure, setSearchFailure] = useState<{ message: string; retryAfter?: number } | null>(null);
   const cooldown = useCooldown();
   useEffect(() => {
-    if (!expanded || candidates !== null) return;
+    if (!expanded || candidates !== null || searchFailure) return;
     let active = true;
     api.POST('/complaints/similar', { body: { text: item.description.slice(0, SIMILAR_QUERY_MAX) } })
-      .then(result => { if (active) setCandidates((result.data?.items ?? []).filter(other => other.id !== item.id && open(other.status))); })
-      .catch(() => { if (active) setCandidates([]); });
+      .then(result => { if (active) setCandidates(requireData(result.data).items.filter(other => other.id !== item.id && open(other.status))); })
+      .catch(failure => { if (active) setSearchFailure({ message: errorMessage(failure), retryAfter: retryAfterOf(failure) }); });
     return () => { active = false; };
-  }, [api, expanded, candidates, item.id, item.description]);
+  }, [api, expanded, candidates, searchFailure, item.id, item.description]);
   if (item.problem || !open(item.status)) return null;
 
   async function submit(event: FormEvent) {
@@ -57,7 +58,8 @@ export function MergeIntoProblem({ item, categoryName, onUpdated, found, onConfl
   }
   return <details className="action-panel" open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>{t("Объединить с похожими в общую проблему")}</summary>
-    {expanded && candidates === null && <Loading label={t("Ищем похожие обращения…")} />}
+    {candidates === null && searchFailure && <LoadError message={searchFailure.message} retry={() => setSearchFailure(null)} retryAfter={searchFailure.retryAfter} />}
+    {expanded && candidates === null && !searchFailure && <Loading label={t("Ищем похожие обращения…")} />}
     {candidates !== null && (candidates.length === 0 ? <p className="muted">{t("Похожих открытых обращений не нашлось.")}</p>
       : <form className="problem-form" onSubmit={submit} noValidate>
         <p className="muted">{t("Найдены по совпадению слов; решение об объединении принимаете вы.")}</p>

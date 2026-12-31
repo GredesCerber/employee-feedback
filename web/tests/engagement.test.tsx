@@ -9,6 +9,7 @@ import { ImprovementsList } from '../src/features/improvements';
 import { ImpactPanel } from '../src/features/ImpactPanel';
 import { MergeIntoProblem } from '../src/features/sharedProblems';
 import type { Complaint } from '../src/features/complaint';
+import { ApiError } from '../src/api/client';
 
 const session = vi.hoisted(() => ({ api: { GET: vi.fn(), POST: vi.fn() }, role: 'employee' }));
 vi.mock('../src/app/session', () => ({ useSession: () => session }));
@@ -103,6 +104,28 @@ describe('общая проблема у руководителя', () => {
     await user.click(screen.getByRole('button', { name: 'Объединить' }));
     await waitFor(() => expect(onUpdated).toHaveBeenCalled());
     expect(session.api.POST).toHaveBeenCalledWith('/problems', { body: { title: 'Документооборот', complaintIds: [example.id, 'complaint-9'] } });
+  });
+  it('показывает сбой поиска похожих и ищет снова по кнопке «Повторить»', async () => {
+    session.role = 'manager';
+    const user = userEvent.setup();
+    session.api.POST.mockRejectedValueOnce(new Error('offline'));
+    session.api.POST.mockResolvedValueOnce({ data: { items: [] } });
+    render(<MergeIntoProblem item={{ ...example, status: 'in_review' }} categoryName="Документооборот" onUpdated={vi.fn()} />);
+    await user.click(screen.getByText('Объединить с похожими в общую проблему'));
+    expect((await screen.findByRole('alert')).textContent).toContain('Не удалось получить ответ сервера');
+    expect(screen.queryByText('Похожих открытых обращений не нашлось.')).toBeNull();
+    expect(session.api.POST).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Повторить' }));
+    expect(await screen.findByText('Похожих открытых обращений не нашлось.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+  it('после частых запросов просит подождать перед новым поиском похожих', async () => {
+    session.role = 'manager';
+    session.api.POST.mockRejectedValue(new ApiError(429, 'RATE_LIMITED', 'x', undefined, 7));
+    render(<MergeIntoProblem item={{ ...example, status: 'in_review' }} categoryName="Документооборот" onUpdated={vi.fn()} />);
+    await userEvent.setup().click(screen.getByText('Объединить с похожими в общую проблему'));
+    expect((await screen.findByRole('alert')).textContent).toContain('7');
+    expect((screen.getByRole('button', { name: 'Повторить' }) as HTMLButtonElement).disabled).toBe(true);
   });
   it('не предлагает объединение для завершённого обращения', () => {
     session.role = 'manager';
