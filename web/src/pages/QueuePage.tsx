@@ -178,6 +178,9 @@ export default function QueuePage() {
   }, [api, query, ready]);
   const shown = polled && polled.query === query ? polled.page : page;
   const stale = (result.data !== undefined && page === undefined) || (pendingKey !== null && pendingKey !== urlKey);
+  // Список мог стать короче (обращение назначили или закрыли): с опустевшей страницы переходим на последнюю существующую.
+  const lastOffset = shown && !stale && shown.items.length === 0 && shown.total > 0 ? Math.floor((shown.total - 1) / 20) * 20 : offset;
+  useEffect(() => { if (lastOffset < offset) setOffset(lastOffset); }, [lastOffset, offset, setOffset]);
   // M в «Найдено: N из M» — всего обращений в очереди без фильтров (один лёгкий запрос).
   const loadTotal = useCallback(async () => requireData((await api.GET('/complaints', { params: { query: { limit: 1, offset: 0 } } })).data).total, [api]);
   const overall = useResource(loadTotal);

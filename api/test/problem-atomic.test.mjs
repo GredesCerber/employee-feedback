@@ -12,7 +12,8 @@ const call = (app, method, url, payload) => app.inject({ method, url, headers: {
 
 async function setup(t) {
   const dir = fs.mkdtempSync(join(tmpdir(), 'ef-group-'));
-  process.env.PERSIST_FILE = join(dir, 'snapshot.json');
+  const path = join(dir, 'snapshot.json');
+  process.env.PERSIST_FILE = path;
   const app = buildApp();
   delete process.env.PERSIST_FILE;
   t.after(async () => { await app.close(); fs.rmSync(dir, { recursive: true, force: true }); });
@@ -24,7 +25,7 @@ async function setup(t) {
   }
   assert.equal((await call(app, 'POST', '/problems', { title: 'Версии инструкций', complaintIds: ids })).statusCode, 201);
   const statuses = () => ids.map(id => app.store.get(id).status);
-  return { app, ids, statuses };
+  return { app, ids, statuses, path };
 }
 
 /** Fails every write that would change the last member, as a disk filling up in the middle of the group would. */
@@ -107,4 +108,27 @@ test('a failed write while creating a common problem links nothing and can be re
   assert.equal(app.store.get(ids[0]).problem, undefined);
   failure.mock.restore();
   assert.equal((await call(app, 'POST', '/problems', body)).statusCode, 201);
+});
+
+test('the longest allowed decision of a group stays readable after a restart', async t => {
+  const { app, ids, path } = await setup(t);
+  assert.equal((await call(app, 'PATCH', `/complaints/${ids[0]}/status`, { status: 'in_review' })).statusCode, 200);
+  // A pair of code units per character: the limit counts characters, and none of them is split.
+  const explanation = '🙂'.repeat(5000);
+  assert.equal((await call(app, 'POST', `/complaints/${ids[0]}/decision`, { outcome: 'closed', explanation })).statusCode, 201);
+  const linked = app.store.get(ids[1]);
+  assert.equal(linked.decision.explanation, explanation);
+  assert.equal([...linked.history.at(-1).text].length, 5000);
+  assert.match(linked.history.at(-1).text, /^(?:🙂)+ \(Решено в рамках общей проблемы «Версии инструкций»\.\)$/u);
+  assert.deepEqual(new FilePersistence(path).load(), app.store.list());
+});
+
+test('a stored history text over the limit is cut instead of refusing the whole file', async t => {
+  const { app, ids, path } = await setup(t);
+  const records = app.store.list();
+  records.find(item => item.id === ids[0]).history.at(-1).text = 'я'.repeat(5050);
+  fs.writeFileSync(path, JSON.stringify(records));
+  const loaded = new FilePersistence(path).load();
+  assert.equal(loaded?.length, records.length);
+  assert.equal(loaded.find(item => item.id === ids[0]).history.at(-1).text, 'я'.repeat(5000));
 });

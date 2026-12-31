@@ -55,24 +55,25 @@ test('#459 the former simulator header has no effect', async t => {
   assert.ok(!('simulated' in app.store.get(created.json().id)));
 });
 
-for (const url of ['/complaints/suggest-category?text=printer', '/summary/digest']) {
-  test(`#459 ${url.split('?')[0]} is rate limited like a write`, async t => {
+for (const [route, url, payload] of [['POST', '/complaints/suggest-category', { text: 'printer' }], ['GET', '/summary/digest']]) {
+  test(`#459 ${url} is rate limited like a write`, async t => {
     env(t, { NODE_ENV: 'development', RATE_LIMIT_MAX: '2', RATE_LIMIT_WINDOW_S: '60' });
     const app = buildApp();
     t.after(() => app.close());
-    const call = (method = 'GET', user = 'manager-1') => app.inject({ method, url, headers: as(user) });
+    const call = (method = route, user = 'manager-1') => app.inject({ method, url, payload, headers: as(user) });
     assert.equal((await call()).statusCode, 200);
-    assert.equal((await call('HEAD')).statusCode, 200);
+    // HEAD runs the handler of GET and shares its window.
+    assert.equal((await call(route === 'GET' ? 'HEAD' : route)).statusCode, 200);
     const blocked = await call();
     assert.equal(blocked.statusCode, 429);
     assert.equal(blocked.json().code, 'RATE_LIMITED');
     assert.ok(Number(blocked.headers['retry-after']) > 0);
     // Each known user has a window of their own, so one caller cannot use up everyone's.
-    assert.equal((await call('GET', 'admin-1')).statusCode, 200);
+    assert.equal((await call(route, 'admin-1')).statusCode, 200);
     // Unknown identities share the window of the client address.
-    assert.equal((await call('GET', 'nobody-1')).statusCode, 401);
-    assert.equal((await call('GET', 'nobody-2')).statusCode, 401);
-    assert.equal((await call('GET', 'nobody-3')).statusCode, 429);
+    assert.equal((await call(route, 'nobody-1')).statusCode, 401);
+    assert.equal((await call(route, 'nobody-2')).statusCode, 401);
+    assert.equal((await call(route, 'nobody-3')).statusCode, 429);
     assert.equal((await app.inject({ url: '/complaints', headers: as('manager-1') })).statusCode, 200);
   });
 }

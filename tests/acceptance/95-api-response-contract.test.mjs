@@ -45,8 +45,8 @@ function validateResponse(operation, response) {
 const futureFixtures = {
   undoLastAction: { method: 'post', path: '/complaints/{complaintId}/undo', role: 'manager', params: { complaintId: 'fixture-complaint' } },
   listNotifications: { method: 'get', path: '/notifications', role: 'employee', query: { since: '2026-01-01T00:00:00Z' } },
-  findSimilarComplaints: { method: 'get', path: '/complaints/similar', role: 'manager', query: { text: 'Не хватает параметров в заявке на оборудование.' } },
-  suggestCategory: { method: 'get', path: '/complaints/suggest-category', role: 'employee', query: { text: 'Нужна понятная инструкция для обработки документов.' } },
+  findSimilarComplaints: { method: 'post', path: '/complaints/similar', role: 'manager', body: { text: 'Не хватает параметров в заявке на оборудование.' } },
+  suggestCategory: { method: 'post', path: '/complaints/suggest-category', role: 'employee', body: { text: 'Нужна понятная инструкция для обработки документов.' } },
   exportComplaints: { method: 'get', path: '/complaints/export', role: 'manager', query: { status: 'new' } },
   getSummaryDigest: { method: 'get', path: '/summary/digest', role: 'manager' },
   getAnalyticsTrends: { method: 'get', path: '/analytics/trends', role: 'manager' },
@@ -57,7 +57,7 @@ function runFutureFixture(app, operationId, params = {}) {
   const values = { ...fixture.params, ...params };
   const path = fixture.path.replace(/\{([^}]+)\}/g, (_, name) => encodeURIComponent(values[name]));
   const query = new URLSearchParams(fixture.query).toString();
-  return request(app, fixture.method.toUpperCase(), `${path}${query ? `?${query}` : ''}`, undefined, roleUsers[fixture.role]);
+  return request(app, fixture.method.toUpperCase(), `${path}${query ? `?${query}` : ''}`, fixture.body, roleUsers[fixture.role]);
 }
 async function prepareUndo(app) {
   const created = await request(app, 'POST', '/complaints', payload, 'employee-1');
@@ -133,7 +133,9 @@ test('#95 future success fixtures already satisfy the published request schemas 
     assert.ok(operation, `${operationId} must be in the contract`);
     assert.equal(fixture.method, operation.method); assert.equal(fixture.path, operation.path);
     assert.ok(operation['x-roles'].includes(fixture.role), `${operationId}: role is allowed`);
-    assert.equal(operation.requestBody, undefined, `${operationId}: fixture sends no request body, as contracted`);
+    const bodySchema = operation.requestBody?.content['application/json'].schema;
+    assert.equal(fixture.body === undefined, bodySchema === undefined, `${operationId}: fixture sends a request body only as contracted`);
+    if (bodySchema) assert.ok(ajv.compile({ $ref: `contract${bodySchema.$ref}` })(fixture.body), `${operationId}: request body`);
     const parameters = [...(contract.paths[operation.path].parameters ?? []), ...(operation.parameters ?? [])];
     for (const parameter of parameters) {
       const value = (parameter.in === 'path' ? fixture.params : fixture.query)?.[parameter.name];

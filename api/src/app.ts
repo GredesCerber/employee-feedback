@@ -10,6 +10,7 @@ import type { DatabasePersistence } from './pg-persistence.js';
 import { configureErrors } from './http.js';
 import { registerComplaints } from './complaints.js';
 import { registerLifecycle } from './lifecycle.js';
+import { releaseUnavailable } from './release.js';
 import { registerUndo } from './undo.js';
 import { registerDiscovery } from './discovery.js';
 import { registerNotifications } from './notifications.js';
@@ -71,7 +72,10 @@ function createApp(options: FastifyServerOptions, store: ComplaintStore, spa = f
     },
     ...options,
   });
+  store.log = app.log;
   store.saveInitial();
+  // Requests stored by an older version, or left by a failed write, may still belong to somebody who is unavailable.
+  releaseUnavailable(store);
   app.decorate('store', store);
   // Without ANTHROPIC_API_KEY the provider never touches the network (keyword rules only).
   const ai = createAiProvider({ ...aiConfigFromEnv(), ...aiChainConfigFromEnv(),
@@ -94,7 +98,9 @@ function createApp(options: FastifyServerOptions, store: ComplaintStore, spa = f
   registerRateLimit(app);
   configureErrors(app);
   app.get('/health', async () => ({ status: 'ok', version }));
-  app.get('/health/ready', async () => ({ status: 'ready' as const, complaints: app.store.list().length }));
+  app.get('/health/ready', async () => ({ status: 'ready' as const, complaints: app.store.list().length,
+    // Only with a database: file writes are finished before the answer.
+    ...(app.store.pendingWrites === undefined ? {} : { pendingWrites: app.store.pendingWrites }) }));
   registerComplaints(app);
   registerDiscovery(app);
   registerLifecycle(app);
@@ -122,6 +128,11 @@ export async function buildHostedApp(options: FastifyServerOptions = {}, extra: 
   const app = createApp(options, store, hosting, extra.translator);
   app.addHook('onClose', async () => {
     await store.flush();
+    // The first call may have joined a write that was already running and failed: one more attempt, never a loop.
+    if (store.pendingWrites) await store.flush();
+    if (store.pendingWrites) {
+      app.log.error({ event: 'database_writes_lost', pendingWrites: store.pendingWrites }, 'stopping with changes the database did not store');
+    }
     await extra.database?.close();
   });
   if (hosting && extra.webRoot) {

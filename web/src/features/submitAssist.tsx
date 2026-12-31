@@ -47,7 +47,7 @@ export function useSubmitAssist(options: { api: ApiClient; description: string; 
     let active = true;
     const timer = setTimeout(() => {
       if (cooldownRef.current.active) return;
-      api.GET('/complaints/similar', { params: { query: { text } } })
+      api.POST('/complaints/similar', { body: { text } })
         .then(result => { if (active) setSimilar((result.data?.items ?? []).slice(0, 3)); })
         .catch(error => {
           if (!active) return;
@@ -64,7 +64,7 @@ export function useSubmitAssist(options: { api: ApiClient; description: string; 
     const requestedGeneration = generation.current;
     setSuggesting(true);
     try {
-      const data = requireData((await api.GET('/complaints/suggest-category', { params: { query: { text } } })).data);
+      const data = requireData((await api.POST('/complaints/suggest-category', { body: { text } })).data);
       if (requestedGeneration !== generation.current) return;
       const found = data.category && categories.find(item => item.id === data.category!.id);
       if (!found) { setSuggestion({ kind: 'none' }); return; }

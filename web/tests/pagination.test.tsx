@@ -90,4 +90,17 @@ describe('#198 pagination appears only for multiple pages', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: 'P-21' })).toBeNull());
     expect(screen.getByText('Страница 1 из 2')).toBeTruthy();
   });
+
+  it('returns to the last existing page when the remembered page of the queue became empty', async () => {
+    records = makeRecords(21);
+    const user = await openList('manager');
+    await user.click(await screen.findByRole('button', { name: 'Далее' }));
+    await screen.findByRole('link', { name: 'P-21' });
+    cleanup();
+    records = makeRecords(20);
+    render(<MemoryRouter initialEntries={['/queue']}><TestApp role="manager" /></MemoryRouter>);
+    expect(await screen.findByRole('link', { name: 'P-20' })).toBeTruthy();
+    expect(screen.getByText('Найдено: 20')).toBeTruthy();
+    expectNoPagination();
+  });
 });

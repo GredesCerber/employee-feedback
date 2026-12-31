@@ -17,6 +17,20 @@ const example: Complaint = contract.paths['/complaints'].post.responses['201'].c
 beforeEach(() => { api.GET.mockReset().mockResolvedValue({ data: reference }); api.POST.mockReset(); });
 afterEach(cleanup);
 
+describe('кому виден текст решения', () => {
+  it('предупреждает, что обоснование с итогом «Реализовано» увидят все сотрудники', async () => {
+    const user = userEvent.setup();
+    render(<ManagerActions item={{ ...structuredClone(example), status: 'in_review' }} onUpdated={vi.fn()} />);
+    await screen.findByRole('combobox', { name: 'Назначить ответственного' });
+    const outcome = screen.getByLabelText('Итог рассмотрения');
+    await user.selectOptions(outcome, 'implemented');
+    const note = screen.getByText(/Этот текст увидят все сотрудники/);
+    expect(screen.getByLabelText('Обоснование решения').getAttribute('aria-describedby')).toBe(note.id);
+    await user.selectOptions(outcome, 'closed');
+    expect(screen.queryByText(/Этот текст увидят все сотрудники/)).toBeNull();
+  });
+});
+
 describe('шаблоны ответа руководителя', () => {
   it('вставляет шаблон вопроса и сохраняет уже набранный текст, не отправляя его', async () => {
     const user = userEvent.setup();

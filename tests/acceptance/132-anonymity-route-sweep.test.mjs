@@ -62,7 +62,7 @@ const create = async (req, extra = {}) => json(await req('POST', '/complaints', 
   categoryId: 'cross_department', description: `${MARK} на складе нет вентиляции.`, proposedSolution: 'Поставить вентиляцию.',
   ...extra }, author.id), 201);
 
-/** Request template for each GET-like operation; keyed by operationId so the contract drives the sweep. */
+/** Request template for each read operation; keyed by operationId so the contract drives the sweep. */
 const probes = {
   getSession: () => ['/session'],
   getReferenceData: () => ['/reference-data'],
@@ -72,8 +72,8 @@ const probes = {
   getComplaint: (c) => [`/complaints/${c.id}`],
   getSummary: () => ['/summary'],
   listNotifications: () => ['/notifications', '/notifications?since=2000-01-01T00:00:00.000Z'],
-  findSimilarComplaints: () => [`/complaints/similar?text=${encodeURIComponent(MARK + ' на складе нет вентиляции')}`],
-  suggestCategory: () => [`/complaints/suggest-category?text=${encodeURIComponent(MARK + ' склад вентиляция')}`],
+  findSimilarComplaints: () => ['/complaints/similar'],
+  suggestCategory: () => ['/complaints/suggest-category'],
   exportComplaints: () => ['/complaints/export', `/complaints/export?q=${encodeURIComponent(MARK)}`],
   getHealth: () => ['/health'],
   getHealthReady: () => ['/health/ready'],
@@ -83,6 +83,12 @@ const probes = {
   getImpact: () => ['/impact', '/impact?days=7'],
   listProblems: () => ['/problems'],
 };
+/** Read operations that take their text in a POST body. */
+const probeBodies = {
+  findSimilarComplaints: { text: `${MARK} на складе нет вентиляции` },
+  suggestCategory: { text: `${MARK} склад вентиляция` },
+};
+const probe = (req, operation, url, user) => req(operation.method.toUpperCase(), url, probeBodies[operation.operationId], user);
 // Directory endpoints intentionally expose user names (including the author), so they are
 // covered in an isolated scenario that checks for complaint linkage instead of author-name leaks.
 const directoryOperations = new Set([
@@ -156,8 +162,8 @@ test('#132 inherited synthetic API key cannot enable network access', async (t) 
   process.env.ANTHROPIC_API_KEY = 'synthetic-test-key';
   const { req } = newApp(t);
   assert.equal(process.env.ANTHROPIC_API_KEY, 'synthetic-test-key');
-  for (const url of ['/complaints/suggest-category?text=проблема%20с%20вентиляцией%20на%20складе', '/summary/digest']) {
-    const response = await req('GET', url);
+  for (const [method, url, payload] of [['POST', '/complaints/suggest-category', { text: 'проблема с вентиляцией на складе' }], ['GET', '/summary/digest']]) {
+    const response = await req(method, url, payload);
     assert.equal(response.statusCode, 200, response.body);
   }
 });
@@ -179,7 +185,7 @@ test('#132 baseline: without the anonymous complaint the author does not appear 
   const { req } = newApp(t);
   for (const user of READERS) for (const operation of operations.filter((o) => o.operationId in probes)) {
     for (const url of probes[operation.operationId]({ id: 'complaint-1', departmentId: 'procurement' })) {
-      const response = await req('GET', url, undefined, user);
+      const response = await probe(req, operation, url, user);
       noLeak(response, `baseline ${user} GET ${url}`);
     }
   }
@@ -195,7 +201,7 @@ test('#132 sweep: all GET operations hide the author of an anonymous complaint f
   let swept = 0; let sawComplaint = 0;
   for (const user of READERS) for (const operation of operations.filter((o) => operation_has(o))) {
     for (const url of probes[operation.operationId](item)) {
-      const response = await req('GET', url, undefined, user);
+      const response = await probe(req, operation, url, user);
       assert.notEqual(response.statusCode, 404, `${user} GET ${url}: route is missing (${response.body})`);
       assert.ok([200, 403].includes(response.statusCode), `${user} GET ${url}: ${response.statusCode} ${response.body}`);
       noLeak(response, `${user} GET ${url}`);
@@ -209,14 +215,14 @@ test('#132 sweep: all GET operations hide the author of an anonymous complaint f
   for (const operation of operations.filter((o) => operation_has(o))) {
     for (const url of probes[operation.operationId](item)) {
       for (const user of READERS) {
-        const response = await req('GET', url, undefined, user);
+        const response = await probe(req, operation, url, user);
         const role = user.split('-')[0];
         if (!operation['x-roles'].includes(role)) assert.equal(response.statusCode, 403, `${user} ${operation.operationId}`);
       }
     }
   }
 });
-function operation_has(o) { return o.method === 'get' && o.operationId in probes; }
+function operation_has(o) { return o.operationId in probes; }
 
 test('#132 sweep: mutation responses (assign, status, comment, decision, undo) never expose the anonymous author', async (t) => {
   const { req } = newApp(t);
@@ -253,7 +259,7 @@ test('#132 sweep: mutation responses (assign, status, comment, decision, undo) n
   // Afterwards the whole read side (card history, list, export, notifications) is still clean.
   for (const user of READERS) for (const operation of operations.filter(operation_has)) {
     for (const url of probes[operation.operationId]({ id, departmentId: item.departmentId })) {
-      noLeak(await req('GET', url, undefined, user), `after mutations ${user} GET ${url}`);
+      noLeak(await probe(req, operation, url, user), `after mutations ${user} GET ${url}`);
     }
   }
   for (const operationId of ['assignComplaint', 'changeComplaintStatus', 'addComment', 'recordDecision', 'undoLastAction']) {

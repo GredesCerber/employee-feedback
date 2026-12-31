@@ -13,8 +13,8 @@ afterEach(cleanup);
 const item = (n: number) => ({ id: `complaint-${n}`, number: `A-00${n}`, categoryId: 'documents', description: `Инструкция ${n}`, status: 'new' }) as Complaint;
 
 it('новое обращение в очереди не сбрасывает отмеченное', async () => {
-  session.api.GET.mockImplementation(async (path: string) => path === '/problems' ? { data: { items: [] } }
-    : { data: { items: [{ id: 'complaint-2', number: 'A-002', categoryId: 'documents', categoryName: 'Документооборот', status: 'new', score: 0.6 }] } });
+  session.api.GET.mockResolvedValue({ data: { items: [] } });
+  session.api.POST.mockResolvedValue({ data: { items: [{ id: 'complaint-2', number: 'A-002', categoryId: 'documents', categoryName: 'Документооборот', status: 'new', score: 0.6 }] } });
   const user = userEvent.setup();
   const view = (items: Complaint[]) => <MemoryRouter><QueueMergeHint items={items} categoryName={() => 'Документооборот'} onUpdated={vi.fn()} /></MemoryRouter>;
   const { rerender } = render(view([item(1), item(2)]));
@@ -24,7 +24,7 @@ it('новое обращение в очереди не сбрасывает о
   await new Promise(resolve => setTimeout(resolve, 50));
   expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
   // Обращение, вокруг которого собрана группа, ушло из очереди — подсказка убирается.
-  session.api.GET.mockResolvedValue({ data: { items: [] } });
+  session.api.POST.mockResolvedValue({ data: { items: [] } });
   rerender(view([item(3)]));
   expect(screen.queryByRole('region', { name: 'Похожие обращения в очереди' })).toBeNull();
 });

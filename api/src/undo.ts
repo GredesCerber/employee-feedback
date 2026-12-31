@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Complaint, ComplaintView, User } from './model.js';
 import { terminalStatuses } from './model.js';
 import type { ComplaintStore } from './store.js';
+import { releaseComplaint, unavailableAssignees } from './release.js';
 import { ApiError, identity, present, queryParameters, visibleComplaint } from './http.js';
 
 const DEFAULT_WINDOW_S = 600;
@@ -74,6 +75,7 @@ export function registerUndo(app: FastifyInstance) {
     const nowMs = Date.now();
     if (nowMs >= entry.at + undoWindowMs()) throw new ApiError(409, 'UNDO_EXPIRED', 'Время отмены действия истекло.');
     const now = new Date(Math.max(nowMs, Date.parse(item.updatedAt))).toISOString();
+    const unavailable = unavailableAssignees(app.store);
     const restore = (target: Complaint, before: Before, at: string) => {
       const previousStatus = target.status;
       Object.assign(target, structuredClone(before));
@@ -81,6 +83,8 @@ export function registerUndo(app: FastifyInstance) {
       target.history.push({ id: `${target.id}-event-${String(target.history.length + 1).padStart(6, '0')}`,
         kind: 'undone', actor: user, createdAt: at, fromStatus: previousStatus, toStatus: target.status,
         text: 'Руководитель отменил последнее действие.' });
+      // The earlier assignee may have been deactivated or lost the role since then.
+      if (target.assignee && unavailable.has(target.assignee.id)) releaseComplaint(target, at);
       return target;
     };
     app.store.saveMany([restore(item, entry.before, now), ...entry.linked.map(change => {

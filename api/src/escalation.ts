@@ -28,9 +28,10 @@ export function inactivityMs(): number {
   return (hours > 0 ? hours : DEFAULT_INACTIVITY_H) * HOUR;
 }
 
-/** Moments when something happened, oldest first. */
+/** Moments when somebody acted, oldest first. An assignment by the system (actor null) is not an action. */
 function activity(item: Complaint): { at: number; toStatus: Status | null }[] {
-  const points = item.history.map(event => ({ at: Date.parse(event.createdAt), toStatus: event.toStatus }));
+  const points = item.history.filter(event => event.kind !== 'assigned' || event.actor !== null)
+    .map(event => ({ at: Date.parse(event.createdAt), toStatus: event.toStatus }));
   // updatedAt and firstResponseAt may be newer than the history (stored or seeded records). Both are kept
   // as points, so a crossing already derived from them does not move after the next action.
   for (const value of [item.firstResponseAt, item.updatedAt]) {

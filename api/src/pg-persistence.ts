@@ -22,6 +22,11 @@ export interface DatabasePersistence {
   close(): Promise<void>;
 }
 
+/** jsonb has no U+0000 and no unpaired surrogates: such a character is stored as U+FFFD, the replacement character. */
+function jsonb(value: unknown): string {
+  return JSON.stringify(value, (_key, entry: unknown) => typeof entry === 'string' ? entry.replace(/[\0\p{Surrogate}]/gu, '\uFFFD') : entry);
+}
+
 /** Postgres (Neon, Render, local): one JSONB row per complaint. */
 export async function createPgPersistence(connectionString: string): Promise<DatabasePersistence> {
   const pool = new pg.Pool({
@@ -36,6 +41,10 @@ export async function createPgPersistence(connectionString: string): Promise<Dat
     ssl: /sslmode=disable|localhost|127\.0\.0\.1/.test(connectionString) ? false : { rejectUnauthorized: false },
     connectionTimeoutMillis: 15_000,
   });
+  // The server may close a connection nobody is using (restart, failover, a hosted database going to sleep).
+  // The pool drops it and opens a new one for the next query; without a listener the event would end the process.
+  pool.on('error', error => console.error(JSON.stringify({ level: 'error', code: 'DATABASE_CONNECTION_CLOSED',
+    errorCode: (error as { code?: string }).code ?? 'UNKNOWN', reason: error.message })));
   await pool.query(`CREATE TABLE IF NOT EXISTS complaints (
     id text PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`);
   await pool.query(`CREATE TABLE IF NOT EXISTS app_state (
@@ -44,7 +53,7 @@ export async function createPgPersistence(connectionString: string): Promise<Dat
     seq bigserial PRIMARY KEY, id text NOT NULL, at timestamptz NOT NULL, data jsonb NOT NULL)`);
   return {
     async appendAudit(entry) {
-      await pool.query('INSERT INTO audit_log (id, at, data) VALUES ($1, $2, $3::jsonb)', [entry.id, entry.at, JSON.stringify(entry)]);
+      await pool.query('INSERT INTO audit_log (id, at, data) VALUES ($1, $2, $3::jsonb)', [entry.id, entry.at, jsonb(entry)]);
     },
     async loadAudit(limit) {
       const { rows } = await pool.query<{ data: AuditEntry }>('SELECT data FROM audit_log ORDER BY seq DESC LIMIT $1', [limit]);
@@ -58,7 +67,7 @@ export async function createPgPersistence(connectionString: string): Promise<Dat
       await pool.query(
         `INSERT INTO app_state (key, data) VALUES ('directory', $1::jsonb)
          ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
-        [JSON.stringify(snapshot)],
+        [jsonb(snapshot)],
       );
     },
     async load() {
@@ -69,26 +78,34 @@ export async function createPgPersistence(connectionString: string): Promise<Dat
       await pool.query(
         `INSERT INTO complaints (id, data) VALUES ($1, $2::jsonb)
          ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
-        [item.id, JSON.stringify(item)],
+        [item.id, jsonb(item)],
       );
     },
     async saveMany(items) {
       const client = await pool.connect();
+      // The pool listens only to idle connections. A connection lost in the middle of the group also fails the running
+      // query, so the caller gets the error there; without a listener the event would end the process.
+      const ignore = () => undefined;
+      client.on('error', ignore);
+      let failure: Error | undefined;
       try {
         await client.query('BEGIN');
         for (const item of items) {
           await client.query(
             `INSERT INTO complaints (id, data) VALUES ($1, $2::jsonb)
              ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
-            [item.id, JSON.stringify(item)],
+            [item.id, jsonb(item)],
           );
         }
         await client.query('COMMIT');
       } catch (error) {
         await client.query('ROLLBACK').catch(() => undefined);
+        failure = error as Error;
         throw error;
       } finally {
-        client.release();
+        // After a failure the pool closes this connection and opens a new one for the next query.
+        client.release(failure);
+        client.removeListener('error', ignore);
       }
     },
     close: () => pool.end(),

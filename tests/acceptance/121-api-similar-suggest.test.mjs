@@ -18,18 +18,18 @@ function setup(t) {
   const app = buildApp(); t.after(() => app.close());
   return app;
 }
-const get = (app, path, text, user = 'manager-1') => app.inject({
-  url: path + (text === undefined ? '' : '?' + new URLSearchParams({ text })),
-  headers: user ? { authorization: bearer(user) } : {},
+const send = (app, path, payload, user = 'manager-1') => app.inject({
+  method: 'POST', url: path, payload, headers: user ? { authorization: bearer(user) } : {},
 });
+const ask = (app, path, text, user) => send(app, path, { text }, user);
 async function similar(app, text, user) {
-  const response = await get(app, '/complaints/similar', text, user);
+  const response = await ask(app, '/complaints/similar', text, user);
   assert.equal(response.statusCode, 200, response.body);
   const body = response.json(); assert.ok(similarSchema(body), JSON.stringify(similarSchema.errors));
   return body;
 }
 async function suggest(app, text, user) {
-  const response = await get(app, '/complaints/suggest-category', text, user);
+  const response = await ask(app, '/complaints/suggest-category', text, user);
   assert.equal(response.statusCode, 200, response.body);
   const body = response.json(); assert.ok(suggestionSchema(body), JSON.stringify(suggestionSchema.errors));
   return body;
@@ -62,7 +62,7 @@ test('121 identical text scores 1, case and ё are normalised', async t => {
 
 test('121 results do not expose description, author or comments', async t => {
   const app = setup(t);
-  const response = await get(app, '/complaints/similar', a001.description);
+  const response = await ask(app, '/complaints/similar', a001.description);
   const text = response.body;
   assert.ok(!text.includes(a001.description.slice(0, 30)));
   assert.ok(!/author|description|comments|employee-1|Сотрудник закупок/.test(text), text);
@@ -87,13 +87,12 @@ test('121 text shorter than 10 characters, stop words only or no overlap give an
 
 test('121 similar validates input and identity', async t => {
   const app = setup(t);
-  for (const url of ['/complaints/similar', '/complaints/similar?text=' + 'я'.repeat(5001),
-    '/complaints/similar?text=aaaaaaaaaaaa&extra=1']) {
-    const response = await app.inject({ url, headers: { authorization: bearer('manager-1') } });
-    assert.equal(response.statusCode, 422, url.slice(0, 60));
+  for (const [payload, query = ''] of [[{}], [{ text: 'я'.repeat(5001) }], [{ text: 'aaaaaaaaaaaa', extra: 1 }], [{ text: 'aaaaaaaaaaaa' }, '?text=bbbbbbbbbbbb']]) {
+    const response = await send(app, `/complaints/similar${query}`, payload);
+    assert.equal(response.statusCode, 422, JSON.stringify(payload).slice(0, 60));
     assert.ok(errorSchema(response.json()));
   }
-  const anonymous = await get(app, '/complaints/similar', 'достаточно длинный текст', null);
+  const anonymous = await ask(app, '/complaints/similar', 'достаточно длинный текст', null);
   assert.equal(anonymous.statusCode, 401);
 });
 
@@ -129,11 +128,11 @@ test('121 suggest-category works for every role and validates input', async t =>
   for (const user of ['employee-1', 'manager-1', 'admin-1']) {
     assert.equal((await suggest(app, a001.description, user)).source, 'rules');
   }
-  for (const url of ['/complaints/suggest-category', '/complaints/suggest-category?text=' + 'я'.repeat(5001)]) {
-    const response = await app.inject({ url, headers: { authorization: bearer('employee-1') } });
+  for (const payload of [{}, { text: 'я'.repeat(5001) }]) {
+    const response = await send(app, '/complaints/suggest-category', payload, 'employee-1');
     assert.equal(response.statusCode, 422); assert.ok(errorSchema(response.json()));
   }
-  assert.equal((await get(app, '/complaints/suggest-category', 'достаточно длинный текст', null)).statusCode, 401);
+  assert.equal((await ask(app, '/complaints/suggest-category', 'достаточно длинный текст', null)).statusCode, 401);
 });
 
 test('121 these endpoints never touch the network', async t => {
@@ -142,4 +141,19 @@ test('121 these endpoints never touch the network', async t => {
   globalThis.fetch = () => { throw new Error('network is forbidden'); };
   t.after(() => { globalThis.fetch = original; });
   await similar(app, a001.description); await suggest(app, a001.description);
+});
+
+test('121 a description of the maximum length gets both hints over HTTP, and nothing is stored', async t => {
+  const app = setup(t);
+  const before = app.store.list();
+  const address = await app.listen({ host: '127.0.0.1', port: 0 });
+  const text = `${a001.description} `.repeat(100).slice(0, 5000);
+  assert.ok(encodeURIComponent(text).length > 16_384, 'longer than the request headers may be');
+  for (const [path, valid] of [['/api/complaints/similar', similarSchema], ['/api/complaints/suggest-category', suggestionSchema]]) {
+    const response = await fetch(address + path, { method: 'POST', body: JSON.stringify({ text }),
+      headers: { authorization: bearer('employee-1'), 'content-type': 'application/json' } });
+    assert.equal(response.status, 200, path);
+    assert.ok(valid(await response.json()), path);
+  }
+  assert.deepEqual(app.store.list(), before);
 });

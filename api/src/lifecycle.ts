@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Comment, Complaint, Decision, HistoryEvent, Status, User } from './model.js';
 import { terminalStatuses } from './model.js';
-import { ApiError, contract, identity, queryParameters, validateBody, visibleComplaint } from './http.js';
+import { ApiError, contract, historyText, identity, queryParameters, validateBody, visibleComplaint } from './http.js';
 import { presentFor, recordAction, snapshot } from './undo.js';
 import type { LinkedChange } from './undo.js';
 
@@ -16,7 +16,7 @@ function assertTransition(item: Complaint, target: Status) {
 function timestamp(item: Complaint): string {
   return new Date(Math.max(Date.now(), Date.parse(item.updatedAt))).toISOString();
 }
-export function appendHistory(item: Complaint, actor: User, createdAt: string, kind: HistoryEvent['kind'],
+export function appendHistory(item: Complaint, actor: User | null, createdAt: string, kind: HistoryEvent['kind'],
   text: string, fromStatus: Status | null = null, toStatus: Status | null = null) {
   item.history.push({ id: `${item.id}-event-${String(item.history.length + 1).padStart(6, '0')}`,
     kind, actor, createdAt, fromStatus, toStatus, text });
@@ -152,7 +152,8 @@ function propagateDecision(app: FastifyInstance, source: Complaint, user: User, 
     other.decision = { outcome: decision.outcome, explanation: decision.explanation, actions: decision.actions, author: user, createdAt: now };
     other.status = decision.outcome;
     other.closedAt = now;
-    appendHistory(other, user, now, 'decided', `${decision.explanation} (Решено в рамках общей проблемы «${source.problem!.title}».)`, previous, other.status);
+    appendHistory(other, user, now, 'decided',
+      historyText(decision.explanation, ` (Решено в рамках общей проблемы «${source.problem!.title}».)`), previous, other.status);
     update(other, user, now);
     changed.push(other);
   }

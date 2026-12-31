@@ -183,7 +183,7 @@ test('#123 every endpoint hides the anonymous author: list, search, export, summ
     assert.ok(csv.body.includes(item.number), `${user}: anonymous complaint is exported`);
     noLeak(csv.body, `${user} export body`);
     noLeak(JSON.stringify(csv.headers), `${user} export headers`);
-    const similar = await req(app, 'GET', '/complaints/similar?text=' + encodeURIComponent(body().description), undefined, user);
+    const similar = await req(app, 'POST', '/complaints/similar', { text: body().description }, user);
     assert.equal(similar.statusCode, 200, similar.body);
     noLeak(similar.body, `${user} similar`);
     const trends = await req(app, 'GET', '/analytics/trends', undefined, user);

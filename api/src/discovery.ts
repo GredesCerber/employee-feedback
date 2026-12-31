@@ -1,6 +1,6 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Complaint, Status, User } from './model.js';
-import { identity, invalid, queryParameters } from './http.js';
+import { identity, queryParameters, validateBody } from './http.js';
 
 /** Fixed stop-word set (documented in api/README.md). */
 export const stopWords: ReadonlySet<string> = new Set([
@@ -12,7 +12,6 @@ export const stopWords: ReadonlySet<string> = new Set([
 /** Trimmed text shorter than this gets no suggestion and is never sent to a model. */
 export const MIN_SUGGESTION_LENGTH = 10;
 const MIN_LENGTH = MIN_SUGGESTION_LENGTH;
-const MAX_LENGTH = 5000;
 
 /** Case/ё-insensitive set of Unicode letter and digit tokens without stop words. */
 export function tokenSet(text: string): Set<string> {
@@ -27,16 +26,16 @@ export function jaccard(a: ReadonlySet<string>, b: ReadonlySet<string>): number 
   return common / (a.size + b.size - common);
 }
 
-function textParameter(app: FastifyInstance, request: Parameters<typeof queryParameters>[0]): { user: User; text: string } {
+/** The draft text comes in the request body: 5000 characters do not fit into an address. */
+function draftText(app: FastifyInstance, request: FastifyRequest): { user: User; text: string } {
   const user = identity(app, request);
-  const text = queryParameters(request, ['text']).get('text');
-  if (text === null || text.length > MAX_LENGTH) invalid('Параметр text обязателен и не длиннее 5000 символов.');
-  return { user, text };
+  queryParameters(request, []);
+  return { user, text: validateBody<{ text: string }>('DraftText', request.body).text };
 }
 
 export function registerDiscovery(app: FastifyInstance) {
-  app.get('/complaints/similar', async (request) => {
-    const { user, text } = textParameter(app, request);
+  app.post('/complaints/similar', async (request) => {
+    const { user, text } = draftText(app, request);
     if (text.trim().length < MIN_LENGTH) return { items: [] };
     const query = tokenSet(text);
     const categories = new Map(app.store.referenceData.categories.map(category => [category.id, category.name]));
@@ -52,8 +51,8 @@ export function registerDiscovery(app: FastifyInstance) {
     return { items };
   });
 
-  app.get('/complaints/suggest-category', async (request) => {
-    const { text } = textParameter(app, request);
+  app.post('/complaints/suggest-category', async (request) => {
+    const { text } = draftText(app, request);
     return app.ai.suggestCategory(text, app.store.referenceData, request.log);
   });
 }

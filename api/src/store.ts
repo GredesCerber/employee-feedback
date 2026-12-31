@@ -3,6 +3,7 @@ import { defaults, type InitialData } from './defaults.js';
 import { FilePersistence, withoutRemovedFields } from './persistence.js';
 import type { AuditEntry, DatabasePersistence, DirectorySnapshot } from './pg-persistence.js';
 import { randomUUID } from 'node:crypto';
+import type { FastifyBaseLogger } from 'fastify';
 import { checkPassword, hashPassword } from './auth-token.js';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 
@@ -21,6 +22,11 @@ export class ComplaintStore {
   /** Last database write error, null after a fully successful drain. */
   writeError: unknown = null;
   retryDelayMs = 5_000;
+  /** Error codes of the current attempt and of the one before it: the same trouble is logged once, not with every retry. */
+  private errorCodes = new Set<unknown>();
+  private previousErrorCodes = new Set<unknown>();
+  /** Set by the app: a failed database write, a change of its error code and the recovery are logged there. */
+  log?: Pick<FastifyBaseLogger, 'info' | 'error'>;
 
   /** `database` (DATABASE_URL) takes precedence over the single-file snapshot (PERSIST_FILE). */
   constructor(persistFile?: string, database?: DatabasePersistence, private readonly initial?: InitialData) {
@@ -112,22 +118,40 @@ export class ComplaintStore {
     return this.draining;
   }
 
+  /** Changes the database has not confirmed yet; undefined without a database. */
+  get pendingWrites(): number | undefined {
+    return this.database ? this.dirty.size + (this.directoryDirty ? 1 : 0) : undefined;
+  }
+
+  /** Only the code and the message are logged: the other fields of a PostgreSQL error can quote the stored text. */
+  private writeFailed(error: unknown): void {
+    this.writeError = error;
+    const { code, message } = error as { code?: unknown; message?: unknown };
+    const known = this.errorCodes.has(code) || this.previousErrorCodes.has(code);
+    this.errorCodes.add(code);
+    if (!known) this.log?.error({ event: 'database_write_failed', code, reason: message, pendingWrites: this.pendingWrites },
+      'a database write failed; the changes are kept in memory and retried');
+    this.scheduleRetry();
+  }
+
   private async drain(): Promise<void> {
     const database = this.database!;
+    this.previousErrorCodes = this.errorCodes;
+    this.errorCodes = new Set();
+    let failed = false;
     while (this.directoryDirty && database.saveDirectory) {
       const pending = this.directoryDirty;
       try {
         await database.saveDirectory(pending.snapshot);
         if (this.directoryDirty === pending) this.directoryDirty = null;
-        this.writeError = null;
       } catch (error) {
-        this.writeError = error;
-        this.scheduleRetry();
-        return;
+        this.writeFailed(error);
+        failed = true;
+        break;
       }
     }
     // A group queued by saveMany shares a transaction; unrelated complaints are written one by one,
-    // so a row the database refuses does not hold back the writes queued before it.
+    // so a row the database refuses does not hold back the others.
     const pending = [...this.dirty];
     const batches = new Map<Set<string> | string, [string, Complaint][]>();
     for (const entry of pending) {
@@ -139,15 +163,20 @@ export class ComplaintStore {
         if (batch.length > 1) await database.saveMany!(batch.map(([, item]) => item));
         else await database.save(batch[0]![1]);
         for (const [id, item] of batch) if (this.dirty.get(id) === item) { this.dirty.delete(id); this.dirtyGroups.delete(id); }
-        this.writeError = null;
       } catch (error) {
-        this.writeError = error;
-        this.scheduleRetry();
-        return;
+        this.writeFailed(error);
+        failed = true;
+        // Last in line for the next attempt: it starts with the other changes.
+        for (const [id] of batch) { const latest = this.dirty.get(id)!; this.dirty.delete(id); this.dirty.set(id, latest); }
+        // Anything but a refused change means that the database is unavailable: the rest waits for the retry.
+        if (!isRefusedChange(error)) return;
       }
     }
+    if (failed) return;
     // Writes queued while draining.
-    if (this.dirty.size > 0 && !this.writeError) await this.drain();
+    if (this.dirty.size > 0 || this.directoryDirty) return this.drain();
+    if (this.writeError !== null) this.log?.info({ event: 'database_write_recovered' }, 'database writes work again');
+    this.writeError = null;
   }
 
   private scheduleRetry(): void {
@@ -259,6 +288,11 @@ export class ComplaintStore {
     const record = this.records.get(id);
     return record ? structuredClone(record) : undefined;
   }
+}
+
+/** PostgreSQL refused this very change: SQLSTATE classes 22 (data), 23 (constraint) and 54 (size limits). */
+function isRefusedChange(error: unknown): boolean {
+  return /^(?:22|23|54)[0-9A-Z]{3}$/.test(String((error as { code?: unknown }).code));
 }
 
 function isDirectory(value: unknown): value is DirectorySnapshot {
