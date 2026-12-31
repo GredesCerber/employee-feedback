@@ -279,10 +279,13 @@ test('на телефоне в «Пользователи и права» рол
 test('на телефоне обработка обращения стоит выше объединения, а поля не вызывают увеличение страницы', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/');
+  // Своё обращение: чужое новое могло уже войти в общую проблему, и объединять его не предлагают.
+  const text = 'Порядок блоков в карточке руководителя на телефоне';
+  const sent = await page.request.post('/api/complaints', { headers: await authHeaders(page, 'employee-1'), data: { type: 'problem', categoryId: 'documents', description: text } });
+  expect(sent.status()).toBe(201);
   await switchRole(page, 'manager');
   await menuLink(page, 'Очередь обращений').click();
-  await page.getByRole('button', { name: 'Новые', exact: true }).click();
-  await page.locator('.complaint-list .complaint-number').first().click();
+  await page.locator('.complaint-item', { hasText: text }).first().locator('.complaint-number').click();
   const panel = page.getByRole('heading', { name: 'Обработка обращения' });
   await expect(panel).toBeVisible();
   const merge = page.locator('summary', { hasText: 'Объединить с похожими' });
