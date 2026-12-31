@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useSession } from '../app/session';
 import { errorMessage, requireData, retryAfterOf, useCooldown, useResource } from './data';
 import type { Complaint } from './complaint';
-import { writeDraft } from './submitDraft';
+import { readDraft, writeDraft } from './submitDraft';
 import { CharCounter, SUBMIT_LIMITS } from './submitForm';
 import './ideaQuick.css';
 
@@ -13,6 +13,7 @@ import './ideaQuick.css';
  * #312 B1: короткая форма «Предложить идею» на главной сотрудника.
  * Отправляет обычное обращение с type=suggestion (контракт не меняется): категория и одно поле текста.
  * «Полная форма» переносит набранное в черновик формы подачи (#312 A2) и открывает /submit.
+ * Начатое там и не отправленное обращение остаётся: идея дописывается к нему.
  */
 export function IdeaQuick({ onCreated }: { onCreated?: (item: Complaint) => void }) {
   const { t, locale } = useI18n();
@@ -27,6 +28,7 @@ export function IdeaQuick({ onCreated }: { onCreated?: (item: Complaint) => void
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<Complaint>();
   const lock = useRef(false);
+  const opened = useRef(false);
   const cooldown = useCooldown();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -52,7 +54,12 @@ export function IdeaQuick({ onCreated }: { onCreated?: (item: Complaint) => void
   }
 
   function openFullForm() {
-    writeDraft(userId, { type: 'suggestion', categoryId, description: text, solution: '', anonymous: false });
+    if (opened.current) return; // второе нажатие до смены страницы не дописывает идею ещё раз
+    opened.current = true;
+    const started = readDraft(userId);
+    if (!started) writeDraft(userId, { type: 'suggestion', categoryId, description: text, solution: '', anonymous: false });
+    else if (!started.description.trim() && text.trim()) writeDraft(userId, { ...started, type: 'suggestion', categoryId: categoryId || started.categoryId, description: text });
+    else writeDraft(userId, { ...started, categoryId: started.categoryId || categoryId, description: text.trim() ? `${started.description}\n\n${text}` : started.description });
     navigate('/submit');
   }
 

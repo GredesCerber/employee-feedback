@@ -33,10 +33,10 @@ export async function createPgPersistence(connectionString: string): Promise<Dat
     connectionString,
     max: 3,
     // Neon and most hosted Postgres require TLS; local docker Postgres does not.
-    // rejectUnauthorized:false: traffic is encrypted, but the server certificate is not
-    // checked against a CA, so any provider works without shipping a CA bundle. This leaves
-    // room for a man-in-the-middle; to close it pin the provider's CA (ssl: { ca }) or use
-    // sslmode=verify-full. See infra/ENV.md (DATABASE_URL).
+    // This is only the default: pg lets an sslmode in the connection string replace it, and
+    // then require and verify-full check the server certificate (sslrootcert adds the
+    // provider's CA). Without an sslmode traffic is encrypted, but the certificate is not
+    // checked against a CA. See infra/ENV.md (DATABASE_URL).
     // Covered by api/test/pg-persistence.test.mjs.
     ssl: /sslmode=disable|localhost|127\.0\.0\.1/.test(connectionString) ? false : { rejectUnauthorized: false },
     connectionTimeoutMillis: 15_000,

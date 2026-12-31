@@ -20,5 +20,15 @@ describe('MapPicker', () => {
     fireEvent.change(lat, { target: { value: '-55.5' } }); expect(submit.disabled).toBe(false); expect(screen.getByText('{"latitude":-55.5,"longitude":73.37}')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Удалить точку' })); expect(screen.getByText('none')).toBeTruthy(); expect(submit.disabled).toBe(false);
   });
+  it('accepts a decimal comma as well as a point', () => {
+    render(<Example />);
+    const lat = screen.getByLabelText('Широта') as HTMLInputElement, lng = screen.getByLabelText('Долгота');
+    fireEvent.change(lat, { target: { value: '43,238' } }); fireEvent.change(lng, { target: { value: '-76,889' } });
+    expect(screen.getByText('{"latitude":43.238,"longitude":-76.889}')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(lat.value).toBe('43,238');
+    fireEvent.change(lat, { target: { value: '43,238,1' } }); expect(screen.getByRole('alert')).toBeTruthy();
+  });
   it('shows a read-only point and OpenStreetMap link', () => { render(<MapPicker readOnly value={{ latitude: 54.99, longitude: 73.37 }} />); expect(screen.getByText(/54.99/)).toBeTruthy(); expect(screen.getByRole('link').getAttribute('href')).toContain('mlat=54.99&mlon=73.37'); expect(screen.queryByRole('button', { name: 'Удалить точку' })).toBeNull(); });
 });

@@ -16,6 +16,9 @@ const words = {
   kk: { map: 'Орын картасы', hint: 'Картаны басыңыз немесе координаттарды енгізіңіз. Белгіні жылжытуға болады.', lat: 'Ендік', lng: 'Бойлық', apply: 'Координаттарды қолдану', clear: 'Нүктені жою', invalid: 'Ендікті −90 мен 90, бойлықты −180 мен 180 аралығында енгізіңіз.', offline: 'Карта қолжетімсіз; координаттарды қолмен енгізуге болады.', link: 'Нүктені OpenStreetMap жүйесінде ашу' },
 };
 
+/** На русской и казахской раскладке дробную часть отделяют запятой. */
+const coordinate = (text: string) => Number(text.replace(',', '.'));
+
 export function MapPicker({ value, onChange, onValidityChange, readOnly = false }: MapPickerProps) {
   const { locale } = useI18n();
   const t = words[locale];
@@ -98,7 +101,7 @@ export function MapPicker({ value, onChange, onValidityChange, readOnly = false 
   function updateDraft(nextLat: string, nextLng: string) {
     setLat(nextLat); setLng(nextLng);
     const blank = !nextLat.trim() && !nextLng.trim();
-    const latitude = Number(nextLat), longitude = Number(nextLng);
+    const latitude = coordinate(nextLat), longitude = coordinate(nextLng);
     const valid = blank || (Boolean(nextLat.trim()) && Boolean(nextLng.trim()) && Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180);
     setInvalid(!valid); onValidityChange?.(valid);
     if (valid) {
