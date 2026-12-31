@@ -28,6 +28,7 @@ export function IdeaQuick({ onCreated }: { onCreated?: (item: Complaint) => void
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<Complaint>();
   const lock = useRef(false);
+  const opened = useRef(false);
   const cooldown = useCooldown();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -53,6 +54,8 @@ export function IdeaQuick({ onCreated }: { onCreated?: (item: Complaint) => void
   }
 
   function openFullForm() {
+    if (opened.current) return; // второе нажатие до смены страницы не дописывает идею ещё раз
+    opened.current = true;
     const started = readDraft(userId);
     if (!started) writeDraft(userId, { type: 'suggestion', categoryId, description: text, solution: '', anonymous: false });
     else if (!started.description.trim() && text.trim()) writeDraft(userId, { ...started, type: 'suggestion', categoryId: categoryId || started.categoryId, description: text });

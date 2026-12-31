@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { readDraft, writeDraft } from '../src/features/submitDraft';
@@ -94,6 +94,15 @@ describe('#312 B1 «Предложить идею» на главной сотр
     await user.click(block.getByRole('button', { name: /Полная форма/ }));
     expect((await screen.findByLabelText('Описание') as HTMLTextAreaElement).value).toBe('Не открывается база\n\nКурс по 1С для новичков');
     expect(readDraft('employee-1')).toEqual({ ...started, description: 'Не открывается база\n\nКурс по 1С для новичков' });
+  });
+
+  it('двойное нажатие «Полная форма» не повторяет идею', async () => {
+    const { user, block } = await openHome();
+    await user.type(block.getByLabelText('Ваша идея'), 'Курс по 1С для новичков');
+    const button = block.getByRole('button', { name: /Полная форма/ });
+    act(() => { button.click(); button.click(); });
+    expect(readDraft('employee-1')?.description).toBe('Курс по 1С для новичков');
+    expect((await screen.findByLabelText('Описание') as HTMLTextAreaElement).value).toBe('Курс по 1С для новичков');
   });
 
   it('«Полная форма» ставит идею в начатое обращение без описания, как предложение', async () => {
