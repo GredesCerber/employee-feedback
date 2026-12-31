@@ -114,5 +114,5 @@
 .complaint-detail .next-action:not(:has(.deadline-ruler)) { grid-template-columns: minmax(0, 1fr); }
 .next-deadline:not(:has(.deadline-ruler)) { padding: 0; border: 0; background: transparent; }
 
-/* На телефоне сведения идут в две колонки, где помещаются: иначе до обработки обращения три экрана прокрутки. */
-@media (max-width: 520px) { .complaint-detail .detail-copy > .metadata { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); } }
+/* На телефоне от 350 px сведения идут в две колонки: иначе до обработки обращения три экрана прокрутки. */
+@media (min-width: 350px) and (max-width: 520px) { .complaint-detail .detail-copy > .metadata { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

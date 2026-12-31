@@ -13,8 +13,8 @@
   .app-shell .leaflet-container .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 }
 
-/* Safari на iPhone приближает страницу, когда фокус попадает в поле с текстом мельче 16 px. */
-@media (max-width: 720px) {
+/* Safari на iPhone приближает страницу, когда фокус попадает в поле с текстом мельче 16 px. Телефон боком шире 720 px, поэтому смотрим и на сенсорный экран. */
+@media (max-width: 720px), (pointer: coarse) {
   .app-shell :is(select, textarea, input:not([type="checkbox"]):not([type="radio"])) { font-size: 16px; }
 }
 
