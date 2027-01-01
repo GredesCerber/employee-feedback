@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { components } from '../src/api/client';
 import { TestApp, requestUser } from './testApp';
+import { openStep } from './submitSteps';
 
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
@@ -41,10 +42,13 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 describe('author journey', () => {
   it('submits the required fields and shows the server registration number with a card link', async () => {
     const user = userEvent.setup(); open('/submit');
-    await screen.findByRole('option', { name: 'Межотдельное взаимодействие' });
-    await user.selectOptions(screen.getByLabelText('Тип обращения'), 'problem');
+    await screen.findByRole('option', { name: 'Межотдельное взаимодействие', hidden: true });
+    await user.click(screen.getByRole('radio', { name: 'Проблема' }));
+    openStep(2);
     await user.selectOptions(screen.getByLabelText('Категория'), 'cross_department');
+    openStep(1);
     await user.type(screen.getByLabelText('Описание'), 'В заявках не хватает параметров.');
+    openStep(3);
     await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
     expect(await screen.findByRole('heading', { name: 'Обращение зарегистрировано' })).toBeTruthy();
     expect(screen.getByText(complaint.number)).toBeTruthy();
@@ -69,23 +73,30 @@ describe('author journey', () => {
 
   it('preserves entered fields after a failed submission and permits a retry', async () => {
     failCreate = true; const user = userEvent.setup(); open('/submit');
-    await screen.findByRole('option', { name: 'Межотдельное взаимодействие' });
+    await screen.findByRole('option', { name: 'Межотдельное взаимодействие', hidden: true });
+    openStep(2);
     await user.selectOptions(screen.getByLabelText('Категория'), 'cross_department');
+    openStep(1);
     await user.type(screen.getByLabelText('Описание'), 'Сохраните мой текст.');
+    openStep(3);
     await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect((screen.getByLabelText('Описание') as HTMLTextAreaElement).value).toBe('Сохраните мой текст.');
     expect(screen.queryByText(complaint.number)).toBeNull();
     failCreate = false;
+    openStep(3);
     await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
     expect(await screen.findByText(complaint.number)).toBeTruthy();
   });
 
   it('rejects whitespace-only descriptions without sending a create request', async () => {
     const user = userEvent.setup(); open('/submit');
-    await screen.findByRole('option', { name: 'Межотдельное взаимодействие' });
+    await screen.findByRole('option', { name: 'Межотдельное взаимодействие', hidden: true });
+    openStep(2);
     await user.selectOptions(screen.getByLabelText('Категория'), 'cross_department');
+    openStep(1);
     await user.type(screen.getByLabelText('Описание'), '   ');
+    openStep(3);
     await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
     expect(await screen.findByText('Опишите проблему или предложение.')).toBeTruthy();
     expect(requests.filter(request => request.method === 'POST')).toHaveLength(0);

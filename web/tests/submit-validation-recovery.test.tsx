@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { TestApp } from './testApp';
+import { openStep } from './submitSteps';
 
 let submitted: unknown[];
 beforeEach(() => {
@@ -27,8 +28,9 @@ async function invalidForm() {
   render(<MemoryRouter initialEntries={['/submit']}><TestApp /></MemoryRouter>);
   const category = await screen.findByLabelText('Категория');
   const description = screen.getByLabelText('Описание');
-  const send = screen.getByRole('button', { name: 'Отправить обращение' });
-  await user.click(send);
+  const send = () => { openStep(3); return user.click(screen.getByRole('button', { name: 'Отправить обращение' })); };
+  await send();
+  expect(document.activeElement).toBe(description);
   expect(screen.getByText('Выберите категорию.')).toBeTruthy();
   expect(screen.getByText('Опишите проблему или предложение.')).toBeTruthy();
   return { user, category, description, send };
@@ -37,18 +39,20 @@ async function invalidForm() {
 describe('#249 recover required-field validation as the user corrects input', () => {
   it('clears only the chosen category error and focuses the still-empty description on submit', async () => {
     const { user, category, description, send } = await invalidForm();
+    openStep(2);
     await user.selectOptions(category, 'cross_department');
     expect(screen.queryByText('Выберите категорию.')).toBeNull();
     expect(category.getAttribute('aria-invalid')).toBe('false');
     expect(category.hasAttribute('aria-describedby')).toBe(false);
     expect(screen.getByText('Опишите проблему или предложение.')).toBeTruthy();
-    await user.click(send);
+    await send();
     expect(document.activeElement).toBe(description);
     expect(submitted).toHaveLength(0);
   });
 
   it('keeps whitespace invalid, then clears only the description error without losing text', async () => {
     const { user, category, description, send } = await invalidForm();
+    openStep(1);
     await user.type(description, '   ');
     expect(description.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText('Опишите проблему или предложение.')).toBeTruthy();
@@ -58,7 +62,7 @@ describe('#249 recover required-field validation as the user corrects input', ()
     // После #312 A3 поле всегда описано счётчиком символов, но ссылка на ошибку уходит вместе с ней.
     expect(description.getAttribute('aria-describedby')).toBe('description-counter');
     expect(screen.getByText('Выберите категорию.')).toBeTruthy();
-    await user.click(send);
+    await send();
     expect(document.activeElement).toBe(category);
     expect((description as HTMLTextAreaElement).value).toBe('   Нужен шаблон заявки');
     expect(submitted).toHaveLength(0);
@@ -66,25 +70,30 @@ describe('#249 recover required-field validation as the user corrects input', ()
 
   it('submits the corrected values normally after both errors disappear', async () => {
     const { user, category, description, send } = await invalidForm();
+    openStep(2);
     await user.selectOptions(category, 'cross_department');
+    openStep(1);
     await user.type(description, '  Нужен шаблон заявки  ');
     expect(screen.queryAllByRole('alert')).toHaveLength(0);
-    await user.click(send);
+    await send();
     expect(await screen.findByRole('heading', { name: 'Обращение зарегистрировано' })).toBeTruthy();
     expect(submitted).toEqual([{ type: 'problem', categoryId: 'cross_department', description: 'Нужен шаблон заявки' }]);
   });
 
   it('focuses the latitude when only the location is wrong, even if the map section was closed again', async () => {
     const { user, category, description, send } = await invalidForm();
+    openStep(2);
     await user.selectOptions(category, 'cross_department');
+    openStep(1);
     await user.type(description, 'Нужен шаблон заявки');
+    openStep(3);
     const map = document.querySelector<HTMLDetailsElement>('details.optional-map')!;
     await user.click(map.querySelector('summary')!);
     const latitude = await screen.findByLabelText('Широта');
     await user.type(latitude, '91');
     await user.click(map.querySelector('summary')!);
     expect(map.open).toBe(false);
-    await user.click(send);
+    await send();
     expect(screen.getByText('Проверьте широту и долготу или очистите координаты.')).toBeTruthy();
     expect(map.open).toBe(true);
     expect(document.activeElement).toBe(latitude);
@@ -94,6 +103,7 @@ describe('#249 recover required-field validation as the user corrects input', ()
   it('also clears the category error when the assistant selects it for the user', async () => {
     const { user, category, description } = await invalidForm();
     await user.type(description, 'Нужен шаблон заявки');
+    openStep(2);
     await user.click(screen.getByRole('button', { name: 'Подсказать категорию' }));
     expect(await screen.findByText('Эта категория уже выбрана.', { exact: false })).toBeTruthy();
     expect((category as HTMLSelectElement).value).toBe('cross_department');

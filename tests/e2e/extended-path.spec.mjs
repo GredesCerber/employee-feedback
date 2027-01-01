@@ -28,9 +28,11 @@ test('расширенный путь: аноним → откат → поис�
 
   await test.step('1. Сотрудник подаёт обращение анонимно', async () => {
     await nav(page).getByRole('link', { name: 'Новое обращение' }).click();
-    await page.getByLabel('Тип обращения').selectOption('problem');
-    await page.getByLabel('Категория').selectOption('cross_department');
-    await page.getByLabel('Описание').fill(description);
+    await page.getByRole('radio', { name: 'Проблема' }).check();
+    await page.getByLabel('Описание', { exact: true }).fill(description);
+    await page.getByRole('button', { name: 'Далее' }).click();
+    await page.getByLabel('Категория', { exact: true }).selectOption('cross_department');
+    await page.getByRole('button', { name: 'Далее' }).click();
     await page.getByLabel('Подать анонимно').check();
     await page.getByRole('button', { name: 'Отправить обращение' }).click();
     await expect(page.getByRole('heading', { name: 'Обращение зарегистрировано' })).toBeVisible();

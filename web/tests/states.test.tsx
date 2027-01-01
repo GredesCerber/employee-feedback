@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { Complaint } from '../src/features/complaint';
 import { TestApp, signInAs } from './testApp';
+import { openStep } from './submitSteps';
 
 // #114: загрузка дольше 300 мс, 5xx и сеть с «Повторить», 429 с Retry-After, пустые состояния.
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
@@ -110,8 +111,12 @@ describe('#114 rate limit 429 with Retry-After', () => {
   it('tells how long to wait and blocks the action button for that time', async () => {
     mode.create = 'rate';
     const user = await open('/submit');
-    await user.selectOptions(await screen.findByLabelText('Категория'), 'cross_department');
+    const category = await screen.findByLabelText('Категория');
+    openStep(2);
+    await user.selectOptions(category, 'cross_department');
+    openStep(1);
     await user.type(screen.getByLabelText('Описание'), 'Тест лимита');
+    openStep(3);
     await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/Слишком много запросов, повторите через [12] с/);
     const button = screen.getByRole('button', { name: /Отправить обращение/ }) as HTMLButtonElement;

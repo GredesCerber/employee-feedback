@@ -2,7 +2,7 @@
 // ошибки и восстановление, ИИ без ключа, console/network. Только синтетические данные, без внешних сервисов.
 // После page.goto снова действует сессия сотрудника: дальше ходим по меню и меняем роль через вход.
 import { test, expect } from '@playwright/test';
-import { authHeaders, startAs, switchRole } from './session.mjs';
+import { authHeaders, startAs, switchRole, formStep } from './session.mjs';
 
 // Каждый переход начинается сотрудником; экран входа проверяет login.spec.mjs.
 test.beforeEach(({ page }) => startAs(page, 'employee'));
@@ -37,9 +37,11 @@ function field(page, label) {
 }
 
 async function fillComplaint(page, { categoryId = 'cross_department', description, solution }) {
-  await page.getByLabel('Тип обращения').selectOption('problem');
-  await page.getByLabel('Категория', { exact: true }).selectOption(categoryId);
+  await page.getByRole('radio', { name: 'Проблема' }).check();
   await page.getByLabel('Описание', { exact: true }).fill(description);
+  await page.getByRole('button', { name: 'Далее' }).click();
+  await page.getByLabel('Категория', { exact: true }).selectOption(categoryId);
+  await page.getByRole('button', { name: 'Далее' }).click();
   if (solution) await page.getByLabel(/Предлагаемое решение/).fill(solution);
 }
 
@@ -208,17 +210,22 @@ test.describe('ошибки и восстановление', () => {
     const posts = [];
     page.on('request', request => { if (isComplaintPost(request)) posts.push(request.url()); });
     await page.goto('/submit');
+    await formStep(page, 3);
     await page.getByRole('button', { name: 'Отправить обращение' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Выберите категорию.' })).toBeVisible();
+    // Форма сама открывает шаг с первой ошибкой, ошибка второго шага ждёт там же.
     await expect(page.getByRole('alert').filter({ hasText: 'Опишите проблему или предложение.' })).toBeVisible();
-    await expect(page.locator('#category')).toBeFocused();
-    await expect(page.locator('#category')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#description')).toBeFocused();
+    await expect(page.locator('#description')).toHaveAttribute('aria-invalid', 'true');
+    await formStep(page, 2);
+    await expect(page.getByRole('alert').filter({ hasText: 'Выберите категорию.' })).toBeVisible();
     // Пробелы вместо описания — тоже пустое описание.
     await page.getByLabel('Категория', { exact: true }).selectOption('cross_department');
+    await expect(page.getByRole('alert').filter({ hasText: 'Выберите категорию.' })).toHaveCount(0);
+    await formStep(page, 1);
     await page.getByLabel('Описание', { exact: true }).fill('   ');
+    await formStep(page, 3);
     await page.getByRole('button', { name: 'Отправить обращение' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'Опишите проблему или предложение.' })).toBeVisible();
-    await expect(page.getByRole('alert').filter({ hasText: 'Выберите категорию.' })).toHaveCount(0);
     await page.getByLabel('Описание', { exact: true }).fill(`[${run}] Исправленное описание.`);
     await expect(page.getByRole('alert')).toHaveCount(0);
     expect(posts, 'неверная форма не отправляется на сервер').toEqual([]);
@@ -364,6 +371,7 @@ test.describe('ИИ без ключа Anthropic и без внешней сет�
     await page.goto('/submit');
     await page.getByLabel('Описание', { exact: true }).fill(`[${run}] В заявках на приобретение не хватает параметров изделия.`);
     const suggestion = page.waitForResponse(response => response.url().includes('/api/complaints/suggest-category'));
+    await formStep(page, 2);
     await page.getByRole('button', { name: 'Подсказать категорию' }).click();
     const response = await suggestion;
     expect(response.status()).toBe(200);
@@ -379,6 +387,7 @@ test.describe('ИИ без ключа Anthropic и без внешней сет�
       await page.getByLabel('Категория', { exact: true }).selectOption('cross_department');
     }
     await expect(note).not.toContainText(/^ИИ\b/);
+    await formStep(page, 3);
     await page.getByRole('button', { name: 'Отправить обращение' }).click();
     await expect(page.getByRole('heading', { name: 'Обращение зарегистрировано' })).toBeVisible();
     expect(external, 'браузер не обращается к внешним сервисам').toEqual([]);
@@ -389,9 +398,11 @@ test.describe('ИИ без ключа Anthropic и без внешней сет�
     await page.route('**/api/complaints/suggest-category**', route => route.abort('connectionrefused'));
     await page.goto('/submit');
     await page.getByLabel('Описание', { exact: true }).fill(`[${run}] Подсказка упала, но подача работает.`);
+    await formStep(page, 2);
     await page.getByRole('button', { name: 'Подсказать категорию' }).click();
     await expect(page.getByRole('status', { name: 'Подсказка категории' })).toContainText('Подсказка сейчас недоступна, выберите категорию вручную.');
     await page.getByLabel('Категория', { exact: true }).selectOption('cross_department');
+    await formStep(page, 3);
     await page.getByRole('button', { name: 'Отправить обращение' }).click();
     await expect(page.getByRole('heading', { name: 'Обращение зарегистрировано' })).toBeVisible();
   });

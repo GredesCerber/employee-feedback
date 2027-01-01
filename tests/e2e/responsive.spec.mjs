@@ -1,7 +1,7 @@
 // Адаптивная вёрстка (#112, R10): экраны на 360, 768 и 1280 px без горизонтального скролла.
 // Роль хранится в памяти SPA, поэтому после первого открытия ходим по ссылкам и переключателю роли.
 import { test, expect } from '@playwright/test';
-import { authHeaders, startAs, switchRole } from './session.mjs';
+import { authHeaders, startAs, switchRole, formStep } from './session.mjs';
 
 // Каждый переход начинается сотрудником; экран входа проверяет login.spec.mjs.
 test.beforeEach(({ page }) => startAs(page, 'employee'));
@@ -189,11 +189,15 @@ for (const width of phoneWidths) {
 
     await menuLink(page, 'Новое обращение').click();
     await expect(page.getByRole('heading', { level: 1, name: 'Новое обращение' })).toBeVisible();
+    await page.getByLabel('Описание', { exact: true }).fill(longWord);
+    await checkPhone(page, `${width}px подача, описание`);
+    await formStep(page, 2);
     await page.getByRole('button', { name: /Показать все категории/ }).click();
-    await openDisclosures(page);
-    await checkPhone(page, `${width}px подача`);
     await page.getByLabel('Категория', { exact: true }).selectOption({ index: 1 });
-    await page.getByLabel('Описание').fill(longWord);
+    await checkPhone(page, `${width}px подача, категория`);
+    await formStep(page, 3);
+    await openDisclosures(page);
+    await checkPhone(page, `${width}px подача, отправка`);
     await page.getByRole('button', { name: 'Отправить обращение' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Обращение зарегистрировано' })).toBeVisible();
     await checkPhone(page, `${width}px подтверждение`);

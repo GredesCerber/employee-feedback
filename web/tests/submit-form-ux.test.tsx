@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { draftKey, readDraft, writeDraft } from '../src/features/submitDraft';
 import { CATEGORY_EXAMPLES, SUBMIT_LIMITS, counterWarning } from '../src/features/submitForm';
 import { TestApp } from './testApp';
+import { openStep } from './submitSteps';
 
 // #312 A2–A5: черновик формы подачи, счётчик символов, карточки категорий, три блока формы.
 const categories = [
@@ -77,9 +78,11 @@ describe('#312 A3 character counter', () => {
 describe('#312 A2 draft in sessionStorage', () => {
   it('restores category, texts, anonymity and location after leaving the form, with a visible note', async () => {
     const first = await openForm();
+    openStep(2);
     await first.user.selectOptions(first.category, 'cross_department');
     fireEvent.change(first.description, { target: { value: 'Черновик описания' } });
     fireEvent.change(first.solution, { target: { value: 'Моё решение' } });
+    openStep(3);
     await first.user.click(screen.getByLabelText('Подать анонимно'));
     // Точку на карте в jsdom не поставить, кладём её в черновик напрямую — проверяем чтение.
     const saved = readDraft('employee-1')!;
@@ -110,7 +113,7 @@ describe('#312 A2 draft in sessionStorage', () => {
     expect(description.value).toBe('');
     expect(solution.value).toBe('');
     expect(category.value).toBe('');
-    expect((screen.getByLabelText('Тип обращения') as HTMLSelectElement).value).toBe('problem');
+    expect((screen.getByRole('radio', { name: 'Проблема' }) as HTMLInputElement).checked).toBe(true);
     expect((screen.getByLabelText('Подать анонимно') as HTMLInputElement).checked).toBe(false);
     expect(screen.queryByText('Черновик восстановлен')).toBeNull();
     expect(sessionStorage.getItem(draftKey('employee-1'))).toBeNull();
@@ -119,9 +122,11 @@ describe('#312 A2 draft in sessionStorage', () => {
 
   it('keeps the draft after a failed submit and clears it after a successful one', async () => {
     const { user, description, category } = await openForm();
+    openStep(2);
     await user.selectOptions(category, 'cross_department');
     fireEvent.change(description, { target: { value: 'Текст обращения' } });
     postMode = 'fail';
+    openStep(3);
     await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
     await screen.findByText(/Сервер временно недоступен|Не удалось|ошиб/i);
     expect(readDraft('employee-1')?.description).toBe('Текст обращения');
@@ -155,6 +160,7 @@ describe('#312 A2 draft in sessionStorage', () => {
 describe('#312 A4 category cards', () => {
   it('shows cards with real-life examples as a radio group; the full select stays as a fallback', async () => {
     await openForm();
+    openStep(2);
     const group = screen.getByRole('group', { name: 'На что похожа ситуация?' });
     const radios = within(group).getAllByRole('radio');
     expect(radios).toHaveLength(2);
@@ -166,9 +172,11 @@ describe('#312 A4 category cards', () => {
 
   it('keeps cards and select in sync both ways', async () => {
     const { user, category } = await openForm();
+    openStep(2);
     const group = screen.getByRole('group', { name: 'На что похожа ситуация?' });
     await user.click(within(group).getByRole('radio', { name: /Интеграции и IT/ }));
     expect(category.value).toBe('it');
+    openStep(2);
     await user.selectOptions(category, 'cross_department');
     expect((within(group).getByRole('radio', { name: /Межотдельное взаимодействие/ }) as HTMLInputElement).checked).toBe(true);
     expect((within(group).getByRole('radio', { name: /Интеграции и IT/ }) as HTMLInputElement).checked).toBe(false);
@@ -177,6 +185,7 @@ describe('#312 A4 category cards', () => {
   it('auto-suggestion still fills the category and highlights the suggested card', async () => {
     const { user, description, category } = await openForm();
     fireEvent.change(description, { target: { value: 'Одни и те же данные вводим в разные системы' } });
+    openStep(2);
     await user.click(screen.getByRole('button', { name: 'Подсказать категорию' }));
     await screen.findByText('Предложено подсказкой');
     expect(category.value).toBe('it');
@@ -187,16 +196,20 @@ describe('#312 A4 category cards', () => {
   });
 });
 
-describe('#312 A5 three form blocks', () => {
-  it('groups the form into «Что случилось», «Что предлагаете», «Как подать» in order', async () => {
+describe('#312 A5 three form steps', () => {
+  it('groups the form into «Что случилось», «Категория», «Проверка и отправка» in order', async () => {
     await openForm();
     const blocks = [...document.querySelectorAll('fieldset.form-block')];
-    expect(blocks.map(block => block.querySelector('legend')!.textContent!.replace(/^\d/, ''))).toEqual(['Что случилось', 'Что предлагаете', 'Как подать']);
+    expect(blocks.map(block => block.querySelector('legend')!.textContent!)).toEqual(['Что случилось', 'Категория', 'Проверка и отправка']);
     expect(within(blocks[0] as HTMLElement).getByLabelText('Описание')).toBeTruthy();
-    expect(within(blocks[1] as HTMLElement).getByLabelText(/Предлагаемое решение/)).toBeTruthy();
+    expect(within(blocks[1] as HTMLElement).getByLabelText('Категория')).toBeTruthy();
     const how = within(blocks[2] as HTMLElement);
+    expect(how.getByLabelText(/Предлагаемое решение/)).toBeTruthy();
     expect(how.getByLabelText('Подать анонимно')).toBeTruthy();
     expect(how.getByText(/Указать место на карте/)).toBeTruthy();
+    // Предупреждение о месте и подробностях появляется, когда анонимность выбрана.
+    expect(how.queryByText(/Анонимность скрывает ваше имя/)).toBeNull();
+    fireEvent.click(how.getByLabelText('Подать анонимно'));
     expect(how.getByText(/Анонимность скрывает ваше имя/)).toBeTruthy();
   });
 });

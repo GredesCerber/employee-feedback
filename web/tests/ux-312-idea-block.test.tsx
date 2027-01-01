@@ -72,7 +72,7 @@ describe('#312 B1 «Предложить идею» на главной сотр
     expect(readDraft('employee-1')).toMatchObject({ type: 'suggestion', categoryId: 'training', description: 'Курс по 1С для новичков' });
     const description = await screen.findByLabelText('Описание') as HTMLTextAreaElement;
     expect(description.value).toBe('Курс по 1С для новичков');
-    expect((screen.getByLabelText('Тип обращения') as HTMLSelectElement).value).toBe('suggestion');
+    expect((screen.getByRole('radio', { name: 'Предложение' }) as HTMLInputElement).checked).toBe(true);
     expect(submitted).toHaveLength(0);
   });
 
