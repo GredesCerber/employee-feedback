@@ -1,0 +1,4 @@
+.demo-map-tile { background: var(--color-surface-muted); border: solid var(--color-border); border-width: 1px 0 0 1px; }
+.demo-map-city { stroke: var(--color-text); fill: var(--color-text); fill-opacity: 1; }
+.leaflet-tooltip.demo-map-label { padding: 0; border: 0; background: none; box-shadow: none; color: var(--color-text); font: inherit; font-size: var(--font-size-xs); }
+.leaflet-tooltip.demo-map-label::before { display: none; }

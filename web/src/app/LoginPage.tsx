@@ -4,12 +4,14 @@ import { useI18n, localizeError } from '../i18n';
 import { createApiClient } from '../api/client';
 import type { AuthSession } from '../api/client';
 import LanguageSelect from '../i18n/LanguageSelect';
+import { useBrandName } from './brand';
 import { useTheme } from '../features/theme';
 
 /** Экран входа по логину и паролю. Учётные записи создаёт администратор. */
 export default function LoginPage({ onLogin }: { onLogin: (session: AuthSession) => void }) {
   useTheme();
   const { t, locale } = useI18n();
+  const brand = useBrandName();
   const [credentials, setCredentials] = useState({ login: '', password: '' });
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,7 +28,7 @@ export default function LoginPage({ onLogin }: { onLogin: (session: AuthSession)
   return <main className="login-page" id="main">
     <section className="login-card" aria-labelledby="login-title">
       <div className="login-top">
-        <p className="login-brand">{t('Модус Трейд')}</p>
+        <p className="login-brand">{brand}</p>
         <LanguageSelect className="login-language" />
       </div>
       <h1 id="login-title">{t('Вход в систему')}</h1>

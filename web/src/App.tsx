@@ -1,6 +1,7 @@
 import { I18nProvider, useI18n } from './i18n';
 import LanguageSelect from './i18n/LanguageSelect';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { useBrandName } from './app/brand';
 import { SessionProvider, useSession } from './app/session';
 import type { AuthSession } from './api/client';
 import type { Role } from './app/session';
@@ -78,6 +79,7 @@ function cardPath(pathname: string, next: Role): string | undefined {
 
 function Shell() {
   const { t } = useI18n();
+  const brand = useBrandName();
   const { role, userName, logout } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
@@ -101,7 +103,7 @@ function Shell() {
   return <div className="app-shell">
     <a className="skip-link" href="#main">{t("Перейти к содержимому")}</a>
     <header className="app-header">
-      <Link className="brand" to={home[role]}><span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M7 24V8l9 9 9-9v16M7 8l9 16 9-16" /></svg></span><span>{t("Модус Трейд")}<small>{t("Обратная связь сотрудников")}</small></span></Link>
+      <Link className="brand" to={home[role]}><span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M7 24V8l9 9 9-9v16M7 8l9 16 9-16" /></svg></span><span>{brand}<small>{t("Обратная связь сотрудников")}</small></span></Link>
       <LanguageSelect />
     </header>
     <div className="workspace">

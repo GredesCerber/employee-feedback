@@ -154,10 +154,42 @@ jobs:
             tests/e2e/playwright-report/
           retention-days: 14
 
+  # The in-browser demo for GitHub Pages: types, tests, build and the whole request path in a browser. Publishes nothing.
+  demo:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            api/package-lock.json
+            web/package-lock.json
+            tests/e2e/package-lock.json
+      - run: npm --prefix api ci --no-audit --no-fund
+      - run: npm --prefix web ci --no-audit --no-fund
+      - run: npm --prefix tests/e2e ci --no-audit --no-fund
+      - name: Demo tests
+        run: npm --prefix web run demo:test
+      - name: Demo types and build
+        run: npm --prefix web run demo:build
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('tests/e2e/package-lock.json') }}
+      - name: Install Chromium
+        run: npm --prefix tests/e2e exec -- playwright install --only-shell chromium
+      - name: Demo in a browser
+        run: npm --prefix tests/e2e run demo
+
   # The one check that main requires. It always runs and is green only when everything above really passed;
   # the browser tests may be skipped only when `changes` said that nothing but documents changed.
   check:
-    needs: [changes, web, api, acceptance, e2e]
+    needs: [changes, web, api, acceptance, e2e, demo]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -170,7 +202,10 @@ jobs:
           API: ${{ needs.api.result }}
           ACCEPTANCE: ${{ needs.acceptance.result }}
           E2E: ${{ needs.e2e.result }}
+          DEMO: ${{ needs.demo.result }}
         run: |
-          echo "changes=$CHANGES code=$CODE web=$WEB api=$API acceptance=$ACCEPTANCE e2e=$E2E"
+          echo "changes=$CHANGES code=$CODE web=$WEB api=$API acceptance=$ACCEPTANCE e2e=$E2E demo=$DEMO"
           for result in "$CHANGES" "$WEB" "$API" "$ACCEPTANCE"; do [ "$result" = success ]; done
-          [ "$E2E" = success ] || { [ "$E2E" = skipped ] && [ "$CODE" = false ]; }
+          for result in "$E2E" "$DEMO"; do
+            [ "$result" = success ] || { [ "$result" = skipped ] && [ "$CODE" = false ]; }
+          done
