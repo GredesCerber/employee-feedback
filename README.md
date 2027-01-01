@@ -8,6 +8,8 @@
 
 A web system where employees report a problem or suggest an improvement, and the company answers through a clear, trackable process. It was first built at a hackathon for the brief of the Modus Trade group of companies (Kazakhstan). The interface is in English, Russian and Kazakh, switched with one click in the header.
 
+**[Try the demo in your browser](https://gredescerber.github.io/employee-feedback/)**: made-up data, three roles, nothing to install. See [In-browser demo](#in-browser-demo).
+
 **Run it with one command:** `npm start` (only Node.js 22.12+ is needed) or `docker compose up --build`. See [Running](#running).
 
 ![Request card with the outcome, comments and full history](docs/screenshots/en/03-complaint-outcome.png)
@@ -103,7 +105,9 @@ All environment variables are described in [infra/ENV.md](infra/ENV.md); running
 
 ## In-browser demo
 
-The same frontend can be built as a static site that needs no server: the request handlers of the API run inside the page, on made-up people and requests. Three roles are switched with one click, and a button brings the original data back.
+**https://gredescerber.github.io/employee-feedback/**
+
+It is the same frontend built as a static site that needs no server: the request handlers of the API run inside the page, on made-up people and requests. Three roles are switched with one click, and a button brings the original data back. To build and open it on your computer:
 
 ```sh
 npm --prefix api ci && npm --prefix web ci
@@ -115,7 +119,7 @@ node tests/e2e/demo/serve.mjs                  # http://127.0.0.1:4173/employee-
 - What you type stays in your browser. The page makes no outside requests: AI is never called, translations are prepared in advance and only for the sample requests, and a sketch replaces the map.
 - The ordinary build does not contain the demo or its sign-in without a password.
 
-The [workflow for GitHub Pages](.github/workflows/pages.yml) is ready and is started by hand; the demo is not published yet. Details: [web/demo/README.md](web/demo/README.md) (in Russian).
+The site is updated by hand with the [workflow for GitHub Pages](.github/workflows/pages.yml), so it can lag behind `main`. Details: [web/demo/README.md](web/demo/README.md) (in Russian).
 
 ## First steps
 

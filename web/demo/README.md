@@ -1,5 +1,7 @@
 # Демо для GitHub Pages
 
+Опубликовано: https://gredescerber.github.io/employee-feedback/
+
 GitHub Pages отдаёт только файлы, поэтому в демо нет ни сервера, ни базы. Страница сама исполняет обработчики API из `api/src`
 на вымышленных данных из `tests/fixtures`.
 
@@ -38,6 +40,6 @@ node tests/e2e/demo/serve.mjs      # собранное демо под тем �
 
 ## Публикация
 
-`.github/workflows/pages.yml` запускается только вручную и только с `main`. До этого в настройках репозитория нужно выбрать
-Settings → Pages → Source: GitHub Actions. Путь `/employee-feedback/` задан в `vite.demo.config.ts` (`base`): при переименовании
+`.github/workflows/pages.yml` запускается только вручную (Actions → Demo on GitHub Pages → Run workflow) и только с `main`:
+после слияния изменений демо само не обновляется. В настройках репозитория выбрано Settings → Pages → Source: GitHub Actions. Путь `/employee-feedback/` задан в `vite.demo.config.ts` (`base`): при переименовании
 репозитория его меняют там же и в `tests/e2e/demo/serve.mjs`.
