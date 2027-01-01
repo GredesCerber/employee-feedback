@@ -30,3 +30,8 @@ export async function startAs(page, role) {
   const { token, user } = await session(page, logins[role]);
   await page.addInitScript(value => localStorage.setItem('auth-session', value), JSON.stringify({ token, user: { id: user.id, name: user.name, role: user.role } }));
 }
+
+/** Шаг формы подачи: 1 — описание, 2 — категория, 3 — проверка и отправка. */
+export async function formStep(page, step) {
+  await page.locator('.submit-steps button').nth(step - 1).click();
+}

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { TestApp } from './testApp';
+import { openStep } from './submitSteps';
 
 // #128 (идея #83): похожие обращения и «Подсказать категорию» в форме подачи. Подменённый fetch, без сети.
 const categories = [
@@ -89,6 +90,7 @@ describe('#128 similar complaints', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.change(description, { target: { value: longest } });
     await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    openStep(2);
     fireEvent.click(screen.getByRole('button', { name: 'Подсказать категорию' }));
     await waitFor(() => expect(requests.map(item => item.path)).toEqual(['/complaints/similar', '/complaints/suggest-category']));
     expect(requests.every(item => item.text === longest && item.search === '')).toBe(true);
@@ -108,6 +110,7 @@ describe('#128 similar complaints', () => {
 describe('#128 category suggestion', () => {
   it('fills the category from the API with a badge that says it came from rules, not from a model', async () => {
     const { user, description } = await openForm();
+    openStep(2);
     expect((screen.getByRole('button', { name: 'Подсказать категорию' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(description, { target: { value: text } });
     await user.click(screen.getByRole('button', { name: 'Подсказать категорию' }));
@@ -122,6 +125,7 @@ describe('#128 category suggestion', () => {
 
   it('does not overwrite a category the user already chose; applies it only on click', async () => {
     const { user, description } = await openForm();
+    openStep(2);
     await user.selectOptions(screen.getByLabelText('Категория'), 'cross_department');
     fireEvent.change(description, { target: { value: text } });
     await user.click(screen.getByRole('button', { name: 'Подсказать категорию' }));
@@ -133,6 +137,7 @@ describe('#128 category suggestion', () => {
 
   it('keeps the keyboard focus: on the button after a suggestion, on the category after applying it', async () => {
     const { user, description } = await openForm();
+    openStep(2);
     await user.selectOptions(screen.getByLabelText('Категория'), 'cross_department');
     fireEvent.change(description, { target: { value: text } });
     const button = screen.getByRole('button', { name: 'Подсказать категорию' }) as HTMLButtonElement;
@@ -160,6 +165,7 @@ describe('#128 category suggestion', () => {
     const list = await screen.findByRole('list', { name: 'Similar requests' });
     expect(list.textContent).toContain('Cross-department collaboration');
     expect(list.textContent).not.toContain('Межотдельное');
+    openStep(2);
     await user.selectOptions(screen.getByLabelText('Category'), 'cross_department');
     await user.click(screen.getByRole('button', { name: 'Suggest a category' }));
     const note = await screen.findByRole('status', { name: 'Category hint' });
@@ -172,6 +178,7 @@ describe('#128 category suggestion', () => {
     mode.suggest = 'none';
     const { user, description } = await openForm();
     fireEvent.change(description, { target: { value: text } });
+    openStep(2);
     await user.click(screen.getByRole('button', { name: 'Подсказать категорию' }));
     expect((await screen.findByRole('status', { name: 'Подсказка категории' })).textContent).toMatch(/не нашлось/);
     expect((screen.getByLabelText('Категория') as HTMLSelectElement).value).toBe('');
@@ -187,11 +194,13 @@ describe('#128 errors never block submission', () => {
       fireEvent.change(description, { target: { value: text } });
       await act(async () => { await vi.advanceTimersByTimeAsync(500); });
       vi.useRealTimers();
+      openStep(2);
       await user.click(screen.getByRole('button', { name: 'Подсказать категорию' }));
       expect((await screen.findByRole('status', { name: 'Подсказка категории' })).textContent).toMatch(/недоступна/);
       await waitFor(() => expect(similarCalls().length).toBeGreaterThan(0));
       expect(screen.queryByRole('list', { name: 'Похожие обращения' })).toBeNull();
       await user.selectOptions(screen.getByLabelText('Категория'), 'it_support');
+      openStep(3);
       const submit = screen.getByRole('button', { name: 'Отправить обращение' }) as HTMLButtonElement;
       expect(submit.disabled).toBe(false);
       await user.click(submit);
@@ -204,6 +213,7 @@ describe('#128 errors never block submission', () => {
     mode.similar = 'rate'; mode.suggest = 'rate';
     const { user, description } = await openForm();
     fireEvent.change(description, { target: { value: text } });
+    openStep(2);
     await user.click(screen.getByRole('button', { name: 'Подсказать категорию' }));
     expect((await screen.findByRole('status', { name: 'Подсказка категории' })).textContent).toMatch(/Слишком много запросов/);
     const suggest = screen.getByRole('button', { name: 'Подсказать категорию' }) as HTMLButtonElement;
@@ -214,6 +224,7 @@ describe('#128 errors never block submission', () => {
     await user.click(suggest);
     expect(requests.filter(item => item.path === '/complaints/suggest-category')).toHaveLength(1);
     expect(requests.length).toBe(sent);
+    openStep(3);
     expect((screen.getByRole('button', { name: 'Отправить обращение' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
@@ -221,6 +232,7 @@ describe('#128 errors never block submission', () => {
 describe('порядок формы', () => {
   it('«Подсказать категорию» стоит после описания, по которому подсказывает, а об анонимности сказано до формы', async () => {
     const { description } = await openForm();
+    openStep(2);
     const suggest = screen.getByRole('button', { name: 'Подсказать категорию' });
     expect(description.compareDocumentPosition(suggest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const anonymity = screen.getByText(/Имя можно скрыть/);

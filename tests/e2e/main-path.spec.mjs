@@ -31,9 +31,11 @@ async function expectStatus(page, label) {
 
 async function submitComplaint(page, { categoryId, description, solution }) {
   await page.getByRole('navigation', { name: 'Основное меню' }).getByRole('link', { name: 'Новое обращение' }).click();
-  await page.getByLabel('Тип обращения').selectOption('problem');
-  await page.getByLabel('Категория').selectOption(categoryId);
-  await page.getByLabel('Описание').fill(description);
+  await page.getByRole('radio', { name: 'Проблема' }).check();
+  await page.getByLabel('Описание', { exact: true }).fill(description);
+  await page.getByRole('button', { name: 'Далее' }).click();
+  await page.getByLabel('Категория', { exact: true }).selectOption(categoryId);
+  await page.getByRole('button', { name: 'Далее' }).click();
   if (solution) await page.getByLabel(/Предлагаемое решение/).fill(solution);
   await page.getByRole('button', { name: 'Отправить обращение' }).click();
   await expect(page.getByRole('heading', { name: 'Обращение зарегистрировано' })).toBeVisible();

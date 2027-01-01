@@ -25,3 +25,4 @@ submission/
 
 # данные локального запуска (npm start)
 /data/
+dist-demo/

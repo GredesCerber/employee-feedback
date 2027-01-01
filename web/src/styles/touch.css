@@ -5,7 +5,7 @@
   .app-shell :is(.app-header, .workspace-sidebar) :is(button, select, nav a),
   .login-language button { min-height: 44px; min-width: 44px; }
   /* Одиночные ссылки (не внутри строки текста). */
-  .app-shell :is(.app-footer, .actions, .feedback-return, .item-header, .queue-record, .dashboard-panel > p, .improvements-teaser > p) > a,
+  .app-shell :is(.app-footer, .actions, .item-header, .queue-record, .dashboard-panel > p, .improvements-teaser > p) > a,
   .app-shell a.complaint-number,
   .app-shell :is(.overdue-list a, .routing-rules p > a, .metric-card > a:not(.metric-card-link), .summary-table-panel li a, .problem-list p a),
   .app-shell main > section > p > a:only-child,

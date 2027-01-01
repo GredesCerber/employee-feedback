@@ -38,6 +38,8 @@
 .summary-table-panel thead th { font-weight: 500; color: var(--color-text-muted); font-size: 12px; }
 .summary-table-panel tbody th { font-weight: 500; }
 .summary-table-panel td, .summary-table-panel thead th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+/* Имена и роли — текст: слева, под своими заголовками. Справа остаются только числа. */
+.summary-table-panel :is(.admin-users, .admin-audit) :is(td, thead th:last-child), .summary-table-panel .admin-routing td:nth-child(2), .routing-rules td:nth-child(2) { text-align: left; }
 .summary-table-panel .muted { font-size: 13px; }
 .summary-empty { margin: 24px 0 0; padding: 16px 20px; border: 1px dashed var(--color-border-dashed); border-radius: 10px; background: var(--color-surface-subtle); }
 .summary-chart { margin: 12px 0 20px; }

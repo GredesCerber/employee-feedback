@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { Complaint } from '../src/features/complaint';
 import { TestApp, signInAs } from './testApp';
+import { openStep } from './submitSteps';
 
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
@@ -61,7 +62,7 @@ async function asManager(user: ReturnType<typeof userEvent.setup>) {
 describe('доступность форм', () => {
   it('у каждого поля подачи есть метка, обязательные поля помечены', async () => {
     open('/submit');
-    await screen.findByRole('option', { name: 'Межотдельное взаимодействие' });
+    await screen.findByRole('option', { name: 'Межотдельное взаимодействие', hidden: true });
     expectLabelled();
     expect(required(screen.getByLabelText('Категория'))).toBe(true);
     expect(required(screen.getByLabelText('Описание'))).toBe(true);
@@ -85,13 +86,14 @@ describe('доступность форм', () => {
 
   it('ошибка валидации подачи: фокус на первом невалидном поле, role=alert и aria-describedby', async () => {
     const user = userEvent.setup(); open('/submit');
-    await screen.findByRole('option', { name: 'Межотдельное взаимодействие' });
+    await screen.findByRole('option', { name: 'Межотдельное взаимодействие', hidden: true });
+    openStep(3);
     await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
-    const category = screen.getByLabelText('Категория');
-    await waitFor(() => expect(document.activeElement).toBe(category));
+    const description = screen.getByLabelText('Описание');
+    await waitFor(() => expect(document.activeElement).toBe(description));
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
-    expectDescribedByAlert(category);
-    expectDescribedByAlert(screen.getByLabelText('Описание'));
+    expectDescribedByAlert(description);
+    expectDescribedByAlert(screen.getByLabelText('Категория'));
   });
 
   it('ошибка валидации обработки: фокус на поле обоснования, оно связано с сообщением', async () => {
@@ -129,9 +131,12 @@ describe('доступность форм', () => {
 describe('сообщения об успехе', () => {
   it('подача: сообщение в aria-live=polite и фокус на заголовке результата', async () => {
     const user = userEvent.setup(); open('/submit');
-    await screen.findByRole('option', { name: 'Межотдельное взаимодействие' });
+    await screen.findByRole('option', { name: 'Межотдельное взаимодействие', hidden: true });
+    openStep(2);
     await user.selectOptions(screen.getByLabelText('Категория'), 'cross_department');
+    openStep(1);
     await user.type(screen.getByLabelText('Описание'), 'Не хватает параметров.');
+    openStep(3);
     await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
     const heading = await screen.findByRole('heading', { level: 1, name: 'Обращение зарегистрировано' });
     await waitFor(() => expect(document.activeElement).toBe(heading));

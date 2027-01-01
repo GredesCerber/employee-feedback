@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { components } from '../src/api/client';
 import { TestApp, signInAs } from './testApp';
+import { openStep } from './submitSteps';
 
 // #129: флажок «Подать анонимно». API (#123) мокается по контракту: anonymous в теле, AnonymousActor без id.
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
@@ -39,7 +40,10 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); localSto
 
 const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><TestApp /></MemoryRouter>);
 async function fill(user: ReturnType<typeof userEvent.setup>) {
-  await user.selectOptions(await screen.findByLabelText('Категория'), reference.categories[0].id);
+  const category = await screen.findByLabelText('Категория');
+  openStep(2);
+  await user.selectOptions(category, reference.categories[0].id);
+  openStep(1);
   await user.type(screen.getByLabelText('Описание'), 'Не работает принтер');
 }
 
@@ -48,6 +52,7 @@ describe('#129 anonymous submission', () => {
     const user = userEvent.setup();
     open('/submit');
     await fill(user);
+    openStep(3);
     await user.click(screen.getByRole('checkbox', { name: /Подать анонимно/ }));
     await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
     expect(await screen.findByRole('heading', { name: 'Обращение зарегистрировано' })).toBeTruthy();
@@ -61,6 +66,7 @@ describe('#129 anonymous submission', () => {
     const user = userEvent.setup();
     open('/submit');
     await fill(user);
+    openStep(3);
     expect((screen.getByRole('checkbox', { name: /Подать анонимно/ }) as HTMLInputElement).checked).toBe(false);
     await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
     await screen.findByRole('heading', { name: 'Обращение зарегистрировано' });
@@ -70,6 +76,8 @@ describe('#129 anonymous submission', () => {
 
   it('explains the limits via an accessible description of the checkbox', async () => {
     open('/submit');
+    await screen.findByLabelText('Описание');
+    openStep(3);
     const box = await screen.findByRole('checkbox', { name: /Подать анонимно/ });
     const ids = (box.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
     expect(ids.length).toBeGreaterThan(0);

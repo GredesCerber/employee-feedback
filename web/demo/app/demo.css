@@ -1,0 +1,43 @@
+/* Полоса демо: видна на каждом экране, цвета — только из токенов. */
+.demo-bar { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-2) var(--space-5); background: var(--color-primary); color: var(--color-on-primary); font-family: var(--font-family); font-size: var(--font-size-md); }
+.demo-bar p { margin: 0; }
+.demo-bar-notice { flex: 1 1 320px; }
+.demo-bar-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.demo-bar-roles { display: flex; border: 1px solid currentColor; border-radius: var(--radius-sm); overflow: hidden; }
+.demo-bar button { min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.demo-bar .demo-bar-reset { border: 1px solid currentColor; border-radius: var(--radius-sm); }
+.demo-bar button[aria-pressed="true"] { background: var(--color-on-primary); color: var(--color-primary); font-weight: 700; }
+.demo-bar button:hover:not([aria-pressed="true"]) { text-decoration: underline; }
+.demo-bar :is(button, summary, a):focus-visible { outline: 3px solid var(--color-on-primary); outline-offset: -4px; box-shadow: none; }
+.demo-bar button[aria-pressed="true"]:focus-visible { outline-color: var(--color-primary); }
+.demo-bar-about { flex: 0 0 auto; }
+.demo-bar-about[open] { flex-basis: 100%; order: 2; }
+.demo-bar-about summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.demo-bar-about ul { max-width: 80ch; margin: 0 0 var(--space-2); padding-left: var(--space-5); }
+.demo-bar-about li + li { margin-top: var(--space-1); }
+.demo-bar-about a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
+.demo-bar-status:not(:empty) { flex-basis: 100%; }
+
+/* Длинное казахское слово в запасном шрифте шире узкого экрана: переносим его, а не растягиваем страницу. */
+.demo-start { grid-template-columns: minmax(0, 1fr); min-height: calc(100vh - 62px); overflow-wrap: anywhere; }
+.demo-start .login-card { width: min(100%, 560px); }
+.demo-start h2 { margin: var(--space-5) 0 var(--space-2); font-size: var(--font-size-base); }
+.demo-start ol { margin: 0 0 var(--space-4); padding-left: var(--space-5); }
+.demo-roles { display: grid; gap: var(--space-2); }
+.demo-roles button { display: grid; gap: 2px; justify-items: start; padding: var(--space-3) var(--space-4); text-align: left; }
+.demo-roles button span { font-weight: 400; }
+
+@media (max-width: 640px) {
+  .demo-bar { gap: var(--space-1) var(--space-2); padding: var(--space-2) var(--space-3); font-size: var(--font-size-sm); }
+  .demo-bar-notice { flex-basis: 100%; }
+  /* «Сбросить» и пояснение встают в одну строку под ролями. */
+  .demo-bar-actions { display: contents; }
+  .demo-bar-roles { flex: 1 1 100%; }
+  .demo-bar-roles button { flex: 1 1 auto; padding: 0 var(--space-1); }
+}
+@media print { .demo-bar { display: none; } }
+
+/* Над приложением появилась полоса: спрятанная за краем экрана ссылка «к содержимому» иначе легла бы на её кнопки. */
+.skip-link:not(:focus) { opacity: 0; pointer-events: none; }
+/* Знак организации в демо не нужен: название условное. */
+.brand-mark { display: none; }

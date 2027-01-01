@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LastComplaintButton } from '../src/features/ResumeComplaint';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SessionProvider } from '../src/app/session';
@@ -88,16 +89,17 @@ describe('UX-04 storage of the last opened complaint', () => {
 });
 
 describe('UX-04 list and card integration', () => {
-  it('shows the return link on the list only when a pointer exists', async () => {
-    const { unmount } = render(<MemoryRouter><SessionProvider session={roleSession('employee')} onLogout={() => undefined}><MyComplaintsPage /></SessionProvider></MemoryRouter>);
+  it('offers the return from the list once, in the side menu, and only when a pointer exists', async () => {
+    const list = () => render(<MemoryRouter><SessionProvider session={roleSession('employee')} onLogout={() => undefined}><LastComplaintButton /><MyComplaintsPage /></SessionProvider></MemoryRouter>);
+    const { unmount } = list();
     await waitFor(() => expect(screen.getByText('У вас пока нет обращений.')).toBeTruthy());
-    expect(screen.queryByRole('link', { name: 'Вернуться к последнему обращению' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Вернуться к обращению' })).toBeNull();
     unmount();
 
     rememberLastComplaint('employee-1', 'c-1');
-    render(<MemoryRouter><SessionProvider session={roleSession('employee')} onLogout={() => undefined}><MyComplaintsPage /></SessionProvider></MemoryRouter>);
-    const link = await screen.findByRole('link', { name: 'Вернуться к последнему обращению' });
-    expect(link.getAttribute('href')).toBe('/my/c-1');
+    list();
+    expect(await screen.findAllByText(/Вернуться к/)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Вернуться к обращению' })).toBeTruthy();
   });
 
   it('remembers a complaint after its card loads successfully', async () => {

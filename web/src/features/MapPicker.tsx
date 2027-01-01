@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Map as LeafletMap, Marker } from 'leaflet';
 import { useI18n } from '../i18n';
+import { addMapLayer, mapPointUrl } from './mapLayer';
 import 'leaflet/dist/leaflet.css';
 import './map.css';
 
@@ -63,9 +64,7 @@ export function MapPicker({ value, onChange, onValidityChange, readOnly = false 
       activeMap = L.map(container.current, { zoomControl: false }).setView(initial ? [initial.latitude, initial.longitude] : countryView.center, initial ? 15 : countryView.zoom);
       L.control.zoom({ zoomInTitle: currentZoomTitles.current[0], zoomOutTitle: currentZoomTitles.current[1] }).addTo(activeMap);
       map.current = activeMap;
-      const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' });
-      tiles.on('tileerror', () => setOffline(true));
-      tiles.addTo(activeMap);
+      addMapLayer(L, activeMap, () => setOffline(true));
       if (!readOnly) activeMap.on('click', e => selectPointRef.current({ latitude: e.latlng.wrap().lat, longitude: e.latlng.wrap().lng }));
       const icon = L.divIcon({ className: 'map-picker-marker', html: '', iconSize: [20, 20], iconAnchor: [10, 10] });
       if (initial) {
@@ -113,7 +112,7 @@ export function MapPicker({ value, onChange, onValidityChange, readOnly = false 
     {!readOnly && <p>{t.hint}</p>}
     <div className="map-picker-canvas" ref={container} role="region" aria-label={t.map} />
     {offline && <p role="status">{t.offline}</p>}
-    {readOnly ? value && <><p>{t.lat}: {value.latitude}; {t.lng}: {value.longitude}</p><a href={`https://www.openstreetmap.org/?mlat=${value.latitude}&mlon=${value.longitude}#map=15/${value.latitude}/${value.longitude}`} target="_blank" rel="noreferrer">{t.link}</a></> : <>
+    {readOnly ? value && <><p>{t.lat}: {value.latitude}; {t.lng}: {value.longitude}</p>{mapPointUrl(value) && <a href={mapPointUrl(value)} target="_blank" rel="noreferrer">{t.link}</a>}</> : <>
       <div className="map-picker-fields">
         <label htmlFor={`${id}-lat`}>{t.lat}<input id={`${id}-lat`} type="text" inputMode="decimal" value={lat} onChange={e => updateDraft(e.target.value, lng)} aria-invalid={invalid} /></label>
         <label htmlFor={`${id}-lng`}>{t.lng}<input id={`${id}-lng`} type="text" inputMode="decimal" value={lng} onChange={e => updateDraft(lat, e.target.value)} aria-invalid={invalid} /></label>

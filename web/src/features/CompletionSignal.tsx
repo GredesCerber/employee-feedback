@@ -3,16 +3,7 @@ import { createPortal } from 'react-dom';
 import { CompletionSlot } from './completionSlot';
 import { CountUp } from './CountUp';
 import { useRevealOnView } from './designMotion';
-import type { Complaint } from './complaint';
 import { localeNames, useI18n } from '../i18n';
-
-const terminal = new Set<Complaint['status']>(['implemented', 'rejected', 'closed']);
-
-export function PageCompletionSignal({ items }: { items: readonly Pick<Complaint, 'status'>[] }) {
-  const { t } = useI18n();
-  const closed = items.filter(item => terminal.has(item.status)).length;
-  return <CompletionSignal total={items.length} closed={closed} scope={t('На этой странице')} />;
-}
 
 export function CompletionSignal({ total, closed, scope }: { total: number; closed: number; scope?: string }) {
   const host = useContext(CompletionSlot);

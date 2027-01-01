@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import translations from '../src/i18n/translations.json';
 import { CATEGORY_EXAMPLES, CATEGORY_MORE_EXAMPLES } from '../src/features/submitForm';
 import { TestApp } from './testApp';
+import { openStep } from './submitSteps';
 
 // #314: в каждой карточке категории 2–3 примера, select остаётся запасным; главная сотрудника ведёт к карточкам.
 const ids = Object.keys(CATEGORY_EXAMPLES);
@@ -45,6 +46,8 @@ describe('#314 примеры в карточках категорий', () => {
 
   it('карточка показывает все примеры, список «Категория» остаётся', async () => {
     open('/submit');
+    await screen.findByLabelText('Описание');
+    openStep(2);
     const group = await screen.findByRole('group', { name: 'На что похожа ситуация?' });
     for (const example of examplesOf(ids[0]!)) expect(within(group).getByText(example)).toBeTruthy();
     expect(await screen.findByLabelText('Категория')).toBeTruthy();
@@ -68,7 +71,8 @@ describe('#314 примеры в карточках категорий', () => {
 
   it('обычное открытие формы не крадёт фокус и не прокручивает', async () => {
     open('/submit');
-    await screen.findByRole('group', { name: 'На что похожа ситуация?' });
+    await screen.findByLabelText('Описание');
+    expect(document.activeElement).toBe(document.body);
     expect(scrolled).not.toHaveBeenCalled();
   });
 });

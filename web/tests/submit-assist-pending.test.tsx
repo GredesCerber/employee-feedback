@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { TestApp } from './testApp';
+import { openStep } from './submitSteps';
 
 const text = 'Склад не передаёт данные о приёмке отделу закупок вовремя';
 let finishSuggestion: (response: Response) => void;
@@ -31,6 +32,7 @@ async function startSuggestion() {
   render(<MemoryRouter initialEntries={['/submit']}><TestApp /></MemoryRouter>);
   const description = await screen.findByLabelText('Описание');
   fireEvent.change(description, { target: { value: text } });
+  openStep(2);
   fireEvent.click(screen.getByRole('button', { name: 'Подсказать категорию' }));
   await waitFor(() => expect(suggestionStarted).toBe(true));
   return description;
@@ -56,6 +58,7 @@ it('#128 ignores a suggestion for a description that has since changed', async (
   await respond();
   expect((screen.getByLabelText('Категория') as HTMLSelectElement).value).toBe('');
   expect(screen.queryByRole('status', { name: 'Подсказка категории' })).toBeNull();
+  openStep(3);
   expect((screen.getByRole('button', { name: 'Отправить обращение' }) as HTMLButtonElement).disabled).toBe(false);
 });
 

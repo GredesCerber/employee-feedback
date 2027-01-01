@@ -18,6 +18,7 @@ A web system where employees report a problem or suggest an improvement, and the
 - [Roles and the request flow](#roles-and-the-request-flow)
 - [Screens](#screens)
 - [Running](#running)
+- [In-browser demo](#in-browser-demo)
 - [First steps](#first-steps)
 - [Features](#features)
 - [Limits and plans](#limits-and-plans)
@@ -50,10 +51,10 @@ The people and requests in the screenshots are made up. They come from the test 
 
 | | |
 |---|---|
-| **Sign-in.** Login and password; accounts are created by the administrator. ![Sign-in screen](docs/screenshots/en/00-login.png) | **New request.** Type, category cards, description, proposed solution; similar requests and a category hint appear as you type. ![New request form](docs/screenshots/en/01-submit.png) |
+| **Sign-in.** Login and password; accounts are created by the administrator. ![Sign-in screen](docs/screenshots/en/00-login.png) | **New request.** Three short steps: what happened, the category, check and send. Similar requests appear as you type. ![First step of the new request form](docs/screenshots/en/01-submit.png) |
 | **My requests.** The employee's own requests with statuses and deadlines. ![My requests list](docs/screenshots/en/02-my-complaints.png) | **Manager's card.** Status changes, assignment, a question to the author, the final decision. ![Manager view of a request](docs/screenshots/en/04-manager-card.png) |
 | **Manager's queue.** Tabs for new, overdue and unassigned; search, filters, CSV export; escalation levels on overdue requests. ![Manager queue, overdue tab with escalation badges](docs/screenshots/en/05-manager-queue.png) | **Administrator's summary.** Totals, share closed, time to first answer, overdue, types and recurring topics. ![Administrator summary](docs/screenshots/en/06-admin-summary.png) |
-| **Dashboard.** Load by day, overdue requests, breakdown by category and department. ![Dashboard](docs/screenshots/en/07-dashboard.png) | |
+| **Dashboard.** Overdue requests first, then the load by day and a breakdown by category and department. ![Dashboard](docs/screenshots/en/07-dashboard.png) | |
 
 ## Running
 
@@ -100,6 +101,22 @@ PowerShell: `$env:ADMIN_PASSWORD='at least 8 characters'; docker compose up --bu
 
 All environment variables are described in [infra/ENV.md](infra/ENV.md); running on your own server is in [infra/README.md](infra/README.md).
 
+## In-browser demo
+
+The same frontend can be built as a static site that needs no server: the request handlers of the API run inside the page, on made-up people and requests. Three roles are switched with one click, and a button brings the original data back.
+
+```sh
+npm --prefix api ci && npm --prefix web ci
+npm --prefix web run demo:build
+node tests/e2e/demo/serve.mjs                  # http://127.0.0.1:4173/employee-feedback/
+```
+
+- It is a demo of a hackathon project, not a website of the company from the brief, and it says so on every screen.
+- What you type stays in your browser. The page makes no outside requests: AI is never called, translations are prepared in advance and only for the sample requests, and a sketch replaces the map.
+- The ordinary build does not contain the demo or its sign-in without a password.
+
+The [workflow for GitHub Pages](.github/workflows/pages.yml) is ready and is started by hand; the demo is not published yet. Details: [web/demo/README.md](web/demo/README.md) (in Russian).
+
 ## First steps
 
 1. Sign in as `admin-1` with the password from the first start.
@@ -111,7 +128,7 @@ Passwords are stored as scrypt hashes; the sign-in token is signed and valid for
 
 ## Features
 
-- Request submission: type (problem, suggestion, thank-you), category, description, proposed solution, registration number, field validation with clear errors.
+- Request submission in three steps with a draft that survives a reload: type (problem, suggestion, thank-you), category, description, proposed solution, registration number, field validation with clear errors.
 - Anonymous submission: the owner does not see the author; the author still sees the request in "My requests".
 - Optional point on a map (Leaflet; OpenStreetMap tiles need network access).
 - Similar-request hints while typing and a category hint from the text.
@@ -150,6 +167,8 @@ npm --prefix tests/e2e ci
 npm --prefix tests/e2e run e2e:install         # once: Chromium
 npm run test:e2e                               # starts the API on 3000 and the frontend on 5173 itself
 ```
+
+The demo has its own tests: `npm --prefix web run demo:test`, and after `demo:build` the browser run `npm --prefix tests/e2e run demo`.
 
 Tests never call a real AI provider: the API test suite blocks outgoing network access, and AI providers are replaced by mocks and recorded fixtures; the browser tests start the API without AI keys (a server you started yourself on the same ports is reused with its own settings).
 

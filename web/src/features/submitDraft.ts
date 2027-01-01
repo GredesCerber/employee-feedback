@@ -14,6 +14,8 @@ export type SubmitDraft = {
   solution: string;
   anonymous: boolean;
   location?: LocationPoint;
+  /** Шаг формы, на котором остановились; нет значения — первый. */
+  step?: number | undefined;
 };
 
 export const DRAFT_KEY_PREFIX = 'employee-feedback.submit-draft.';
@@ -50,6 +52,7 @@ export function readDraft(userId: string): SubmitDraft | undefined {
       solution: typeof value.solution === 'string' ? value.solution : '',
       anonymous: value.anonymous === true,
       ...(validPoint(value.location) ? { location: validPoint(value.location) } : {}),
+      ...(value.step === 2 || value.step === 3 ? { step: value.step } : {}),
     };
     return isEmptyDraft(draft) ? undefined : draft;
   } catch {

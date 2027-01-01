@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import type { components } from '../api/client';
+import { typeLabels } from './complaint';
 import { referenceLabel, useI18n } from '../i18n';
 import './submitForm.css';
 
@@ -25,6 +27,34 @@ export function CharCounter({ id, length, max }: { id: string; length: number; m
     {warning && <span className="char-counter-left"> · {t('Осталось символов: {n}', { n: Math.max(0, max - length) })}</span>}
     <span className="visually-hidden" aria-live="polite">{warning ? t('Текст близок к лимиту: не больше {max} символов.', { max }) : ''}</span>
   </p>;
+}
+
+export const SUBMIT_STEPS = ['Что случилось', 'Категория', 'Проверка и отправка'] as const;
+export type SubmitStep = 1 | 2 | 3;
+
+/** Ход по форме: на любой шаг можно перейти сразу, заполненные отмечены. */
+export function SubmitSteps({ step, done, onSelect }: { step: SubmitStep; done: readonly boolean[]; onSelect: (step: SubmitStep) => void }) {
+  const { t } = useI18n();
+  return <ol className="submit-steps" aria-label={t('Шаги формы')}>{SUBMIT_STEPS.map((label, index) => {
+    const number = index + 1 as SubmitStep;
+    return <li key={label}><button type="button" className={done[index] ? 'is-done' : undefined} aria-current={step === number ? 'step' : undefined} onClick={() => onSelect(number)}>
+      <span className="submit-step-number" aria-hidden="true">{done[index] && step !== number ? '✓' : number}</span>
+      <span>{t(label)}{done[index] && <span className="visually-hidden">, {t('заполнено')}</span>}</span>
+    </button></li>;
+  })}</ol>;
+}
+
+type ComplaintType = components['schemas']['ComplaintType'];
+const TYPES: readonly ComplaintType[] = ['problem', 'suggestion', 'praise'];
+
+/** Тип обращения: три варианта видны сразу. */
+export function TypeChoice({ value, onChange }: { value: ComplaintType; onChange: (type: ComplaintType) => void }) {
+  const { t } = useI18n();
+  return <fieldset className="type-choice"><legend>{t('Тип обращения')}</legend>
+    <div>{TYPES.map((type, index) => <label key={type} className={value === type ? 'is-selected' : undefined}>
+      <input id={index === 0 ? 'complaint-type' : undefined} type="radio" name="complaint-type" value={type} checked={value === type} onChange={() => onChange(type)} />{t(typeLabels[type])}
+    </label>)}</div>
+  </fieldset>;
 }
 
 /** Короткие примеры живыми словами по id категории из seed. Категории без примера доступны в списке «Категория». */

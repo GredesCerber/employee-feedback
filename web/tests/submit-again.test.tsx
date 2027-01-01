@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter, MemoryRouter } from 'react-router-dom';
 import { TestApp } from './testApp';
+import { openStep } from './submitSteps';
 
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
@@ -31,7 +32,9 @@ const openForm = async () => {
 it('«Новое обращение» в меню открывает пустую форму после отправки', async () => {
   const user = userEvent.setup();
   fireEvent.change(await openForm(), { target: { value: 'Не найти бланк заявки' } });
+  openStep(2);
   await user.selectOptions(screen.getByLabelText('Категория'), reference.categories[0].id);
+  openStep(3);
   await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
   await screen.findByRole('heading', { level: 1, name: 'Обращение зарегистрировано' });
   await user.click(screen.getByRole('link', { name: 'Новое обращение' }));
@@ -53,7 +56,9 @@ it('ссылка «Перейти к содержимому» не убирае�
   render(<BrowserRouter><TestApp /></BrowserRouter>);
   await user.click(await screen.findByRole('link', { name: 'Новое обращение' }));
   fireEvent.change(await screen.findByLabelText('Описание'), { target: { value: 'Не найти бланк заявки' } });
+  openStep(2);
   await user.selectOptions(screen.getByLabelText('Категория'), reference.categories[0].id);
+  openStep(3);
   await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
   await screen.findByRole('heading', { level: 1, name: 'Обращение зарегистрировано' });
   await user.click(screen.getByRole('link', { name: 'Перейти к содержимому' }));

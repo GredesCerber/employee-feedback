@@ -7,7 +7,6 @@
   margin-bottom: 18px;
 }
 .feedback-heading h1 { margin-bottom: 0; }
-.feedback-return { margin: -6px 0 16px; font-size: var(--font-size-sm); }
 
 .queue-quick {
   display: flex;
@@ -32,7 +31,9 @@
   font-weight: 700;
 }
 .queue-page .queue-toolbar { margin-top: 14px; align-items: center; }
+.queue-mine[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); font-weight: 700; }
 .queue-search { flex: 1 1 190px; max-width: 360px; }
+.queue-page .queue-toolbar .export-button { margin: 0 0 0 auto; }
 .queue-page .filter-toggle { display: inline-flex; align-items: center; margin-top: 0; }
 .queue-page .filter-toggle[aria-expanded="true"] { background: var(--color-surface-muted); }
 .queue-page .filter-form:not(.is-open) { display: none; }
@@ -62,7 +63,7 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
-.queue-list { gap: 0; margin: 0; }
+.complaint-list.queue-list { gap: 0; margin: 0; }
 .queue-list .complaint-item {
   position: relative;
   min-height: 72px;
@@ -144,10 +145,17 @@
   .submit-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
+  /* Вкладки в один ряд: лишнее прокручивается, затухание справа показывает, что ряд длиннее. */
+  .queue-quick { flex-wrap: nowrap; overflow-x: auto; padding-inline-end: 24px; scrollbar-width: none; mask-image: linear-gradient(to right, var(--color-text) calc(100% - 24px), transparent); }
+  .queue-quick::-webkit-scrollbar { display: none; }
+  .queue-quick button { flex: none; min-width: 48px; white-space: nowrap; padding-inline: 10px; }
+  .queue-quick button:focus-visible { outline-offset: -3px; }
+  .queue-search { flex: 1 1 100%; max-width: none; }
+  .queue-page .queue-toolbar button { padding-inline: 12px; font-size: var(--font-size-sm); }
   .my-complaints-page a.complaint-number { min-block-size: 44px; }
   .queue-page .filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .queue-list-header { display: none; }
-  .queue-list { gap: 8px; margin-top: 10px; }
+  .complaint-list.queue-list { gap: 8px; margin-top: 10px; }
   .queue-list .complaint-item {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px 12px;

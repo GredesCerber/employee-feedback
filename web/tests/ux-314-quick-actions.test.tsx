@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { Complaint } from '../src/features/complaint';
 import { TestApp } from './testApp';
+import { openStep } from './submitSteps';
 
 // #314: четыре действия на главной сотрудника; #317: срок по категории в блоке «Что будет дальше»; B1: «Предложить идею».
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
@@ -37,15 +38,16 @@ describe('#314 быстрые действия', () => {
 
   it('«Предложить идею» открывает форму с типом «Предложение»', async () => {
     open('/submit?type=suggestion');
-    const select = await screen.findByLabelText('Тип обращения') as HTMLSelectElement;
-    expect(select.value).toBe('suggestion');
+    const radio = await screen.findByRole('radio', { name: 'Предложение' }) as HTMLInputElement;
+    expect(radio.checked).toBe(true);
   });
 
-  it('срок в «Что будет дальше» появляется после выбора категории', async () => {
+  it('срок появляется после выбора категории', async () => {
     const user = userEvent.setup();
     open('/submit');
     expect(await screen.findByText('Выберите категорию, чтобы увидеть срок')).toBeTruthy();
     const category = reference.categories[0];
+    openStep(2);
     await user.selectOptions(await screen.findByLabelText('Категория'), category.id);
     await waitFor(() => expect(screen.getByText(`Срок первого ответа по выбранной категории: ${category.dueInDays} календарных дней от подачи.`)).toBeTruthy());
   });

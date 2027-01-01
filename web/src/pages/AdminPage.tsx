@@ -118,7 +118,7 @@ export default function AdminPage() {
         <p className="muted">{t('Подразделения и люди в них. Состав меняется в таблице «Пользователи» выше.')}</p>
         <div className="admin-structure">{departments.map(department => {
           const people = data.users.filter(user => user.departmentId === department.id);
-          return <details key={department.id} open={people.length > 0}>
+          return <details key={department.id}>
             <summary>{departmentName(department.id)} ({people.length})</summary>
             <ul>{people.map(user => <li key={user.id} className={user.active ? undefined : 'admin-inactive'}>
               {user.name} <small className="muted">· {t(roleTitle[user.role as Role])}{user.active ? '' : ` · ${t('Деактивирован')}`}</small></li>)}
@@ -130,7 +130,7 @@ export default function AdminPage() {
       <section className="summary-table-panel" aria-labelledby="admin-audit-title">
         <h2 id="admin-audit-title">{t('Журнал действий')}</h2>
         <p className="muted">{t('Кто и когда входил, выходил, создавал, назначал и отвечал.')}</p>
-        <div className="admin-table-wrap"><table aria-label={t('Журнал действий')}>
+        <div className="admin-table-wrap"><table className="admin-audit" aria-label={t('Журнал действий')}>
           <thead><tr><th scope="col">{t('Время')}</th><th scope="col">{t('Кто')}</th><th scope="col">{t('Действие')}</th><th scope="col">{t('Объект')}</th></tr></thead>
           <tbody>{data.audit.map(entry => <tr key={entry.id}>
             <td>{new Date(entry.at).toLocaleString(locale)}</td><td>{entry.actorName ? auditText(locale, entry.actorName) : '—'}</td><td>{auditText(locale, entry.action)}</td><td>{entry.target ?? ''}</td>

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { authHeaders, startAs, switchRole } from './session.mjs';
+import { authHeaders, startAs, switchRole, formStep } from './session.mjs';
 
 // Каждый переход начинается сотрудником; экран входа проверяет login.spec.mjs.
 test.beforeEach(({ page }) => startAs(page, 'employee'));
@@ -7,9 +7,11 @@ test.beforeEach(({ page }) => startAs(page, 'employee'));
 test('UX: optional point, invalid draft, saved map, resume and honest translation failure', async ({ page }) => {
   await page.route('**://tile.openstreetmap.org/**', route => route.abort());
   await page.goto('/submit');
-  await page.getByLabel('Категория', { exact: true }).selectOption('cross_department');
   const text = `UX-map-${Date.now()} Нужно улучшить вентиляцию на складе.`;
   await page.getByLabel('Описание', { exact: true }).fill(text);
+  await formStep(page, 2);
+  await page.getByLabel('Категория', { exact: true }).selectOption('cross_department');
+  await formStep(page, 3);
   await page.locator('summary').filter({ hasText: 'Указать место на карте' }).click();
   await page.getByLabel('Широта', { exact: true }).fill('155');
   await page.getByLabel('Долгота', { exact: true }).fill('73.37');

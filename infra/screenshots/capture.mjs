@@ -76,11 +76,13 @@ await page.getByRole('heading', { name: L('Мои обращения') }).waitFo
 
 // 1. Подача обращения (форма заполнена, до отправки).
 await menu().getByRole('link', { name: L('Новое обращение') }).click();
-await page.getByLabel(L('Тип обращения')).selectOption('problem');
-await page.getByLabel(L('Категория')).selectOption('cross_department');
-await page.getByLabel(L('Описание')).fill(texts.description);
-await page.getByLabel(new RegExp(L('Предлагаемое решение'))).fill(texts.solution);
+await page.getByRole('radio', { name: L('Проблема') }).check();
+await page.getByLabel(L('Описание'), { exact: true }).fill(texts.description);
 await shot('01-submit', { fullPage: true });
+await page.getByRole('button', { name: L('Далее') }).click();
+await page.getByLabel(L('Категория'), { exact: true }).selectOption('cross_department');
+await page.getByRole('button', { name: L('Далее') }).click();
+await page.getByLabel(new RegExp(L('Предлагаемое решение'))).fill(texts.solution);
 await page.getByRole('button', { name: L('Отправить обращение') }).click();
 await page.getByRole('heading', { name: L('Обращение зарегистрировано') }).waitFor();
 const number = (await page.locator('.registration-number').textContent()).trim();

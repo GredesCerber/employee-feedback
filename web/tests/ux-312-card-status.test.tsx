@@ -10,6 +10,7 @@ import { progressModel } from '../src/features/statusProgress';
 import { CopyNumber, daysUntil, WhatNext } from '../src/features/complaintFollowUp';
 import { statusTransitions } from '../src/api/policy';
 import { TestApp } from './testApp';
+import { openStep } from './submitSteps';
 
 const contractPath = existsSync(resolve('contracts/api.yaml')) ? resolve('contracts/api.yaml') : resolve('../contracts/api.yaml');
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
@@ -166,9 +167,12 @@ describe('#312 A8: копирование номера', () => {
     current = { ...current, number: 'A-099' };
     const user = userEvent.setup();
     render(<MemoryRouter initialEntries={['/submit']}><TestApp /></MemoryRouter>);
-    await screen.findByRole('option', { name: 'Межотдельное взаимодействие' });
+    await screen.findByRole('option', { name: 'Межотдельное взаимодействие', hidden: true });
+    openStep(2);
     await user.selectOptions(screen.getByLabelText('Категория'), 'cross_department');
+    openStep(1);
     await user.type(screen.getByLabelText('Описание'), 'Не хватает параметров.');
+    openStep(3);
     await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
     await screen.findByRole('heading', { name: 'Обращение зарегистрировано' });
     expect(document.querySelector('.registration-number')?.textContent).toBe('A-099');
