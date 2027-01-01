@@ -63,10 +63,15 @@ test('#299 ограничения: чего в программе нет, ска
   for (const topic of ['вложений', 'Битрикс24', '1С', 'В планах']) assert.ok(limits.includes(topic), topic);
 });
 
+// Убран серверный режим демо: общий вход без пароля и заливка данных. Демо в браузере (web/demo) — отдельная сборка без сервера,
+// о ней говорят только README и архитектура.
 test('README и инструкции не описывают убранный режим демо', () => {
+  const aboutBrowserDemo = ['README.md', 'README.ru.md', 'docs/architecture.md'];
   const files = ['README.md', 'README.ru.md', 'infra/README.md', 'infra/ENV.md', 'docs/access.md', 'docs/architecture.md', 'api/README.md', 'web/README.md'];
   for (const file of files) {
-    assert.doesNotMatch(readFileSync(join(root, file), 'utf8'), /DEMO_|SEED_|npm run demo|demo1234|X-Demo-User|\/demo\/|onrender|render\.yaml|демо/i, file);
+    const text = readFileSync(join(root, file), 'utf8');
+    assert.doesNotMatch(text, /DEMO_|SEED_|npm run demo|demo1234|X-Demo-User|(?<!web|e2e)\/demo\/|onrender|render\.yaml|режим демо|демо-режим/i, file);
+    if (!aboutBrowserDemo.includes(file)) assert.doesNotMatch(text, /демо/i, file);
   }
 });
 

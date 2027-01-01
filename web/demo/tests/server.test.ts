@@ -111,6 +111,8 @@ describe('данные в браузере', () => {
     await (await as('employee'))('POST', '/complaints', request);
     language = 'ru';
     expect(await server.followLanguage()).toBe(false);
+    // После перезагрузки страницы — то же самое.
+    expect(await createDemoServer(storage, () => language).followLanguage()).toBe(false);
     expect((await (await as('manager'))('GET', '/complaints')).body.total).toBe(21);
   });
 

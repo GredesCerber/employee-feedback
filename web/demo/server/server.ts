@@ -43,8 +43,12 @@ export function createDemoServer(storage: DemoStorage, language: () => SeedLangu
     handle: (request: Request) => next(async () => {
       const { state, store, handle } = await start();
       const response = await handle(request);
-      if (request.method !== 'GET' && response.ok && !readOnlyPost.test(new URL(request.url).pathname)) state.touched = true;
       await store.flush();
+      if (!state.touched && request.method !== 'GET' && response.ok && !readOnlyPost.test(new URL(request.url).pathname)) {
+        // Отметка нужна и после перезагрузки: иначе смена языка приняла бы изменённые данные за исходные.
+        state.touched = true;
+        running!.raw = write(state);
+      }
       return response;
     }),
     /** Вернуть исходные вымышленные данные. */

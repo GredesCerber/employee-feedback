@@ -57,6 +57,8 @@ export default function DemoApp({ server, local, session, basename = import.meta
     if (shownLocale.current === locale) return;
     shownLocale.current = locale;
     setStatus('');
+    // Начатый текст дороже языка примеров: приложение открывается заново только с пустыми полями.
+    if ([...document.querySelectorAll<HTMLTextAreaElement>('main textarea')].some(field => field.value.trim())) return;
     void server.followLanguage().then(async changed => {
       if (!changed) return;
       const current = readAuthSession()?.user.role;

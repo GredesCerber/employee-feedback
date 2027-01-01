@@ -73,3 +73,13 @@ test('на английском интерфейсе нетронутые обр
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'EN · English' })));
   expect(bar().getByText('Demo, made-up data.')).toBeTruthy();
 });
+
+test('смена языка не стирает начатый комментарий', async () => {
+  const user = userEvent.setup();
+  await user.click(bar().getByRole('button', { name: 'Руководитель' }));
+  await user.click(await screen.findByRole('link', { name: 'A-019' }));
+  await user.type(await screen.findByLabelText('Комментарий или вопрос'), 'Черновик вопроса');
+  await user.click(screen.getByRole('button', { name: 'EN · English' }));
+  await bar().findByText('Demo, made-up data.');
+  expect(screen.getByDisplayValue('Черновик вопроса')).toBeTruthy();
+});

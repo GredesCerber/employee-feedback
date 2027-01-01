@@ -146,7 +146,7 @@
 }
 @media (max-width: 720px) {
   /* Вкладки в один ряд: лишнее прокручивается, затухание справа показывает, что ряд длиннее. */
-  .queue-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, var(--color-text) calc(100% - 24px), transparent); }
+  .queue-quick { flex-wrap: nowrap; overflow-x: auto; padding-inline-end: 24px; scrollbar-width: none; mask-image: linear-gradient(to right, var(--color-text) calc(100% - 24px), transparent); }
   .queue-quick::-webkit-scrollbar { display: none; }
   .queue-quick button { flex: none; min-width: 48px; white-space: nowrap; padding-inline: 10px; }
   .queue-quick button:focus-visible { outline-offset: -3px; }

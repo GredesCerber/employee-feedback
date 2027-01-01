@@ -113,4 +113,32 @@ describe('шаги формы подачи', () => {
     expect(steps[1]!.textContent).not.toContain('заполнено');
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
+
+  it('перезагрузка по ссылке на карточки возвращает на тот шаг, где человек остановился', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const first = await open('/submit#category-cards');
+    openStep(1);
+    await first.user.type(first.description, 'Текст');
+    first.view.unmount();
+    const { description } = await open('/submit#category-cards');
+    expect(description.value).toBe('Текст');
+    expect(shown()).toEqual(['Что случилось']);
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it('пауза после частых запросов не мешает ходить по шагам', async () => {
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => (input as Request).method === 'POST' && new URL((input as Request).url).pathname === '/complaints'
+      ? Response.json({ code: 'RATE_LIMITED', message: 'slow' }, { status: 429, headers: { 'Retry-After': '30' } }) : answer(input, init));
+    const { user, description } = await open();
+    await user.type(description, 'Не открывается учётная система');
+    openStep(2);
+    await user.selectOptions(screen.getByLabelText('Категория'), 'it');
+    await user.click(next());
+    await user.click(screen.getByRole('button', { name: 'Отправить обращение' }));
+    expect(await screen.findByText(/повторите через/)).toBeTruthy();
+    openStep(2);
+    await user.click(next());
+    expect(shown()).toEqual(['Проверка и отправка']);
+  });
 });

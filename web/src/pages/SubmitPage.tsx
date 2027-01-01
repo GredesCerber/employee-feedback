@@ -57,10 +57,13 @@ function SubmitForm({ userId }: { userId: string }) {
   const [searchParams] = useSearchParams();
   const urlType = searchParams.get('type');
   const { key: visit, hash } = useLocation();
+  const navigationType = useNavigationType();
+  // Ссылка «по примерам» ведёт к карточкам; при перезагрузке и «Назад» важнее шаг, на котором человек остановился.
+  const toCards = hash === '#category-cards' && !(navigationType === 'POP' && draft);
   // Все шаги остаются на странице, неактивные скрыты: введённое, точка на карте и подсказки не теряются при переходе.
-  const [step, setStep] = useState<SubmitStep>(hash === '#category-cards' ? 2 : (draft?.step as SubmitStep | undefined) ?? 1);
+  const [step, setStep] = useState<SubmitStep>(toCards ? 2 : (draft?.step as SubmitStep | undefined) ?? 1);
   const stepHeading = useRef<Record<number, HTMLLegendElement | null>>({});
-  useEffect(() => { if (hash === '#category-cards') setStep(2); }, [hash, visit]);
+  useEffect(() => { if (toCards) setStep(2); }, [toCards, visit]);
   /** Открыть шаг и поставить фокус на его заголовок: с клавиатуры и в программе чтения экрана сразу ясно, где человек. */
   function openStep(next: SubmitStep) {
     flushSync(() => setStep(next));
@@ -119,7 +122,6 @@ function SubmitForm({ userId }: { userId: string }) {
 
   // «Новое обращение» в меню ведёт на этот же адрес: после отправки показываем пустую форму, а не прежний итог.
   // POP — это «Перейти к содержимому» (#main): номер обращения остаётся на экране.
-  const navigationType = useNavigationType();
   const shownVisit = useRef(visit);
   useEffect(() => {
     if (shownVisit.current === visit) return;
@@ -129,7 +131,8 @@ function SubmitForm({ userId }: { userId: string }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (lock.current || cooldown.active) return;
+    // Пауза после частых запросов мешает только отправке, а не переходу между шагами.
+    if (lock.current || (step === 3 && cooldown.active)) return;
     const nextErrors: Record<string, string> = {};
     if (!description.trim()) nextErrors.description = 'Опишите проблему или предложение.';
     if (!categoryId) nextErrors.categoryId = 'Выберите категорию.';

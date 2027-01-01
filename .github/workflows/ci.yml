@@ -207,5 +207,6 @@ jobs:
           echo "changes=$CHANGES code=$CODE web=$WEB api=$API acceptance=$ACCEPTANCE e2e=$E2E demo=$DEMO"
           for result in "$CHANGES" "$WEB" "$API" "$ACCEPTANCE"; do [ "$result" = success ]; done
           for result in "$E2E" "$DEMO"; do
-            [ "$result" = success ] || { [ "$result" = skipped ] && [ "$CODE" = false ]; }
+            # Without `exit` the loop would report only its last result: bash -e does not stop on a failed `a || { b && c; }`.
+            [ "$result" = success ] || { [ "$result" = skipped ] && [ "$CODE" = false ]; } || exit 1
           done
