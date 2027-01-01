@@ -157,6 +157,7 @@ export default function DashboardPage() {
           {role !== 'manager' && trends.overdue.length > 0 && <p className="muted">{t("Карточки открывает руководитель в очереди обращений.")}</p>}
         </CollapsiblePanel>}
         <ImpactPanel />
+        <ProblemsPanel />
       </div>
       <div className="dashboard-column">
         {trends && !empty && <CollapsiblePanel id="dashboard-days" panelRef={revealPanel} className="dashboard-panel reveal-panel" title={t("Обращения по дням")}>
@@ -177,7 +178,6 @@ export default function DashboardPage() {
           <div className="visually-hidden"><CountTable label={t("Обращения по категориям")} head={t("Категория")} rows={visibleCategories} /></div>
           {categoryRows.length > 8 && <button type="button" className="dashboard-show-categories" onClick={() => setShowAllCategories(all => !all)}>{showAllCategories ? t("Свернуть") : t("Показать все")}</button>}
         </CollapsiblePanel>}
-        <ProblemsPanel />
       </div>
     </div>
     <WeeklyDigest department={department} />

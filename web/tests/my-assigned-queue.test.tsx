@@ -43,17 +43,17 @@ async function open(entry = '/queue') {
   await screen.findByRole('link', { name: 'A-001' });
   return user;
 }
-const group = () => within(screen.getByRole('group', { name: 'Назначение' }));
+const mine = () => screen.getByRole('button', { name: 'Только мои' });
 
 it('selects mine, preserves filters in URL and list request, and can return to all', async () => {
   const user = await open('/queue?status=new&departmentId=procurement');
-  expect(group().getByRole('button', { name: 'Все' }).getAttribute('aria-pressed')).toBe('true');
-  await user.click(group().getByRole('button', { name: 'Мои' }));
+  expect(mine().getAttribute('aria-pressed')).toBe('false');
+  await user.click(mine());
   await waitFor(() => expect(lists().at(-1)?.searchParams.get('assignee')).toBe('me'));
   expect(params().get('assignee')).toBe('me'); expect(params().get('status')).toBe('new');
   expect(params().get('departmentId')).toBe('procurement');
-  expect(group().getByRole('button', { name: 'Мои' }).getAttribute('aria-pressed')).toBe('true');
-  await user.click(group().getByRole('button', { name: 'Все' }));
+  expect(mine().getAttribute('aria-pressed')).toBe('true');
+  await user.click(mine());
   await waitFor(() => expect(params().has('assignee')).toBe(false));
   expect(params().get('status')).toBe('new');
 });
@@ -62,7 +62,7 @@ it('restores mine from URL and preserves it for quick filters, pagination and CS
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:csv'), revokeObjectURL: vi.fn() }));
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   const user = await open('/queue?assignee=me&status=new');
-  expect(group().getByRole('button', { name: 'Мои' }).getAttribute('aria-pressed')).toBe('true');
+  expect(mine().getAttribute('aria-pressed')).toBe('true');
   await waitFor(() => expect(lists().at(-1)?.searchParams.get('assignee')).toBe('me'));
   await user.click(within(screen.getByRole('group', { name: 'Быстрые фильтры' })).getByRole('button', { name: 'Новые' }));
   expect(params().get('assignee')).toBe('me');
@@ -75,24 +75,21 @@ it('restores mine from URL and preserves it for quick filters, pagination and CS
   expect(exported.get('assignee')).toBe('me'); expect(exported.get('status')).toBe('new');
   await user.click(screen.getByRole('button', { name: 'Сбросить' }));
   await waitFor(() => expect(params().toString()).toBe(''));
-  expect(group().getByRole('button', { name: 'Все' }).getAttribute('aria-pressed')).toBe('true');
+  expect(mine().getAttribute('aria-pressed')).toBe('false');
 });
 
 it('does not show the manager selector to an administrator on a direct queue URL', async () => {
   render(<MemoryRouter initialEntries={['/queue']}><TestApp /><Location /></MemoryRouter>);
   await signInAs('admin');
   await waitFor(() => expect(screen.getByTestId('location').textContent).not.toContain('/queue'));
-  expect(screen.queryByRole('group', { name: 'Назначение' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Только мои' })).toBeNull();
 });
 
 it.each(['en', 'kk'] as const)('localizes the selector in %s', async locale => {
   const user = await open();
   await chooseLanguage(user, locale);
-  for (const key of ['Назначение', 'Мои']) {
-    expect(catalog[locale][key]).toBeTruthy();
-    expect(catalog[locale][key]).not.toBe(key);
-  }
-  const translated = within(screen.getByRole('group', { name: catalog[locale]['Назначение']! }));
-  expect(translated.getByRole('button', { name: catalog[locale]['Мои']! })).toBeTruthy();
-  expect(translated.getByRole('button', { name: catalog[locale]['Все']! })).toBeTruthy();
+  const label = catalog[locale]['Только мои'];
+  expect(label).toBeTruthy();
+  expect(label).not.toBe('Только мои');
+  expect(screen.getByRole('button', { name: label! })).toBeTruthy();
 });

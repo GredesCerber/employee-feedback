@@ -4,7 +4,7 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from
 import { SessionProvider, useSession } from './app/session';
 import type { AuthSession } from './api/client';
 import type { Role } from './app/session';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import SubmitPage from './pages/SubmitPage';
 import MyComplaintsPage from './pages/MyComplaintsPage';
@@ -81,6 +81,12 @@ function Shell() {
   const { role, userName, logout } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
+  const menu = useRef<HTMLElement>(null);
+  // На телефоне меню прокручивается вбок: текущий раздел всегда виден целиком.
+  useEffect(() => {
+    const active = menu.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (menu.current && active) menu.current.scrollLeft = active.offsetLeft - menu.current.offsetLeft - 12;
+  }, [location.pathname]);
   const theme = useTheme();
   const [signalSlot, setSignalSlot] = useState<HTMLDivElement | null>(null);
   const state = location.state as { accessNotice?: { required?: unknown; forRole?: unknown } } | null;
@@ -101,7 +107,7 @@ function Shell() {
     <div className="workspace">
       <aside className="workspace-sidebar">
         <h2 className="workspace-sidebar-title">{t("Рабочее пространство")}</h2>
-        <nav aria-label={t("Основное меню")}>{navigation[role].map(item => <NavLink key={item.path} to={item.path}><NavigationIcon path={item.path} /><span>{t(item.label)}</span></NavLink>)}<LastComplaintButton key={role} /></nav>
+        <nav ref={menu} aria-label={t("Основное меню")}>{navigation[role].map(item => <NavLink key={item.path} to={item.path}><NavigationIcon path={item.path} /><span>{t(item.label)}</span></NavLink>)}<LastComplaintButton key={role} /></nav>
         <div className="session-box"><span className="session-user">{userName}</span><button type="button" className="logout-button" onClick={logout}>{t('Выйти')}</button></div>
         <div ref={setSignalSlot} className="completion-slot" />
       </aside>

@@ -1,5 +1,3 @@
-import { lastComplaintPath } from '../features/lastComplaint';
-import { useLastComplaint } from '../features/lastComplaintStore';
 import { useI18n, systemText, localeNames } from '../i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -9,7 +7,6 @@ import { requireData, useResource } from '../features/data';
 import { AnonymousBadge } from '../features/complaintMeta';
 import type { Complaint } from '../features/complaint';
 import { dateLabel, Loading, LoadError, StatusBadge, statusLabels, typeLabels } from '../features/complaint';
-import { PageCompletionSignal } from '../features/CompletionSignal';
 import { IdeaQuick } from '../features/IdeaQuick';
 import { DeadlinePath } from '../features/DeadlineRuler';
 import { useRevealOnView } from '../features/designMotion';
@@ -44,8 +41,7 @@ function FirstComplaintIntro() {
 export default function MyComplaintsPage() {
   const reveal = useRevealOnView<HTMLLIElement>();
   const { t, locale } = useI18n();
-  const { api, role, userId } = useSession();
-  const lastId = useLastComplaint(userId);
+  const { api } = useSession();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlKey = searchParams.toString();
   const applied = useMemo(() => myFiltersFromUrl(new URLSearchParams(urlKey)), [urlKey]);
@@ -117,7 +113,6 @@ export default function MyComplaintsPage() {
       <Link className="quick-action" to="/my?status=awaiting_clarification"><strong>{t("Ждут вашего ответа")}</strong><span>{t("Уточняющие вопросы руководителя")}</span></Link>
     </nav>}
     <p className="my-category-help"><Link to="/submit#category-cards">{t("Не знаете категорию? Выберите по примерам")}</Link></p>
-    {lastId && <p className="feedback-return"><Link to={lastComplaintPath(role, lastId)}>{t("Вернуться к последнему обращению")}</Link></p>}
     {showTools && <form className="my-filters" role="search" aria-label={t("Поиск и фильтр обращений")} onSubmit={submitSearch}>
       <label className="my-filter-search">{t("Поиск по номеру или тексту")}<input type="search" value={search} maxLength={MY_SEARCH_MAX} onChange={event => setSearch(event.target.value)} /></label>
       <label className="my-filter-status">{t("Статус")}<select value={applied.status} onChange={event => update({ status: event.target.value as MyFilters['status'], q: search })}>
@@ -136,7 +131,6 @@ export default function MyComplaintsPage() {
         <p className="muted my-counter" aria-live="polite">{active
           ? <>{t("Найдено:")} {number.format(result.data.total)}</>
           : <>{t("Всего обращений:")} {number.format(result.data.total)}</>}</p>
-        <PageCompletionSignal items={visible} />
         {visible.length === 0 ? <div className="empty-state my-no-results">
           <p>{applied.q ? t("По запросу «{query}» обращений не найдено.", { query: applied.q }) : t("Обращений с выбранным статусом нет.")}</p>
           <p className="muted">{t("Измените поиск или статус либо нажмите «Сбросить», чтобы снова увидеть все свои обращения.")}</p>
